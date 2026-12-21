@@ -29,6 +29,7 @@
   <section class="aime-view home-view" id="view-home" data-view="home" aria-label="AIME 主界面">
     <main class="stage home-stage" id="homeStage">
       <div class="top-label">AIME</div>
+      <button class="corner-back home-exit" id="homeExitBtn" type="button" aria-label="离开 AIME">← 离开</button>
 
       <div class="ball-node center-node" id="homeCenterNode" role="button" tabindex="0" aria-label="进入我的空间">
         <div class="ball center-ball" id="homeCenterBall">
@@ -108,6 +109,7 @@
 
       <nav class="ape-tabs" id="apeTabs" role="tablist" aria-label="外观设置分类">
         <button id="apeTabSplash" type="button" role="tab" aria-selected="true" aria-controls="apePanelSplash" data-tab="splash">开屏</button>
+        <button id="apeTabGlobal" type="button" role="tab" aria-selected="false" aria-controls="apePanelGlobal" data-tab="global">整体</button>
         <button id="apeTabMe" type="button" role="tab" aria-selected="false" aria-controls="apePanelMe" data-tab="me">我的球</button>
         <button id="apeTabHome" type="button" role="tab" aria-selected="false" aria-controls="apePanelHome" data-tab="home">主界面</button>
         <button id="apeTabSpace" type="button" role="tab" aria-selected="false" aria-controls="apePanelSpace" data-tab="space">我的空间</button>
@@ -153,6 +155,54 @@
           <div class="ape-panel-actions"><button class="ape-text-button" id="apeResetSplash" type="button">恢复开屏默认</button></div>
         </section>
 
+        <section class="ape-panel" id="apePanelGlobal" data-panel="global" role="tabpanel" aria-labelledby="apeTabGlobal" hidden>
+          <div class="ape-panel-head"><h2>整体</h2><p>统一背景、全站主要字体和主色，放在一起决定 AIME 的底色与气质。</p></div>
+          <div class="ape-subhead"><span>统一背景</span><small>给正在跟随的页面一起用</small></div>
+          <div class="ape-card">
+            <div class="ape-control-row">
+              <div class="ape-control-copy"><span>背景颜色</span><small>主界面、我的空间选择「跟随统一背景」时一起使用。</small></div>
+              <input class="ape-color-input" type="color" id="apeCommonBgColor" value="#ffffff" aria-label="统一背景颜色">
+            </div>
+            <div class="ape-control-row">
+              <div class="ape-control-copy"><span>背景图片</span><small>上传后铺满正在跟随的页面，不影响小球功能。</small></div>
+              <div class="ape-button-group">
+                <label class="ape-file-button">选择图片<input id="apeCommonBgInput" type="file" accept="image/*" hidden></label>
+                <button class="ape-text-button" id="apeCommonBgClear" type="button">去掉图片</button>
+              </div>
+            </div>
+          </div>
+          <p class="ape-follow-note" id="apeCommonBgSummary">主界面、我的空间正在跟随统一背景。</p>
+          <div class="ape-subhead"><span>全站主字体</span><small>正文与界面文字</small></div>
+          <div class="ape-font-options" id="apeFontOptions" role="group" aria-label="全站主字体">
+            <button class="ape-font-option" type="button" data-font="system" aria-pressed="true">
+              <span class="ape-font-sample ape-font-sample-system">AIME 想说的话</span>
+              <span class="ape-font-name">默认 · 清爽黑体</span>
+            </button>
+            <button class="ape-font-option" type="button" data-font="serif" aria-pressed="false">
+              <span class="ape-font-sample ape-font-sample-serif">AIME 想说的话</span>
+              <span class="ape-font-name">衬线 · 书页宋体</span>
+            </button>
+            <button class="ape-font-option" type="button" data-font="kai" aria-pressed="false">
+              <span class="ape-font-sample ape-font-sample-kai">AIME 想说的话</span>
+              <span class="ape-font-name">手写 · 楷体</span>
+            </button>
+            <button class="ape-font-option" type="button" data-font="mono" aria-pressed="false">
+              <span class="ape-font-sample ape-font-sample-mono">AIME 想说的话</span>
+              <span class="ape-font-name">打字机 · 等宽</span>
+            </button>
+          </div>
+          <p class="ape-follow-note">手写小字、开屏的 AIME 标志和代码块仍保留自己的字体。</p>
+          <div class="ape-subhead"><span>主色</span><small>主要按钮和选中的标签</small></div>
+          <div class="ape-card">
+            <div class="ape-control-row">
+              <div class="ape-control-copy"><span>全站主色</span><small>用在主要按钮和选中状态上；字会按底色深浅自动选深色或白色。</small></div>
+              <input class="ape-color-input" type="color" id="apeAccentColor" value="#586a5e" aria-label="全站主色">
+            </div>
+          </div>
+          <div class="ape-accent-demo" aria-hidden="true"><span class="ape-accent-demo-btn" id="apeAccentDemoBtn">保存设置</span><span class="ape-accent-demo-tab" id="apeAccentDemoTab">选中的标签</span></div>
+          <div class="ape-panel-actions"><button class="ape-text-button" id="apeResetGlobal" type="button">恢复整体默认</button></div>
+        </section>
+
         <section class="ape-panel" id="apePanelMe" data-panel="me" role="tabpanel" aria-labelledby="apeTabMe" hidden>
           <div class="ape-panel-head"><h2>我的球</h2><p>代表你的那一颗。默认它会在主界面、我的空间里一起变；想单独换，就在对应页里关掉「跟随」。</p></div>
           <div class="ape-me-preview"><div class="ape-me-preview-ball" id="apeMePreview" aria-hidden="true"></div><span>我的球</span></div>
@@ -162,8 +212,13 @@
 
         <section class="ape-panel" id="apePanelHome" data-panel="home" role="tabpanel" aria-labelledby="apeTabHome" hidden>
           <div class="ape-panel-head"><h2>主界面</h2><p>中间是你的球，周围是五颗入口球。每一颗都可以自己选颜色，或者换成图片。</p></div>
-          <div class="ape-subhead"><span>页面背景</span><small>颜色或图片</small></div>
-          <div class="ape-card">
+          <div class="ape-subhead"><span>页面背景</span><small>跟随统一背景，或只给这一页换</small></div>
+          <div class="ape-mode-toggle" role="group" aria-label="主界面背景来源">
+            <button id="apeHomeBgFollowBtn" type="button" aria-pressed="true">跟随统一背景</button>
+            <button id="apeHomeBgCustomBtn" type="button" aria-pressed="false">这一页单独换</button>
+          </div>
+          <p class="ape-follow-note" id="apeHomeBgFollowNote">正在跟着「整体」里的统一背景走。</p>
+          <div class="ape-card" id="apeHomeBgEditor" hidden>
             <div class="ape-control-row">
               <div class="ape-control-copy"><span>背景颜色</span><small>也允许换成一张铺满主界面的图片。</small></div>
               <input class="ape-color-input" type="color" id="apeHomeBgColor" value="#ffffff" aria-label="主界面背景颜色">
@@ -192,8 +247,13 @@
 
         <section class="ape-panel" id="apePanelSpace" data-panel="space" role="tabpanel" aria-labelledby="apeTabSpace" hidden>
           <div class="ape-panel-head"><h2>我的空间</h2><p>这里的五颗功能球，也可以每颗单独选颜色或图片。</p></div>
-          <div class="ape-subhead"><span>页面背景</span><small>颜色或图片</small></div>
-          <div class="ape-card">
+          <div class="ape-subhead"><span>页面背景</span><small>跟随统一背景，或只给这一页换</small></div>
+          <div class="ape-mode-toggle" role="group" aria-label="我的空间背景来源">
+            <button id="apeSpaceBgFollowBtn" type="button" aria-pressed="true">跟随统一背景</button>
+            <button id="apeSpaceBgCustomBtn" type="button" aria-pressed="false">这一页单独换</button>
+          </div>
+          <p class="ape-follow-note" id="apeSpaceBgFollowNote">正在跟着「整体」里的统一背景走。</p>
+          <div class="ape-card" id="apeSpaceBgEditor" hidden>
             <div class="ape-control-row">
               <div class="ape-control-copy"><span>背景颜色</span><small>也允许换成一张铺满我的空间的图片。</small></div>
               <input class="ape-color-input" type="color" id="apeSpaceBgColor" value="#ffffff" aria-label="我的空间背景颜色">
@@ -221,7 +281,8 @@
         </section>
       </div>
 
-      <p class="ape-footnote">聊天、爱宇宙、朋友圈和角色的专属设置，仍留在各自页面里。这里只管开屏、我的球、主界面和我的空间的外观；设置只保存在这个浏览器。</p>
+      <p class="ape-footnote">聊天、爱宇宙、朋友圈和角色的专属设置，仍留在各自页面里。这里只管开屏、整体、我的球、主界面和我的空间的外观；设置只保存在这个浏览器。</p>
+      <div class="ape-exit-line"><button class="ape-text-button" id="apeExitBtn" type="button">离开 AIME</button></div>
       <div class="ape-savebar">
         <span id="apeSaveStatus" role="status">还没有改动</span>
         <button class="ape-save-button" id="apeSaveBtn" type="button">保存设置</button>

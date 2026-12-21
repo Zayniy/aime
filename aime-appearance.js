@@ -22,6 +22,8 @@
   const SPACE_LABEL_DEFAULTS = {
     mood: '#B57488', moments: '#A38A3C', chat: '#5A86B0', universe: '#8270B8', letter: '#5F9B84',
   };
+  const FONT_KEYS = ['system', 'serif', 'kai', 'mono'];
+  const DEFAULT_ACCENT = '#586A5E';
   const LEGACY_HOME_SMALL = {
     warm: { zayniy: '#FFF5C7', role: '#FFE0EA', settings: '#DCF8EE', game: '#EFE7FF', more: '#F7F2EB' },
     peach: { zayniy: '#FFF6D6', role: '#FFE4E8', settings: '#E0F6EA', game: '#EFEAFF', more: '#F7F3ED' },
@@ -43,9 +45,11 @@
     return {
       v: 1,
       splash: { bg: '#FDFBF8', image: '', letters: ['#FFFFFF', '#FFFFFF', '#FFFFFF', '#FFFFFF'], subColor: '#988D83' },
+      commonBg: { color: '#FFFFFF', image: '' },
+      theme: { font: 'system', accent: DEFAULT_ACCENT },
       meBall: { color: '#D6EDFF', image: '' },
-      home: { bg: { color: '#FFFFFF', image: '' }, center: { follow: true, color: '#D6EDFF', image: '' }, small },
-      space: { bg: { color: '#FFFFFF', image: '' }, center: { follow: true, color: '#D6EDFF', image: '' }, orbs },
+      home: { bg: { follow: true, color: '#FFFFFF', image: '' }, center: { follow: true, color: '#D6EDFF', image: '' }, small },
+      space: { bg: { follow: true, color: '#FFFFFF', image: '' }, center: { follow: true, color: '#D6EDFF', image: '' }, orbs },
     };
   }
 
@@ -60,6 +64,15 @@
     center.follow = !(raw && raw.follow === false);
     return center;
   }
+  function normalizeScreenBg(raw, fallback) {
+    const bg = normalizeLook(raw, fallback);
+    const explicit = raw && typeof raw.follow === 'boolean';
+    const customized = !!bg.image || bg.color.toLowerCase() !== '#ffffff';
+    // Older saves did not have a "follow" flag. Keep their custom page
+    // backgrounds as per-page overrides instead of replacing them silently.
+    bg.follow = explicit ? raw.follow : !customized;
+    return bg;
+  }
   function normalize(raw) {
     const fallback = defaults();
     if (!raw || typeof raw !== 'object') return fallback;
@@ -71,14 +84,18 @@
     if (Array.isArray(splash.letters)) {
       out.splash.letters = [0, 1, 2, 3].map(i => color(splash.letters[i], fallback.splash.letters[i]));
     }
+    out.commonBg = normalizeLook(raw.commonBg, fallback.commonBg);
+    const rawTheme = raw.theme && typeof raw.theme === 'object' ? raw.theme : {};
+    out.theme.font = FONT_KEYS.includes(rawTheme.font) ? rawTheme.font : fallback.theme.font;
+    out.theme.accent = color(rawTheme.accent, fallback.theme.accent);
     out.meBall = normalizeLook(raw.meBall, fallback.meBall);
     const home = raw.home && typeof raw.home === 'object' ? raw.home : {};
-    out.home.bg = normalizeLook(home.bg, fallback.home.bg);
+    out.home.bg = normalizeScreenBg(home.bg, fallback.home.bg);
     out.home.center = normalizeCenter(home.center, fallback.home.center);
     const homeSmall = home.small && typeof home.small === 'object' ? home.small : {};
     HOME_SMALL_KEYS.forEach(key => { out.home.small[key] = normalizeLook(homeSmall[key], fallback.home.small[key]); });
     const space = raw.space && typeof raw.space === 'object' ? raw.space : {};
-    out.space.bg = normalizeLook(space.bg, fallback.space.bg);
+    out.space.bg = normalizeScreenBg(space.bg, fallback.space.bg);
     out.space.center = normalizeCenter(space.center, fallback.space.center);
     const spaceOrbs = space.orbs && typeof space.orbs === 'object' ? space.orbs : {};
     SPACE_ORB_KEYS.forEach(key => { out.space.orbs[key] = normalizeLook(spaceOrbs[key], fallback.space.orbs[key]); });
@@ -105,6 +122,26 @@
     const shift = avg < 90 ? .16 : -.11;
     const v = rgb.map(c => Math.max(0, Math.min(255, Math.round(c + 255 * shift))));
     return '#' + v.map(c => c.toString(16).padStart(2, '0')).join('');
+  }
+  function rgbOf(value) {
+    const m = /^#([0-9a-f]{6})$/i.exec(value || '');
+    if (!m) return [88, 106, 94];
+    const n = parseInt(m[1], 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  function brightness(value) {
+    const rgb = rgbOf(value);
+    return (rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722) / 255;
+  }
+  function accentInfo(value) {
+    const accent = isHex(value) ? value.toLowerCase() : DEFAULT_ACCENT;
+    const reference = rgbOf(accent);
+    const ink = brightness(accent) > .62 ? '#302A24' : '#FFFDF8';
+    let deep = reference.slice();
+    for (let i = 0; i < 24 && (deep[0] * 0.2126 + deep[1] * 0.7152 + deep[2] * 0.0722) / 255 > .46; i++) {
+      deep = deep.map(c => Math.round(c * .88));
+    }
+    return { ink, deep: '#' + deep.map(c => Math.max(0, c).toString(16).padStart(2, '0')).join('') };
   }
 
   function setBallLook(el, look) {
@@ -144,6 +181,10 @@
     const center = model[screen].center;
     return center.follow ? model.meBall : { color: center.color, image: center.image };
   }
+  function resolveBg(model, screen) {
+    const bg = model[screen].bg;
+    return bg.follow ? model.commonBg : { color: bg.color, image: bg.image };
+  }
 
   function applyModel(model) {
     const splash = $('#view-splash');
@@ -165,10 +206,16 @@
       $$('#view-splash .brand span').forEach((el, i) => { el.style.color = model.splash.letters[i]; });
       $$('#view-splash #subtitle .ch').forEach(el => { el.style.color = model.splash.subColor; });
     }
-    setScreenBackground($('#view-home'), model.home.bg);
-    setScreenBackground($('#view-space'), model.space.bg);
-    document.documentElement.style.setProperty('--center', model.meBall.color);
-    document.documentElement.style.setProperty('--center-s', shade(model.meBall.color));
+    setScreenBackground($('#view-home'), resolveBg(model, 'home'));
+    setScreenBackground($('#view-space'), resolveBg(model, 'space'));
+    const root = document.documentElement;
+    root.style.setProperty('--center', model.meBall.color);
+    root.style.setProperty('--center-s', shade(model.meBall.color));
+    root.dataset.font = model.theme.font;
+    root.style.setProperty('--accent', model.theme.accent);
+    const accent = accentInfo(model.theme.accent);
+    root.style.setProperty('--accent-ink', accent.ink);
+    root.style.setProperty('--accent-deep', accent.deep);
     setBallLook($('#homeCenterBall'), resolveCenter(model, 'home'));
     HOME_SMALL_KEYS.forEach(key => {
       const node = $(`#homeStage .ball-node[data-key="${key}"]`);
@@ -206,6 +253,8 @@
     },
     applyModel,
     resolveCenter,
+    resolveBg,
+    accentInfo,
     shade,
   };
 })();

@@ -118,7 +118,7 @@
 
   window.AIMEUniverse = {
     create(ctx) {
-      const { navigate, showToast } = ctx;
+      const { navigate, showToast, goBack } = ctx;
       const view = $('#view-universe');
       const shell = $('#universeShell');
       const scene = $('#universeScene');
@@ -667,7 +667,7 @@
       audioEl.addEventListener('ended', () => { if (listenActive) updateListenUI(); });
       audioEl.addEventListener('error', () => { if (listenActive) { listenActive = false; updateListenUI(); showToast('这个音频好像播不了'); } });
 
-      backBtn.addEventListener('click', () => navigate('space'));
+      backBtn.addEventListener('click', () => goBack('space'));
       document.addEventListener('keydown', (e) => {
         if (e.key !== 'Escape' || !active) return;
         if (decorateMask.classList.contains('show')) closeDecorator();

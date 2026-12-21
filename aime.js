@@ -91,10 +91,47 @@
   function navigate(route, { replace = false } = {}) {
     if (route === currentRoute) return;
     const hash = '#/' + route;
-    if (replace) history.replaceState(null, '', hash);
-    else history.pushState(null, '', hash);
+    if (replace) {
+      const previous = history.state && typeof history.state === 'object' ? history.state : {};
+      history.replaceState({ ...previous, aime: true, aimeRoute: route }, '', hash);
+    } else {
+      history.pushState({ aime: true, aimeRoute: route, aimeFrom: currentRoute }, '', hash);
+    }
     showRoute(route);
   }
+  /*
+   * Explicit “back to parent” controls should retrace the browser history when
+   * the previous entry is that parent. Otherwise replace this entry, so a
+   * child page never leaves an extra copy of the parent on the back stack.
+   */
+  function goBack(target) {
+    const from = history.state && history.state.aimeFrom;
+    if (from === target) { history.back(); return; }
+    const state = history.state && typeof history.state === 'object' ? history.state : {};
+    history.replaceState({ aime: true, aimeRoute: target }, '', '#/' + target);
+    showRoute(target);
+  }
+  let leavingSite = false;
+  function exitSite() {
+    if (leavingSite) return;
+    if (!window.confirm('要离开 AIME 吗？')) return;
+    leavingSite = true;
+    try { window.close(); } catch (_) {}
+    setTimeout(() => {
+      if (!document.hidden) {
+        try { location.replace('about:blank'); } catch (_) { location.href = 'about:blank'; }
+      }
+    }, 300);
+  }
+  document.addEventListener('click', (event) => {
+    const link = event.target && event.target.closest ? event.target.closest('a.corner-back, a.back-btn') : null;
+    if (!link) return;
+    const href = link.getAttribute('href') || '';
+    if (!href.startsWith('#/')) return;
+    event.preventDefault();
+    goBack(href.slice(2));
+  });
+  $('#homeExitBtn').addEventListener('click', exitSite);
 
   function leaveModules() {
     if (homeAPI?.active) homeAPI.leave();
@@ -131,7 +168,7 @@
       document.title = 'AIME · 我的空间';
     } else if (route === 'settings') {
       $('#view-settings').classList.add('is-active');
-      if (!settingsAPI) settingsAPI = window.AIMESettings.create({ navigate, showToast });
+      if (!settingsAPI) settingsAPI = window.AIMESettings.create({ navigate, showToast, goBack, exitSite });
       settingsAPI.enter();
       document.title = 'AIME · 设置';
     } else if (route === 'letter') {
@@ -151,7 +188,7 @@
       document.title = 'AIME · 朋友圈';
     } else if (route === 'universe') {
       $('#view-universe').classList.add('is-active');
-      if (!universeAPI) universeAPI = window.AIMEUniverse.create({ navigate, showToast });
+      if (!universeAPI) universeAPI = window.AIMEUniverse.create({ navigate, showToast, goBack });
       document.title = 'AIME · 爱宇宙';
       universeAPI.enter();
     } else if (route === 'role' || ROLE_DETAIL_RE.test(route)) {
@@ -165,7 +202,7 @@
       }
     } else if (route === 'chat' || CHAT_ROOM_RE.test(route)) {
       $('#view-chat').classList.add('is-active');
-      if (!chatAPI) chatAPI = window.AIMEChat.create({ navigate, showToast });
+      if (!chatAPI) chatAPI = window.AIMEChat.create({ navigate, showToast, goBack });
       if (CHAT_ROOM_RE.test(route)) {
         document.title = 'AIME · 聊天';
         chatAPI.enterRoom(route.slice('chat/'.length));
@@ -175,7 +212,7 @@
       }
     } else if (CHARACTER_ROUTE_RE.test(route)) {
       $('#view-character').classList.add('is-active');
-      if (!chatAPI) chatAPI = window.AIMEChat.create({ navigate, showToast });
+      if (!chatAPI) chatAPI = window.AIMEChat.create({ navigate, showToast, goBack });
       chatAPI.enterCharacter(route.slice('character/'.length));
     } else if (route === 'zayniy') {
       $('#view-zayniy').classList.add('is-active');
@@ -190,7 +227,7 @@
       const key = route.match(DETAIL_RE)[1];
       detailRole = ROLE_DATA.find(role => role.key === key);
       if (!detailRole) {
-        history.replaceState(null, '', '#/zayniy/settings');
+        history.replaceState({ aime: true, aimeRoute: 'zayniy/settings' }, '', '#/zayniy/settings');
         currentRoute = 'zayniy/settings';
         $('#view-zayniy-settings').classList.add('is-active');
         document.title = 'AIME · 设定';
@@ -214,7 +251,7 @@
     const route = readRouteFromLocation();
     if (route === null) {
       if (currentRoute !== 'splash') {
-        history.replaceState(null, '', '#/home');
+        history.replaceState({ aime: true, aimeRoute: 'home' }, '', '#/home');
         showRoute('home');
       }
       return;

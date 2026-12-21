@@ -61,7 +61,7 @@
 
   window.AIMESettings = {
     create(ctx) {
-      const { navigate, showToast } = ctx;
+      const { navigate, showToast, goBack, exitSite } = ctx;
       const view = $('#view-settings');
       const backBtn = $('#apeBack');
       const tabs = $$('#apeTabs button', view);
@@ -74,6 +74,15 @@
       const unifyLetterColor = $('#apeUnifyLetterColor');
       const splashSubColor = $('#apeSplashSubColor');
       const resetSplash = $('#apeResetSplash');
+      const commonBgColor = $('#apeCommonBgColor');
+      const commonBgInput = $('#apeCommonBgInput');
+      const commonBgClear = $('#apeCommonBgClear');
+      const commonBgSummary = $('#apeCommonBgSummary');
+      const fontOptions = $$('#apeFontOptions .ape-font-option', view);
+      const accentColor = $('#apeAccentColor');
+      const accentDemoBtn = $('#apeAccentDemoBtn');
+      const accentDemoTab = $('#apeAccentDemoTab');
+      const resetGlobal = $('#apeResetGlobal');
       const mePreview = $('#apeMePreview');
       const meEditor = $('#apeMeEditor');
       const resetMe = $('#apeResetMe');
@@ -86,6 +95,10 @@
       const homeBgColor = $('#apeHomeBgColor');
       const homeBgInput = $('#apeHomeBgInput');
       const homeBgClear = $('#apeHomeBgClear');
+      const homeBgFollowBtn = $('#apeHomeBgFollowBtn');
+      const homeBgCustomBtn = $('#apeHomeBgCustomBtn');
+      const homeBgFollowNote = $('#apeHomeBgFollowNote');
+      const homeBgEditor = $('#apeHomeBgEditor');
       const resetHome = $('#apeResetHome');
       const resetPositions = $('#apeResetPositions');
       const spaceFollow = $('#apeSpaceCenterFollowBtn');
@@ -97,9 +110,14 @@
       const spaceBgColor = $('#apeSpaceBgColor');
       const spaceBgInput = $('#apeSpaceBgInput');
       const spaceBgClear = $('#apeSpaceBgClear');
+      const spaceBgFollowBtn = $('#apeSpaceBgFollowBtn');
+      const spaceBgCustomBtn = $('#apeSpaceBgCustomBtn');
+      const spaceBgFollowNote = $('#apeSpaceBgFollowNote');
+      const spaceBgEditor = $('#apeSpaceBgEditor');
       const resetSpace = $('#apeResetSpace');
       const saveBtn = $('#apeSaveBtn');
       const saveStatus = $('#apeSaveStatus');
+      const exitBtn = $('#apeExitBtn');
       const api = { active: false, enter() {}, leave() {} };
 
       let active = false;
@@ -146,6 +164,25 @@
         }
         $$('#apeSplashPreview .ape-preview-letters span', view).forEach((span, i) => { span.style.color = draft.splash.letters[i]; });
         $('.ape-preview-sub', view).style.color = draft.splash.subColor;
+      }
+      function updateThemeControls() {
+        if (!draft) return;
+        accentColor.value = draft.theme.accent;
+        const info = window.AIMEAppearance.accentInfo(draft.theme.accent);
+        accentDemoBtn.style.backgroundColor = draft.theme.accent;
+        accentDemoBtn.style.color = info.ink;
+        accentDemoTab.style.backgroundColor = draft.theme.accent;
+        accentDemoTab.style.color = info.ink;
+        fontOptions.forEach(btn => btn.setAttribute('aria-pressed', btn.dataset.font === draft.theme.font ? 'true' : 'false'));
+      }
+      function updateBackgroundSummary() {
+        if (!draft) return;
+        const followers = [];
+        if (draft.home.bg.follow) followers.push('主界面');
+        if (draft.space.bg.follow) followers.push('我的空间');
+        commonBgSummary.textContent = followers.length
+          ? `${followers.join('、')}正在跟随统一背景。`
+          : '现在没有页面跟随统一背景。到「主界面」或「我的空间」里打开跟随，这里选的背景才会用上。';
       }
 
       /*
@@ -257,6 +294,9 @@
         unifyLetterColor.value = draft.splash.letters[0];
         splashSubColor.value = draft.splash.subColor;
         updateSplashPreview();
+        commonBgColor.value = draft.commonBg.color;
+        commonBgClear.disabled = !draft.commonBg.image;
+        updateThemeControls();
         updaters.forEach(update => update());
         updateMePreview();
         homeBgColor.value = draft.home.bg.color;
@@ -274,6 +314,17 @@
         spaceCustom.setAttribute('aria-pressed', spaceIsFollow ? 'false' : 'true');
         spaceFollowNote.hidden = !spaceIsFollow;
         spaceCenterEditor.hidden = spaceIsFollow;
+        const homeBgIsFollow = draft.home.bg.follow !== false;
+        homeBgFollowBtn.setAttribute('aria-pressed', homeBgIsFollow ? 'true' : 'false');
+        homeBgCustomBtn.setAttribute('aria-pressed', homeBgIsFollow ? 'false' : 'true');
+        homeBgFollowNote.hidden = !homeBgIsFollow;
+        homeBgEditor.hidden = homeBgIsFollow;
+        const spaceBgIsFollow = draft.space.bg.follow !== false;
+        spaceBgFollowBtn.setAttribute('aria-pressed', spaceBgIsFollow ? 'true' : 'false');
+        spaceBgCustomBtn.setAttribute('aria-pressed', spaceBgIsFollow ? 'false' : 'true');
+        spaceBgFollowNote.hidden = !spaceBgIsFollow;
+        spaceBgEditor.hidden = spaceBgIsFollow;
+        updateBackgroundSummary();
         updateStatus();
       }
 
@@ -324,6 +375,30 @@
         syncUiFromDraft(); markDirty();
       });
 
+      /* global: common background, main font and accent */
+      fontOptions.forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (!draft) return;
+          draft.theme.font = btn.dataset.font;
+          updateThemeControls();
+          markDirty();
+        });
+      });
+      accentColor.addEventListener('input', () => {
+        if (!draft) return;
+        draft.theme.accent = accentColor.value;
+        updateThemeControls();
+        markDirty();
+      });
+      resetGlobal.addEventListener('click', () => {
+        if (!draft) return;
+        const defaults = window.AIMEAppearance.getDefaults();
+        draft.commonBg = defaults.commonBg;
+        draft.theme = defaults.theme;
+        syncUiFromDraft();
+        markDirty();
+      });
+
       /* my ball + centre follow toggles */
       resetMe.addEventListener('click', () => {
         if (!draft) return;
@@ -360,11 +435,12 @@
         syncUiFromDraft(); markDirty();
       });
 
-      /* page backgrounds: colour or a full-screen picture */
-      function bindScreenBackground(screen, colorInput, fileInput, clearBtn) {
+      /* backgrounds: colour or a full-screen picture */
+      function bindBackgroundControls(getBg, colorInput, fileInput, clearBtn) {
         colorInput.addEventListener('input', () => {
           if (!draft) return;
-          draft[screen].bg.color = colorInput.value;
+          const bg = getBg(); if (!bg) return;
+          bg.color = colorInput.value;
           markDirty();
         });
         fileInput.addEventListener('change', async (e) => {
@@ -373,27 +449,47 @@
           try {
             const src = await compressImage(f, { maxSide: 1600, quality: .8 });
             if (!draft || !active) return;
-            draft[screen].bg.image = src;
+            const bg = getBg(); if (!bg) return;
+            bg.image = src;
             clearBtn.disabled = false;
             markDirty();
           } catch (err) { showToast(imageError(err)); }
         });
         clearBtn.addEventListener('click', () => {
           if (!draft) return;
-          draft[screen].bg.image = '';
+          const bg = getBg(); if (!bg) return;
+          bg.image = '';
           clearBtn.disabled = true;
           markDirty();
         });
       }
-      bindScreenBackground('home', homeBgColor, homeBgInput, homeBgClear);
-      bindScreenBackground('space', spaceBgColor, spaceBgInput, spaceBgClear);
+      bindBackgroundControls(() => draft && draft.home.bg, homeBgColor, homeBgInput, homeBgClear);
+      bindBackgroundControls(() => draft && draft.space.bg, spaceBgColor, spaceBgInput, spaceBgClear);
+      bindBackgroundControls(() => draft && draft.commonBg, commonBgColor, commonBgInput, commonBgClear);
+      function setBackgroundMode(screen, follow) {
+        if (!draft) return;
+        const bg = draft[screen].bg;
+        if (follow) bg.follow = true;
+        else if (bg.follow !== false) {
+          bg.follow = false;
+          bg.color = draft.commonBg.color;
+          bg.image = draft.commonBg.image;
+        }
+        syncUiFromDraft();
+        markDirty();
+      }
+      homeBgFollowBtn.addEventListener('click', () => setBackgroundMode('home', true));
+      homeBgCustomBtn.addEventListener('click', () => setBackgroundMode('home', false));
+      spaceBgFollowBtn.addEventListener('click', () => setBackgroundMode('space', true));
+      spaceBgCustomBtn.addEventListener('click', () => setBackgroundMode('space', false));
 
       /* tabs / back / save */
       tabs.forEach(btn => btn.addEventListener('click', () => showTab(btn.dataset.tab)));
       backBtn.addEventListener('click', () => {
         if (dirty && !window.confirm('外观还有改动没有保存，确定离开吗？')) return;
-        navigate('home');
+        if (goBack) goBack('home'); else navigate('home');
       });
+      exitBtn.addEventListener('click', () => { if (exitSite) exitSite(); });
       saveBtn.addEventListener('click', () => {
         if (!draft) return;
         const result = window.AIMEAppearance.saveModel(draft);
@@ -405,7 +501,7 @@
       });
       document.addEventListener('keydown', (e) => {
         if (e.key !== 'Escape' || !active) return;
-        if (!dirty) navigate('home');
+        if (!dirty) { if (goBack) goBack('home'); else navigate('home'); }
       });
 
       api.enter = () => {

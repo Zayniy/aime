@@ -7,6 +7,14 @@
   --ink: #3A3530;
   --hairline: #ECE6DE;
   --soft: #7D756C;
+  --font-system: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-serif: Georgia, "Times New Roman", "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", SimSun, serif;
+  --font-kai: "Kaiti SC", "STKaiti", "KaiTi", "FangSong", Georgia, serif;
+  --font-mono: "Cascadia Mono", "SFMono-Regular", Consolas, "Liberation Mono", "Courier New", "Microsoft YaHei", monospace;
+  --app-font: var(--font-system);
+  --accent: #586A5E;
+  --accent-ink: #FFFDF8;
+  --accent-deep: #586A5E;
 
   /* 主界面球色 */
   --center: #D6EDFF;
@@ -53,6 +61,10 @@
   --c-line: rgba(130, 165, 200, 0.20);
 }
 
+html[data-font="serif"] { --app-font: var(--font-serif); }
+html[data-font="kai"] { --app-font: var(--font-kai); }
+html[data-font="mono"] { --app-font: var(--font-mono); }
+
 * {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
@@ -68,10 +80,11 @@ html, body {
   background: var(--bg);
   color: var(--ink);
   overflow: hidden;
-  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  font-family: var(--app-font);
 }
 
 button { font: inherit; }
+input, textarea, select { font-family: inherit; }
 a { color: inherit; }
 
 /* ───────────── shared views / stages ───────────── */
@@ -2928,3 +2941,33 @@ a { color: inherit; }
     border-right: 1px solid rgba(236,230,222,.4);
   }
 }
+
+/* ───────────── 全站主题：字体、主色、整体背景 ───────────── */
+.ape-font-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.ape-font-option { display: block; width: 100%; padding: 12px 12px 10px; border: 1px solid #EDE3D6; border-radius: 16px; background: #FFFDF9; color: #5F5446; text-align: left; cursor: pointer; }
+.ape-font-option[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, #FFFDF9); box-shadow: inset 0 0 0 1px var(--accent); }
+.ape-font-sample { display: block; overflow: hidden; color: #54493D; font-size: 15px; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
+.ape-font-sample-system { font-family: var(--font-system); }
+.ape-font-sample-serif { font-family: var(--font-serif); font-size: 16.5px; }
+.ape-font-sample-kai { font-family: var(--font-kai); font-size: 17px; }
+.ape-font-sample-mono { font-family: var(--font-mono); font-size: 13.5px; }
+.ape-font-name { display: block; margin-top: 6px; color: #A29382; font-size: 10px; line-height: 1.5; }
+.ape-font-option[aria-pressed="true"] .ape-font-name { color: var(--accent-deep); }
+.ape-accent-demo { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; margin-top: 11px; }
+.ape-accent-demo-btn, .ape-accent-demo-tab { display: inline-flex; align-items: center; padding: 8px 15px; border-radius: 999px; font-size: 11.5px; line-height: 1.4; }
+.ape-accent-demo-btn { box-shadow: 0 4px 10px -7px rgba(70,60,45,.5); }
+.ape-accent-demo-tab { font-size: 10.5px; letter-spacing: .03em; }
+.ape-exit-line { margin-top: 5px; text-align: center; }
+.ape-exit-line .ape-text-button { color: #AD8178; font-size: 10px; }
+
+/* 主色用在“主要动作”和选中态；颜色深浅会自动决定用深字还是白字。 */
+.ape-tabs button[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); box-shadow: 0 3px 9px -6px rgba(70,60,45,.42); }
+.ape-save-button { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+.chat-new-btn { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+.chat-send-btn { background: var(--accent); color: var(--accent-ink); }
+.role-paper-btn.is-primary { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+.letter-primary { border-color: color-mix(in srgb, var(--accent) 36%, #DED2BF); background: color-mix(in srgb, var(--accent) 10%, #FFFDF8); color: var(--accent-deep); }
+.mood-save { border-color: color-mix(in srgb, var(--accent) 30%, #D4E6F1); background: color-mix(in srgb, var(--accent) 9%, #FFFDF8); color: var(--accent-deep); }
+.panel-btn.primary { border-color: color-mix(in srgb, var(--accent) 30%, #D9EAFA); background: color-mix(in srgb, var(--accent) 10%, #FFFDF8); color: var(--accent-deep); }
+#chatInput:focus { border-color: color-mix(in srgb, var(--accent) 42%, white); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent); }
+.ape-page button:focus-visible, .ape-file-button:focus-within { outline-color: var(--accent); }

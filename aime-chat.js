@@ -203,7 +203,7 @@
 
   window.AIMEChat = {
     create(ctx) {
-      const { navigate, showToast } = ctx;
+      const { navigate, showToast, goBack } = ctx;
       const view = $('#view-chat');
       const shell = $('#chatShell');
       const listPane = $('#chatListPane');
@@ -869,7 +869,7 @@
 
       /* composer events */
       meProfileBtn.addEventListener('click', () => navigate('moments'));
-      roomBack.addEventListener('click', () => navigate('chat', { replace: true }));
+      roomBack.addEventListener('click', () => goBack('chat'));
       roomMenu.addEventListener('click', () => openSettings());
       input.addEventListener('input', () => { autoGrowInput(); updateSendBtn(); });
       input.addEventListener('keydown', (e) => {
@@ -1204,16 +1204,18 @@
         hideAllSheets(); closePanels(); refreshSharedPeople();
         characterId = id;
         const c = charById(id);
+        const from = history.state && history.state.aimeFrom;
+        const returnTo = from && from.startsWith('chat') ? from : 'chat';
         characterFeed.textContent = '';
         if (!c) {
           characterName.textContent = '找不到这个角色';
           characterAvatar.textContent = '·';
-          if (characterBack) characterBack.href = '#/chat';
+          if (characterBack) characterBack.href = '#/' + returnTo;
           return;
         }
         paintAvatar(characterAvatar, c.name, c.avatar, c.id);
         characterName.textContent = c.name;
-        if (characterBack) characterBack.href = '#/chat';
+        if (characterBack) characterBack.href = '#/' + returnTo;
         const header = document.createElement('div'); header.className = 'character-empty-feed';
         const line1 = document.createElement('strong'); line1.textContent = 'TA 自己的朋友圈还在准备中';
         const line2 = document.createElement('p'); line2.textContent = '先把 TA 在你朋友圈里留下的评论收在这里。完整角色朋友圈下一轮补上。';
