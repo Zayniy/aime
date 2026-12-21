@@ -40,10 +40,9 @@
     role: { title: '角色', parent: 'home', parentLabel: '主界面' },
     game: { title: '小游戏', parent: 'home', parentLabel: '主界面' },
     more: { title: '更多', parent: 'home', parentLabel: '主界面' },
-    universe: { title: '爱宇宙', parent: 'space', parentLabel: '我的空间' },
   };
 
-  const SIMPLE_ROUTES = new Set(['home', 'space', 'letter', 'mood', 'moments', 'chat', 'zayniy', 'zayniy/settings']);
+  const SIMPLE_ROUTES = new Set(['home', 'space', 'letter', 'mood', 'moments', 'chat', 'universe', 'zayniy', 'zayniy/settings']);
   const DETAIL_RE = /^zayniy\/settings\/([a-z]+)$/;
   const CHAT_ROOM_RE = /^chat\/[A-Za-z0-9_-]+$/;
   const CHARACTER_ROUTE_RE = /^character\/[A-Za-z0-9_-]+$/;
@@ -54,6 +53,7 @@
   let moodAPI = null;
   let momentsAPI = null;
   let chatAPI = null;
+  let universeAPI = null;
   let zayniyAPI = null;
   let detailRole = null;
 
@@ -73,6 +73,7 @@
     if (route === 'letter') return 'view-letter';
     if (route === 'mood') return 'view-mood';
     if (route === 'moments') return 'view-moments';
+    if (route === 'universe') return 'view-universe';
     if (route === 'chat' || CHAT_ROOM_RE.test(route)) return 'view-chat';
     if (CHARACTER_ROUTE_RE.test(route)) return 'view-character';
     if (route === 'zayniy') return 'view-zayniy';
@@ -97,6 +98,7 @@
     if (moodAPI?.active) moodAPI.leave();
     if (momentsAPI?.active) momentsAPI.leave();
     if (chatAPI?.active) chatAPI.leave();
+    if (universeAPI?.active) universeAPI.leave();
     if (zayniyAPI?.active) zayniyAPI.leave();
   }
 
@@ -135,6 +137,11 @@
       if (!momentsAPI) momentsAPI = initMoments();
       momentsAPI.enter();
       document.title = 'AIME · 朋友圈';
+    } else if (route === 'universe') {
+      $('#view-universe').classList.add('is-active');
+      if (!universeAPI) universeAPI = window.AIMEUniverse.create({ navigate, showToast });
+      document.title = 'AIME · 爱宇宙';
+      universeAPI.enter();
     } else if (route === 'chat' || CHAT_ROOM_RE.test(route)) {
       $('#view-chat').classList.add('is-active');
       if (!chatAPI) chatAPI = window.AIMEChat.create({ navigate, showToast });

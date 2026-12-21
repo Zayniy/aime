@@ -675,6 +675,92 @@
     </div>
   </section>
 
+  <!-- ───────────── 爱宇宙 ───────────── -->
+  <section class="aime-view universe-view" id="view-universe" data-view="universe" aria-label="爱宇宙">
+    <div class="universe-shell" id="universeShell">
+      <header class="universe-head">
+        <button class="universe-back" id="universeBack" type="button" aria-label="返回我的空间">← 我的空间</button>
+        <div class="universe-head-title">AIME · 爱宇宙</div>
+        <button class="universe-decorate-btn" id="universeDecorateBtn" type="button">布置</button>
+      </header>
+
+      <div class="universe-scene" id="universeScene">
+        <div class="universe-room-art" id="universeRoomArt" aria-hidden="true"></div>
+        <div class="universe-backdrop" id="universeBackdrop" aria-hidden="true"></div>
+        <div class="universe-empty" id="universeEmpty" hidden>还没有角色住进来<br><button id="universeEmptyInvite" type="button">去布置里邀请一位</button></div>
+        <div class="universe-balls" id="universeBalls"></div>
+      </div>
+
+      <div class="universe-dock">
+        <button class="universe-listen-open" id="universeListenOpen" type="button">♫&nbsp; 一起听</button>
+        <div class="universe-player" id="universePlayer" hidden>
+          <span class="universe-player-icon" aria-hidden="true">♫</span>
+          <div class="universe-player-text"><strong id="universeTrackName"></strong><span id="universeTrackState">一起听</span></div>
+          <button id="universePlayToggle" type="button">暂停</button>
+          <button id="universeListenEnd" type="button">结束</button>
+        </div>
+        <p class="universe-hint">轻点小球，听它说一句 · 按住可以挪个位置</p>
+      </div>
+      <audio id="universeAudio" hidden loop preload="metadata"></audio>
+    </div>
+
+    <!-- 布置 -->
+    <section class="universe-sheet-mask" id="universeDecorateMask" aria-hidden="true">
+      <form class="universe-sheet universe-decorate-sheet" id="universeDecorateForm" role="dialog" aria-modal="true" aria-labelledby="universeDecorateTitle">
+        <button class="letter-sheet-close" id="universeDecorateClose" type="button" aria-label="收起布置">×</button>
+        <h2 id="universeDecorateTitle">布置小宇宙</h2>
+        <p class="universe-sheet-lead">不用填满。留一些空白，刚刚好。</p>
+
+        <div class="universe-section">
+          <div class="universe-section-head"><span>房间背景</span><button id="universeBgClear" type="button">用回默认</button></div>
+          <div class="universe-bg-row">
+            <div class="universe-bg-preview" id="universeBgPreview" aria-hidden="true"></div>
+            <label class="universe-file-btn">选择图片<input id="universeBgInput" type="file" accept="image/*" hidden></label>
+          </div>
+        </div>
+
+        <div class="universe-section">
+          <div class="universe-section-head"><span>住在这里的角色</span><small id="universeMemberCount"></small></div>
+          <p class="universe-section-note">最多邀请 3 位；他们来自聊天和朋友圈共用的角色库。</p>
+          <div class="universe-member-list" id="universeMemberList"></div>
+          <button class="universe-link-btn" id="universeGoChat" type="button">管理角色 · 去聊天 →</button>
+        </div>
+
+        <div class="universe-section">
+          <div class="universe-section-head"><span>小球图片</span></div>
+          <p class="universe-section-note">不换时，小球先用头像；没有头像就是淡色圆球。以后画好的球可以直接放在这里。</p>
+          <div class="universe-skin-list" id="universeSkinList"></div>
+        </div>
+
+        <div class="universe-section">
+          <div class="universe-section-head"><span>小球会说的话</span></div>
+          <div class="universe-quote-tabs" id="universeQuoteTabs" role="group" aria-label="选择要编辑语录的小球"></div>
+          <label class="universe-quote-field"><span id="universeQuoteLabel">我的小球</span><textarea id="universeQuotesInput" rows="4" maxlength="3000" placeholder="每行一句。轻点小球时，会随机出现一句。"></textarea></label>
+        </div>
+
+        <div class="universe-sheet-actions">
+          <button class="letter-secondary" id="universeDecorateCancel" type="button">取消</button>
+          <button class="letter-primary" id="universeDecorateSave" type="submit">保存布置</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- 一起听 -->
+    <section class="universe-sheet-mask" id="universeListenMask" aria-hidden="true">
+      <div class="universe-sheet universe-listen-sheet" role="dialog" aria-modal="true" aria-labelledby="universeListenTitle">
+        <button class="letter-sheet-close" id="universeListenClose" type="button" aria-label="收起一起听">×</button>
+        <div class="universe-listen-graphic" aria-hidden="true"><span></span><i></i></div>
+        <h2 id="universeListenTitle">一起听</h2>
+        <p class="universe-sheet-lead">选一首本机的歌。我们会靠在一起，慢慢听。</p>
+        <input id="universeAudioInput" type="file" accept="audio/*" hidden>
+        <label class="universe-audio-pick" for="universeAudioInput">选择一首歌</label>
+        <p class="universe-audio-name" id="universeAudioName">还没有选歌</p>
+        <button class="universe-listen-go" id="universeListenGo" type="button">开始一起听</button>
+        <p class="universe-sheet-note">只在这个浏览器播放，不会上传。</p>
+      </div>
+    </section>
+  </section>
+
   <!-- ───────────── 角色主页（从聊天头像进来） ───────────── -->
   <section class="aime-view character-view scroll-view" id="view-character" data-view="character" aria-label="角色主页">
     <div class="character-page">
@@ -705,6 +791,7 @@
 
 <noscript><p class="noscript">这个页面需要启用 JavaScript 才能显示。</p></noscript>
 <script src="./aime-chat.js" defer></script>
+<script src="./aime-universe.js" defer></script>
 <script src="./aime.js" defer></script>
 </body>
 </html>
