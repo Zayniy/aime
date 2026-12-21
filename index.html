@@ -264,6 +264,110 @@
     </div>
   </section>
 
+  <!-- ───────────── 朋友圈（用户自己的动态） ───────────── -->
+  <section class="aime-view moments-view scroll-view" id="view-moments" data-view="moments" aria-label="我的朋友圈">
+    <div class="moments-page">
+      <a class="corner-back" href="#/space" aria-label="返回我的空间">← 返回我的空间</a>
+      <div class="top-label">AIME · 朋友圈</div>
+
+      <header class="moments-cover" id="momentsCover">
+        <button class="moments-edit-profile" id="momentsEditProfile" type="button">编辑资料</button>
+      </header>
+
+      <div class="moments-profile">
+        <div class="moments-avatar" id="momentsAvatar" aria-hidden="true">我</div>
+        <div class="moments-id">
+          <h1 id="momentsName">我</h1>
+          <p>我的朋友圈 · 保存在本机</p>
+        </div>
+      </div>
+
+      <div class="moments-feed" id="momentsFeed" aria-live="polite"></div>
+      <div class="moments-empty" id="momentsEmpty">
+        <p>这里还没有朋友圈。</p>
+        <button class="moments-empty-add" id="momentsEmptyAdd" type="button">＋ 写第一条朋友圈</button>
+      </div>
+
+      <button class="moments-add" id="momentsAdd" type="button" aria-label="发一条图文朋友圈">
+        <span class="moments-add-plus" aria-hidden="true">＋</span>
+        <span class="moments-add-label">发朋友圈</span>
+      </button>
+
+      <!-- 编辑我的朋友圈资料 -->
+      <section class="moment-sheet-mask" id="momentsProfileMask" aria-hidden="true">
+        <form class="moment-sheet moment-profile-form" id="momentsProfileForm" role="dialog" aria-modal="true" aria-labelledby="momentsProfileTitle">
+          <button class="letter-sheet-close" id="momentsProfileClose" type="button" aria-label="收起资料编辑">×</button>
+          <h2 id="momentsProfileTitle">编辑我的朋友圈资料</h2>
+          <label class="moment-field"><span>名称</span><input id="momentNameInput" type="text" maxlength="20" placeholder="给自己起个名字"></label>
+          <div class="moment-media-row">
+            <div class="moment-avatar-preview" id="momentAvatarPreview" aria-hidden="true">我</div>
+            <div class="moment-media-actions">
+              <label class="moment-file-btn">选择头像<input id="momentAvatarInput" type="file" accept="image/*" hidden></label>
+              <button type="button" class="moment-clear-btn" id="momentAvatarClear">用回默认头像</button>
+            </div>
+          </div>
+          <div class="moment-media-row">
+            <div class="moment-cover-preview" id="momentCoverPreview" aria-hidden="true"></div>
+            <div class="moment-media-actions">
+              <label class="moment-file-btn">选择背景图<input id="momentCoverInput" type="file" accept="image/*" hidden></label>
+              <button type="button" class="moment-clear-btn" id="momentCoverClear">用回默认背景</button>
+            </div>
+          </div>
+          <div class="moment-form-actions">
+            <button class="letter-secondary" id="momentsProfileCancel" type="button">取消</button>
+            <button class="letter-primary" id="momentsProfileSave" type="submit">保存资料</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- 发一条图文朋友圈 -->
+      <section class="moment-sheet-mask" id="momentComposeMask" aria-hidden="true">
+        <form class="moment-sheet moment-compose-form" id="momentComposeForm" role="dialog" aria-modal="true" aria-labelledby="momentComposeTitle">
+          <button class="letter-sheet-close" id="momentComposeClose" type="button" aria-label="收起发朋友圈">×</button>
+          <h2 id="momentComposeTitle">发朋友圈</h2>
+          <label class="moment-field"><span>这一刻的想法</span><textarea id="momentPostText" rows="4" maxlength="600" placeholder="写下这一刻想说的话……"></textarea></label>
+          <div class="moment-photo-preview" id="momentPostImages" aria-live="polite"></div>
+          <div class="moment-photo-row">
+            <label class="moment-file-btn">添加图片<input id="momentPostImageInput" type="file" accept="image/*" multiple hidden></label>
+            <span>最多 4 张 · 图片会压缩后只保存在本机</span>
+          </div>
+          <div class="moment-form-actions">
+            <button class="letter-secondary" id="momentComposeCancel" type="button">取消</button>
+            <button class="letter-primary" id="momentPostSubmit" type="submit">发出去</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- 把角色扮演对话里的评论贴回来 -->
+      <section class="moment-sheet-mask" id="momentCommentMask" aria-hidden="true">
+        <form class="moment-sheet moment-comment-form" id="momentCommentForm" role="dialog" aria-modal="true" aria-labelledby="momentCommentTitle">
+          <button class="letter-sheet-close" id="momentCommentClose" type="button" aria-label="收起评论">×</button>
+          <h2 id="momentCommentTitle">贴回 TA 的评论</h2>
+          <p class="moment-comment-ref" id="momentCommentRef"></p>
+          <div class="moment-role-field">
+            <span>用哪个角色回复？</span>
+            <div class="moment-role-picker" id="momentRolePicker"></div>
+            <button class="moment-new-role-toggle" id="momentNewRoleToggle" type="button">＋ 新建角色</button>
+            <div class="moment-new-role" id="momentNewRoleForm" hidden>
+              <label class="moment-field"><span>角色名</span><input id="momentNewRoleName" type="text" maxlength="20" placeholder="角色叫什么名字" autocomplete="off"></label>
+              <div class="moment-new-role-row">
+                <div class="moment-avatar-preview small" id="momentNewRolePreview" aria-hidden="true">＋</div>
+                <label class="moment-file-btn">选择头像<input id="momentNewRoleAvatarInput" type="file" accept="image/*" hidden></label>
+                <button class="moment-clear-btn" id="momentNewRoleAvatarClear" type="button">不用头像</button>
+                <button class="letter-primary" id="momentNewRoleSave" type="button">保存角色</button>
+              </div>
+            </div>
+          </div>
+          <label class="moment-field"><span>评论内容（粘贴纯文本）</span><textarea id="momentCommentText" rows="3" maxlength="1000" placeholder="把 AI 给你的评论回复贴在这里……"></textarea></label>
+          <div class="moment-form-actions">
+            <button class="letter-secondary" id="momentCommentCancel" type="button">取消</button>
+            <button class="letter-primary" id="momentCommentSave" type="submit">收下评论</button>
+          </div>
+        </form>
+      </section>
+    </div>
+  </section>
+
   <!-- ───────────── Zayniy 的公开页 ───────────── -->
   <section class="aime-view zayniy-view" id="view-zayniy" data-view="zayniy" aria-label="Zayniy">
     <main class="stage zayniy-stage" id="zayniyStage">

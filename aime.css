@@ -1088,6 +1088,374 @@ a { color: inherit; }
 }
 .mood-choice:focus-visible, .mood-save:focus-visible { outline: 2px solid #96C4DD; outline-offset: 3px; }
 
+/* ───────────── 朋友圈（用户自己的动态） ───────────── */
+[hidden] { display: none !important; }
+.moments-view { background: #FFFFFF; }
+.moments-page {
+  position: relative;
+  width: min(100%, 760px);
+  min-height: 100%;
+  margin: 0 auto;
+  padding: 58px 0 132px;
+}
+.moments-cover {
+  position: relative;
+  height: clamp(174px, 25vh, 220px);
+  margin: 0 4px;
+  border-radius: 0 0 24px 24px;
+  background-color: #EDF4F2;
+  background-size: cover;
+  background-position: center;
+  overflow: hidden;
+}
+.moments-cover:not(.has-cover) {
+  background:
+    radial-gradient(circle at 17% 27%, rgba(255, 236, 182, .96), transparent 23%),
+    radial-gradient(circle at 87% 23%, rgba(212, 235, 255, .98), transparent 25%),
+    radial-gradient(circle at 58% 112%, rgba(255, 222, 235, .95), transparent 35%),
+    linear-gradient(135deg, #F9FBF4 0%, #EBF5F7 53%, #F8F0F6 100%);
+}
+.moments-cover:not(.has-cover)::after {
+  content: "朋友圈";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) rotate(-5deg);
+  font-family: "Kaiti SC", "STKaiti", "KaiTi", serif;
+  font-size: clamp(36px, 9vw, 50px);
+  letter-spacing: .16em;
+  color: rgba(255, 255, 255, .78);
+  text-shadow: 0 2px 10px rgba(128, 157, 158, .13);
+  pointer-events: none;
+}
+.moments-edit-profile {
+  position: absolute;
+  z-index: 5;
+  right: 14px;
+  bottom: 13px;
+  padding: 8px 13px;
+  border: 1px solid rgba(255,255,255,.7);
+  border-radius: 999px;
+  background: rgba(255,255,255,.7);
+  color: #6C797B;
+  font-size: 11px;
+  letter-spacing: .05em;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.moments-profile {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: flex-end;
+  gap: 13px;
+  margin-top: -36px;
+  padding: 0 22px;
+}
+.moments-avatar {
+  width: 84px;
+  height: 84px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 4px solid #FFFFFF;
+  border-radius: 50%;
+  background-color: #E5F2FC;
+  background-position: center;
+  background-size: cover;
+  color: #6B8898;
+  font-family: "Kaiti SC", "STKaiti", "KaiTi", serif;
+  font-size: 30px;
+  line-height: 1;
+  box-shadow: 0 5px 12px rgba(110, 130, 130, .12);
+}
+.moments-id { min-width: 0; padding-bottom: 3px; }
+.moments-id h1 {
+  margin: 0;
+  color: #4D4843;
+  font-size: 20px;
+  line-height: 1.35;
+  font-weight: 500;
+  letter-spacing: .05em;
+  overflow-wrap: anywhere;
+}
+.moments-id p { margin: 4px 0 0; color: #B4ABA0; font-size: 10px; letter-spacing: .06em; }
+.moments-feed { display: flex; flex-direction: column; gap: 16px; padding: 0 18px; margin-top: 23px; }
+.moment-card {
+  padding: 15px 15px 12px;
+  border: 1px solid #F0EAE2;
+  border-radius: 19px;
+  background: #FFFFFF;
+  box-shadow: 0 3px 0 -1px rgba(120,110,100,.035), 0 10px 18px -16px rgba(120,120,110,.25);
+}
+.moment-head { display: flex; align-items: center; gap: 9px; }
+.moment-avatar {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  overflow: hidden;
+  border-radius: 50%;
+  background-color: #E5F2FC;
+  background-position: center;
+  background-size: cover;
+  color: #6B8898;
+  font-family: "Kaiti SC", "STKaiti", "KaiTi", serif;
+  font-size: 16px;
+}
+.moment-meta { min-width: 0; }
+.moment-name { color: #58635F; font-size: 12.5px; font-weight: 500; letter-spacing: .04em; line-height: 1.4; overflow-wrap: anywhere; }
+.moment-time { margin-top: 2px; color: #B8B0A6; font-size: 10px; letter-spacing: .05em; }
+.moment-text {
+  margin: 12px 0 0;
+  color: #514B45;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 14.5px;
+  line-height: 1.85;
+  letter-spacing: .015em;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.moment-photos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 12px; overflow: hidden; border-radius: 14px; }
+.moment-photos.photos-1 { grid-template-columns: minmax(0, 1fr); }
+.moment-photos.photos-1 .moment-photo { aspect-ratio: 1.42; max-height: 360px; }
+.moment-photo { overflow: hidden; aspect-ratio: 1.16; background: #F4F2EE; }
+.moment-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.moment-actions {
+  display: flex;
+  gap: 7px;
+  margin-top: 13px;
+  padding-top: 10px;
+  border-top: 1px solid #F4EFE9;
+}
+.moment-action {
+  flex: 1;
+  padding: 7px 6px;
+  border: 1px solid #EDE5DA;
+  border-radius: 999px;
+  background: #FCFAF7;
+  color: #83776B;
+  font-size: 11.5px;
+  letter-spacing: .03em;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.moment-action:active { background: #F2EEE8; }
+.moment-action.is-copied { background: #EEF7F1; border-color: #D3E7DA; color: #5B816C; }
+.moment-comments { margin-top: 11px; padding: 1px 11px; border-radius: 13px; background: #FAF8F4; }
+.moment-comment { display: flex; gap: 8px; padding: 10px 0; border-bottom: 1px dashed #EBE3D9; }
+.moment-comment:last-child { border-bottom: 0; }
+.moment-comment-avatar {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  overflow: hidden;
+  border-radius: 50%;
+  background-color: #E5F2FC;
+  background-position: center;
+  background-size: cover;
+  color: #6B8898;
+  font-family: "Kaiti SC", "STKaiti", "KaiTi", serif;
+  font-size: 12px;
+}
+.moment-comment-main { min-width: 0; flex: 1; }
+.moment-comment-name { color: #708590; font-size: 11.5px; font-weight: 500; letter-spacing: .03em; line-height: 1.35; }
+.moment-comment-text { margin: 3px 0 0; color: #57504A; white-space: pre-wrap; word-break: break-word; font-size: 13px; line-height: 1.67; -webkit-user-select: text; user-select: text; }
+.moments-empty { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 66px 0 30px; color: #B1A79C; font-size: 12px; letter-spacing: .08em; text-align: center; }
+.moments-empty.is-hidden { display: none; }
+.moments-empty p { margin: 0; }
+.moments-empty-add { padding: 9px 16px; border: 1px solid #E8DFD3; border-radius: 999px; background: #FFFCF7; color: #8B7E6F; font-size: 12px; cursor: pointer; }
+.moments-add {
+  position: fixed;
+  right: max(22px, calc((100vw - 760px) / 2 + 20px));
+  bottom: max(24px, env(safe-area-inset-bottom));
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: #817568;
+  cursor: pointer;
+}
+.moments-add-plus {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 2px solid #615A52;
+  border-radius: 50%;
+  background: rgba(255, 253, 249, .94);
+  color: #4D453E;
+  font-size: 27px;
+  font-weight: 300;
+  line-height: 1;
+  box-shadow: 0 4px 10px rgba(120, 105, 85, .08);
+}
+.moments-add-label { font-size: 10px; letter-spacing: .08em; }
+
+.moment-sheet-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background: rgba(250, 247, 242, .8);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .22s ease, visibility .22s ease;
+}
+.moment-sheet-mask.show { opacity: 1; visibility: visible; }
+.moment-sheet {
+  position: relative;
+  width: min(100%, 460px);
+  max-height: 94dvh;
+  overflow-y: auto;
+  padding: 26px 22px 20px;
+  border-radius: 20px;
+  background: #FFFFFF;
+  box-shadow: 0 10px 30px rgba(135, 118, 100, .15);
+  color: #51483F;
+  transform: translateY(12px) scale(.985);
+  transition: transform .25s cubic-bezier(.22,.85,.32,1);
+}
+.moment-sheet-mask.show .moment-sheet { transform: translateY(0) scale(1); }
+.moment-sheet h2 { margin: 0 32px 4px 0; color: #584F46; font-size: 16px; font-weight: 500; letter-spacing: .07em; }
+.moment-field { display: block; margin-top: 15px; }
+.moment-field > span { display: block; margin-bottom: 6px; color: #968774; font-size: 11px; letter-spacing: .07em; }
+.moment-field input, .moment-field textarea {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #E5DACB;
+  border-radius: 13px;
+  background: #FFFDF9;
+  color: #4C4034;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.7;
+  outline: none;
+  resize: vertical;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.moment-field input { height: 41px; }
+.moment-field textarea { min-height: 93px; }
+.moment-field input:focus, .moment-field textarea:focus { border-color: #B8C5BC; box-shadow: 0 0 0 3px rgba(180,200,184,.16); }
+.moment-field input::placeholder, .moment-field textarea::placeholder { color: #BFB3A4; }
+.moment-form-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 17px; }
+.moment-media-row { display: flex; align-items: center; gap: 12px; margin-top: 15px; padding: 10px; border-radius: 14px; background: #FBF8F3; }
+.moment-media-actions { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+.moment-avatar-preview {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  flex: none;
+  overflow: hidden;
+  border-radius: 50%;
+  background-color: #E5F2FC;
+  background-position: center;
+  background-size: cover;
+  color: #6B8898;
+  font-family: "Kaiti SC", "STKaiti", "KaiTi", serif;
+  font-size: 22px;
+}
+.moment-avatar-preview.small { width: 46px; height: 46px; font-size: 16px; }
+.moment-cover-preview {
+  width: 112px;
+  height: 62px;
+  flex: none;
+  overflow: hidden;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #F9FBF4 0%, #EBF5F7 53%, #F8F0F6 100%);
+  background-position: center;
+  background-size: cover;
+}
+.moment-file-btn, .moment-clear-btn, .moment-new-role-toggle {
+  display: inline-flex;
+  align-items: center;
+  min-height: 29px;
+  padding: 5px 11px;
+  border: 1px solid #E6DDD1;
+  border-radius: 999px;
+  background: #FFFFFF;
+  color: #897A69;
+  font-size: 11px;
+  line-height: 1.4;
+  letter-spacing: .03em;
+  cursor: pointer;
+}
+.moment-clear-btn { background: transparent; }
+.moment-new-role-toggle { margin-top: 10px; background: #FAF8F4; }
+.moment-photo-preview { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; margin-top: 12px; }
+.moment-photo-preview:empty { display: none; }
+.moment-photo-item { position: relative; aspect-ratio: 1; overflow: hidden; border-radius: 10px; background: #F5F2ED; }
+.moment-photo-item img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.moment-photo-rm {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(48, 40, 33, .67);
+  color: #FFFFFF;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+.moment-photo-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; color: #B2A89D; font-size: 10px; line-height: 1.5; }
+.moment-role-field > span:first-child { display: block; margin-bottom: 8px; color: #968774; font-size: 11px; letter-spacing: .07em; }
+.moment-role-picker { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+.moment-role-empty { color: #B0A396; font-size: 11px; letter-spacing: .03em; }
+.moment-role-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 4px;
+  border: 1px solid #E9E0D5;
+  border-radius: 999px;
+  background: #FFFDF9;
+  color: #796B5D;
+  font-size: 12px;
+  cursor: pointer;
+}
+.moment-role-chip[aria-pressed="true"] { border-color: #B4CBD7; background: #F0F8FC; color: #4F6F80; }
+.moment-role-avatar {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  overflow: hidden;
+  border-radius: 50%;
+  background-color: #E5F2FC;
+  background-position: center;
+  background-size: cover;
+  color: #6B8898;
+  font-family: "Kaiti SC", "STKaiti", "KaiTi", serif;
+  font-size: 11px;
+}
+.moment-new-role { margin-top: 10px; padding: 10px 11px 12px; border: 1px dashed #E3D8CA; border-radius: 14px; background: #FBF8F4; }
+.moment-new-role .moment-field { margin-top: 0; }
+.moment-new-role-row { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 10px; }
+.moment-comment-ref { margin: 10px 0 15px; padding: 9px 12px; border-radius: 12px; background: #FAF8F4; color: #8D8072; font-size: 11.5px; line-height: 1.65; white-space: pre-wrap; word-break: break-word; }
+
 /* ───────────── toast ───────────── */
 .toast {
   position: fixed;

@@ -40,18 +40,18 @@
     role: { title: '角色', parent: 'home', parentLabel: '主界面' },
     game: { title: '小游戏', parent: 'home', parentLabel: '主界面' },
     more: { title: '更多', parent: 'home', parentLabel: '主界面' },
-    moments: { title: '朋友圈', parent: 'space', parentLabel: '我的空间' },
     chat: { title: '聊天', parent: 'space', parentLabel: '我的空间' },
     universe: { title: '爱宇宙', parent: 'space', parentLabel: '我的空间' },
   };
 
-  const SIMPLE_ROUTES = new Set(['home', 'space', 'letter', 'mood', 'zayniy', 'zayniy/settings']);
+  const SIMPLE_ROUTES = new Set(['home', 'space', 'letter', 'mood', 'moments', 'zayniy', 'zayniy/settings']);
   const DETAIL_RE = /^zayniy\/settings\/([a-z]+)$/;
   let currentRoute = 'splash';
   let homeAPI = null;
   let spaceAPI = null;
   let lettersAPI = null;
   let moodAPI = null;
+  let momentsAPI = null;
   let zayniyAPI = null;
   let detailRole = null;
 
@@ -69,6 +69,7 @@
     if (route === 'space') return 'view-space';
     if (route === 'letter') return 'view-letter';
     if (route === 'mood') return 'view-mood';
+    if (route === 'moments') return 'view-moments';
     if (route === 'zayniy') return 'view-zayniy';
     if (route === 'zayniy/settings') return 'view-zayniy-settings';
     if (DETAIL_RE.test(route)) return 'view-zayniy-detail';
@@ -89,6 +90,7 @@
     if (spaceAPI?.active) spaceAPI.leave();
     if (lettersAPI?.active) lettersAPI.leave();
     if (moodAPI?.active) moodAPI.leave();
+    if (momentsAPI?.active) momentsAPI.leave();
     if (zayniyAPI?.active) zayniyAPI.leave();
   }
 
@@ -122,6 +124,11 @@
       if (!moodAPI) moodAPI = initMood();
       moodAPI.enter();
       document.title = 'AIME · 心情';
+    } else if (route === 'moments') {
+      $('#view-moments').classList.add('is-active');
+      if (!momentsAPI) momentsAPI = initMoments();
+      momentsAPI.enter();
+      document.title = 'AIME · 朋友圈';
     } else if (route === 'zayniy') {
       $('#view-zayniy').classList.add('is-active');
       if (!zayniyAPI) zayniyAPI = initZayniy();
@@ -1076,6 +1083,568 @@
       view.scrollTop = 0;
     };
     api.leave = () => { active = false; api.active = false; };
+    return api;
+  }
+
+  /* ───────────────────────── 朋友圈（用户自己的动态） ───────────────────────── */
+
+  function initMoments() {
+    const view = $('#view-moments');
+    const cover = $('#momentsCover');
+    const profileAvatar = $('#momentsAvatar');
+    const profileName = $('#momentsName');
+    const feedEl = $('#momentsFeed');
+    const emptyEl = $('#momentsEmpty');
+    const addBtn = $('#momentsAdd');
+    const emptyAddBtn = $('#momentsEmptyAdd');
+    const editProfileBtn = $('#momentsEditProfile');
+    const profileMask = $('#momentsProfileMask');
+    const profileForm = $('#momentsProfileForm');
+    const profileClose = $('#momentsProfileClose');
+    const profileCancel = $('#momentsProfileCancel');
+    const profileSaveBtn = $('#momentsProfileSave');
+    const nameInput = $('#momentNameInput');
+    const avatarInput = $('#momentAvatarInput');
+    const avatarPreview = $('#momentAvatarPreview');
+    const avatarClear = $('#momentAvatarClear');
+    const coverInput = $('#momentCoverInput');
+    const coverPreview = $('#momentCoverPreview');
+    const coverClear = $('#momentCoverClear');
+    const composeMask = $('#momentComposeMask');
+    const composeForm = $('#momentComposeForm');
+    const composeClose = $('#momentComposeClose');
+    const composeCancel = $('#momentComposeCancel');
+    const postText = $('#momentPostText');
+    const postImagesEl = $('#momentPostImages');
+    const postImageInput = $('#momentPostImageInput');
+    const postSubmit = $('#momentPostSubmit');
+    const commentMask = $('#momentCommentMask');
+    const commentForm = $('#momentCommentForm');
+    const commentClose = $('#momentCommentClose');
+    const commentCancel = $('#momentCommentCancel');
+    const commentRef = $('#momentCommentRef');
+    const rolePicker = $('#momentRolePicker');
+    const newRoleToggle = $('#momentNewRoleToggle');
+    const newRoleForm = $('#momentNewRoleForm');
+    const newRoleName = $('#momentNewRoleName');
+    const newRoleAvatarInput = $('#momentNewRoleAvatarInput');
+    const newRolePreview = $('#momentNewRolePreview');
+    const newRoleAvatarClear = $('#momentNewRoleAvatarClear');
+    const newRoleSave = $('#momentNewRoleSave');
+    const commentText = $('#momentCommentText');
+    const STORE_KEY = 'aime.moments.v1';
+    const CHAR_KEY = 'aime.characters.v1';
+    const LAST_CHAR_KEY = 'aime.moments.last-char.v1';
+    const AVATAR_BG = ['#E5F2FC', '#FFE4EB', '#FFF2C6', '#E1F3E8', '#ECE6FC', '#F9E8D9'];
+    const api = { active: false, enter() {}, leave() {} };
+    let active = false;
+    let state = loadState();
+    let characters = loadCharacters();
+    let profileDraft = null;
+    let draftImages = [];
+    let commentingPostId = null;
+    let selectedCharId = '';
+    let newRoleAvatarData = '';
+
+    function newId(prefix) {
+      return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+    }
+
+    function loadCharacters() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(CHAR_KEY) || '[]');
+        if (!Array.isArray(raw)) return [];
+        return raw.filter(c => c && typeof c.id === 'string' && typeof c.name === 'string').map(c => ({
+          id: c.id, name: c.name, avatar: typeof c.avatar === 'string' ? c.avatar : '', createdAt: Number(c.createdAt) || Date.now(),
+        }));
+      } catch (_) { return []; }
+    }
+
+    function saveCharacters() {
+      try { localStorage.setItem(CHAR_KEY, JSON.stringify(characters)); return true; }
+      catch (_) { return false; }
+    }
+
+    function normalizeComment(c, i) {
+      if (!c || typeof c !== 'object' || typeof c.text !== 'string') return null;
+      return {
+        id: typeof c.id === 'string' ? c.id : 'cm_restored_' + i,
+        charId: typeof c.charId === 'string' ? c.charId : '',
+        name: typeof c.name === 'string' ? c.name : '角色',
+        avatar: typeof c.avatar === 'string' ? c.avatar : '',
+        text: c.text,
+        createdAt: Number(c.createdAt) || Date.now(),
+      };
+    }
+
+    function normalizePost(p, i) {
+      if (!p || typeof p !== 'object') return null;
+      const images = Array.isArray(p.images) ? p.images.filter(src => typeof src === 'string' && src.startsWith('data:image/')).slice(0, 4) : [];
+      const cm = Array.isArray(p.comments) ? p.comments.slice(0, 100).map(normalizeComment).filter(Boolean) : [];
+      return {
+        id: typeof p.id === 'string' ? p.id : 'p_restored_' + i,
+        text: typeof p.text === 'string' ? p.text : '',
+        images,
+        createdAt: Number(p.createdAt) || Date.now(),
+        comments: cm,
+      };
+    }
+
+    function loadState() {
+      const fallback = { profile: { name: '我', avatar: '', cover: '' }, posts: [] };
+      try {
+        const raw = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+        if (!raw || typeof raw !== 'object') return fallback;
+        const p = raw.profile && typeof raw.profile === 'object' ? raw.profile : {};
+        return {
+          profile: {
+            name: typeof p.name === 'string' ? p.name : '我',
+            avatar: typeof p.avatar === 'string' ? p.avatar : '',
+            cover: typeof p.cover === 'string' ? p.cover : '',
+          },
+          posts: Array.isArray(raw.posts) ? raw.posts.slice(0, 200).map(normalizePost).filter(Boolean) : [],
+        };
+      } catch (_) { return fallback; }
+    }
+
+    function persistState() {
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); return true; }
+      catch (_) { return false; }
+    }
+
+    function pad(n) { return String(n).padStart(2, '0'); }
+    function formatTime(ts) {
+      const d = new Date(ts);
+      if (Number.isNaN(d.getTime())) return '';
+      const now = new Date();
+      const hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      if (d.getFullYear() === now.getFullYear()) return `${d.getMonth() + 1}月${d.getDate()}日 ${hm}`;
+      return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 ${hm}`;
+    }
+    function formatLongTime(ts) {
+      const d = new Date(ts);
+      if (Number.isNaN(d.getTime())) return '';
+      return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function avatarColorFor(value) {
+      const s = String(value || 'aime');
+      let h = 0;
+      for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+      return AVATAR_BG[h % AVATAR_BG.length];
+    }
+
+    function setAvatar(el, image, name, colorSeed) {
+      if (image) {
+        el.style.backgroundImage = `url("${image}")`;
+        el.textContent = '';
+      } else {
+        el.style.backgroundImage = 'none';
+        el.style.backgroundColor = avatarColorFor(colorSeed || name || '我');
+        el.textContent = String(name || '我').trim().charAt(0) || '我';
+      }
+    }
+
+    function applyProfileUI() {
+      const name = state.profile.name.trim() || '我';
+      profileName.textContent = name;
+      setAvatar(profileAvatar, state.profile.avatar, name, 'profile');
+      cover.classList.toggle('has-cover', !!state.profile.cover);
+      cover.style.backgroundImage = state.profile.cover ? `url("${state.profile.cover}")` : '';
+    }
+
+    function readFileAsDataURL(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error('file-read'));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function loadImage(src) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error('image-decode'));
+        img.src = src;
+      });
+    }
+
+    async function prepareImage(file, maxSide, square = false, quality = 0.8) {
+      if (!file || !file.type || !file.type.startsWith('image/')) throw new Error('not-image');
+      if (file.size > 16 * 1024 * 1024) throw new Error('too-big');
+      const src = await readFileAsDataURL(file);
+      const img = await loadImage(src);
+      if (!img.naturalWidth || !img.naturalHeight) throw new Error('empty-image');
+      let sx = 0, sy = 0, sw = img.naturalWidth, sh = img.naturalHeight;
+      if (square) {
+        const side = Math.min(sw, sh);
+        sx = (sw - side) / 2; sy = (sh - side) / 2; sw = sh = side;
+      }
+      const scale = Math.min(1, maxSide / Math.max(sw, sh));
+      const cw = Math.max(1, Math.round(sw * scale)), ch = Math.max(1, Math.round(sh * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = cw; canvas.height = ch;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cw, ch);
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, cw, ch);
+      return canvas.toDataURL('image/jpeg', quality);
+    }
+
+    function imageErrorText(err) {
+      if (err && err.message === 'too-big') return '图片太大了，换一张小一点的吧';
+      return '这张图片读不出来，换一张试试';
+    }
+
+    function buildPostCard(post) {
+      const article = document.createElement('article');
+      article.className = 'moment-card';
+      article.dataset.id = post.id;
+
+      const head = document.createElement('div'); head.className = 'moment-head';
+      const av = document.createElement('div'); av.className = 'moment-avatar';
+      setAvatar(av, state.profile.avatar, state.profile.name.trim() || '我', 'profile');
+      const meta = document.createElement('div'); meta.className = 'moment-meta';
+      const nm = document.createElement('div'); nm.className = 'moment-name'; nm.textContent = state.profile.name.trim() || '我';
+      const tm = document.createElement('div'); tm.className = 'moment-time'; tm.textContent = formatTime(post.createdAt);
+      meta.append(nm, tm); head.append(av, meta); article.append(head);
+
+      if (post.text.trim()) {
+        const textEl = document.createElement('p'); textEl.className = 'moment-text'; textEl.textContent = post.text.trim();
+        article.append(textEl);
+      }
+      if (post.images.length) {
+        const photos = document.createElement('div');
+        photos.className = 'moment-photos photos-' + Math.min(4, post.images.length);
+        post.images.forEach((src, i) => {
+          const cell = document.createElement('div'); cell.className = 'moment-photo';
+          const img = document.createElement('img'); img.src = src; img.alt = `朋友圈配图 ${i + 1}`; img.loading = 'lazy';
+          cell.append(img); photos.append(cell);
+        });
+        article.append(photos);
+      }
+
+      const actions = document.createElement('div'); actions.className = 'moment-actions';
+      const shareBtn = document.createElement('button'); shareBtn.type = 'button'; shareBtn.className = 'moment-action'; shareBtn.textContent = '转发给剧情';
+      shareBtn.addEventListener('click', () => sharePost(post, shareBtn));
+      const replyBtn = document.createElement('button'); replyBtn.type = 'button'; replyBtn.className = 'moment-action'; replyBtn.textContent = '贴回评论';
+      replyBtn.addEventListener('click', () => openComment(post.id));
+      actions.append(shareBtn, replyBtn); article.append(actions);
+
+      if (post.comments.length) {
+        const comments = document.createElement('div'); comments.className = 'moment-comments';
+        post.comments.forEach(c => {
+          const live = characters.find(ch => ch.id === c.charId);
+          const cname = (live ? live.name : c.name) || '角色';
+          const cavatar = live ? live.avatar : c.avatar;
+          const row = document.createElement('div'); row.className = 'moment-comment';
+          const avEl = document.createElement('span'); avEl.className = 'moment-comment-avatar';
+          setAvatar(avEl, cavatar, cname, c.charId || cname);
+          const main = document.createElement('div'); main.className = 'moment-comment-main';
+          const nameEl = document.createElement('div'); nameEl.className = 'moment-comment-name'; nameEl.textContent = cname;
+          const textEl = document.createElement('p'); textEl.className = 'moment-comment-text'; textEl.textContent = c.text;
+          main.append(nameEl, textEl); row.append(avEl, main); comments.append(row);
+        });
+        article.append(comments);
+      }
+      return article;
+    }
+
+    function renderFeed() {
+      feedEl.textContent = '';
+      state.posts.forEach(post => feedEl.appendChild(buildPostCard(post)));
+      emptyEl.classList.toggle('is-hidden', state.posts.length > 0);
+    }
+
+    function buildPrompt(post) {
+      const lines = [
+        '请以你正在扮演的角色的口吻，评论我发的这条朋友圈。',
+        '只要角色会写下的评论正文：不要解释、不要分析、不要加标题，也不要替我回答。',
+        '像角色平时说话那样，简短自然一点。',
+        '',
+        '【我的朋友圈】',
+        post.text.trim() || '（这条朋友圈没有配文字，只有图片。）',
+        '',
+      ];
+      if (post.images.length) lines.push(`（这条朋友圈附了 ${post.images.length} 张图片。你只能看到这里的文字，不要编造图中的内容。）`);
+      lines.push(`发布时间：${formatLongTime(post.createdAt)}`);
+      return lines.join('\n');
+    }
+
+    async function copyText(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        try { await navigator.clipboard.writeText(text); return true; } catch (_) {}
+      }
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text; ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed'; ta.style.left = '-9999px'; ta.style.top = '0';
+        document.body.appendChild(ta); ta.select();
+        const ok = document.execCommand('copy');
+        ta.remove();
+        return ok;
+      } catch (_) { return false; }
+    }
+
+    async function sharePost(post, button) {
+      const ok = await copyText(buildPrompt(post));
+      if (!ok) { showToast('复制失败，请再点一次试试'); return; }
+      const old = button.textContent;
+      button.textContent = '已复制指令';
+      button.classList.add('is-copied');
+      setTimeout(() => { if (button.isConnected) { button.textContent = old; button.classList.remove('is-copied'); } }, 1700);
+      showToast('已复制，去粘贴给正在扮演的 TA 吧');
+    }
+
+    /* profile editor */
+    function renderProfileDraft() {
+      if (!profileDraft) return;
+      setAvatar(avatarPreview, profileDraft.avatar, profileDraft.name.trim() || '我', 'profile');
+      coverPreview.style.backgroundImage = profileDraft.cover ? `url("${profileDraft.cover}")` : '';
+    }
+
+    function openProfileEditor() {
+      profileDraft = { ...state.profile };
+      nameInput.value = profileDraft.name;
+      renderProfileDraft();
+      profileMask.classList.add('show');
+      profileMask.setAttribute('aria-hidden', 'false');
+      profileClose.focus({ preventScroll: true });
+    }
+
+    function closeProfileEditor() {
+      profileMask.classList.remove('show');
+      profileMask.setAttribute('aria-hidden', 'true');
+      profileDraft = null;
+    }
+
+    editProfileBtn.addEventListener('click', openProfileEditor);
+    profileClose.addEventListener('click', closeProfileEditor);
+    profileCancel.addEventListener('click', closeProfileEditor);
+    profileMask.addEventListener('click', (e) => { if (e.target === profileMask) closeProfileEditor(); });
+    nameInput.addEventListener('input', () => { if (profileDraft) { profileDraft.name = nameInput.value; renderProfileDraft(); } });
+    avatarInput.addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0]; e.target.value = '';
+      if (!file || !profileDraft) return;
+      try { profileDraft.avatar = await prepareImage(file, 256, true, .82); renderProfileDraft(); }
+      catch (err) { showToast(imageErrorText(err)); }
+    });
+    coverInput.addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0]; e.target.value = '';
+      if (!file || !profileDraft) return;
+      try { profileDraft.cover = await prepareImage(file, 1100, false, .76); renderProfileDraft(); }
+      catch (err) { showToast(imageErrorText(err)); }
+    });
+    avatarClear.addEventListener('click', () => { if (profileDraft) { profileDraft.avatar = ''; renderProfileDraft(); } });
+    coverClear.addEventListener('click', () => { if (profileDraft) { profileDraft.cover = ''; renderProfileDraft(); } });
+    profileForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!profileDraft) return;
+      const name = nameInput.value.trim();
+      if (!name) { showToast('先给自己起个名字'); nameInput.focus(); return; }
+      const old = state.profile;
+      state.profile = { name, avatar: profileDraft.avatar || '', cover: profileDraft.cover || '' };
+      if (!persistState()) { state.profile = old; showToast('本地空间不足，资料没保存'); return; }
+      closeProfileEditor();
+      applyProfileUI(); renderFeed();
+      showToast('朋友圈资料已保存');
+    });
+
+    /* post composer */
+    function renderDraftImages() {
+      postImagesEl.textContent = '';
+      draftImages.forEach((src, i) => {
+        const item = document.createElement('div'); item.className = 'moment-photo-item';
+        const img = document.createElement('img'); img.src = src; img.alt = `待发图片 ${i + 1}`;
+        const rm = document.createElement('button'); rm.type = 'button'; rm.className = 'moment-photo-rm'; rm.textContent = '×'; rm.setAttribute('aria-label', `移除第 ${i + 1} 张图片`);
+        rm.addEventListener('click', () => { draftImages.splice(i, 1); renderDraftImages(); });
+        item.append(img, rm); postImagesEl.append(item);
+      });
+      postImageInput.disabled = draftImages.length >= 4;
+    }
+
+    function openPostComposer() {
+      postText.value = '';
+      draftImages = [];
+      renderDraftImages();
+      composeMask.classList.add('show');
+      composeMask.setAttribute('aria-hidden', 'false');
+      setTimeout(() => postText.focus({ preventScroll: true }), 120);
+    }
+
+    function closePostComposer() {
+      composeMask.classList.remove('show');
+      composeMask.setAttribute('aria-hidden', 'true');
+      draftImages = [];
+      renderDraftImages();
+    }
+
+    addBtn.addEventListener('click', openPostComposer);
+    emptyAddBtn.addEventListener('click', openPostComposer);
+    composeClose.addEventListener('click', closePostComposer);
+    composeCancel.addEventListener('click', closePostComposer);
+    composeMask.addEventListener('click', (e) => { if (e.target === composeMask) closePostComposer(); });
+    postImageInput.addEventListener('change', async (e) => {
+      const files = [...(e.target.files || [])];
+      e.target.value = '';
+      if (!files.length) return;
+      const room = 4 - draftImages.length;
+      if (files.length > room) showToast('一条朋友圈最多放 4 张图片');
+      postSubmit.disabled = true;
+      for (const file of files.slice(0, room)) {
+        try { draftImages.push(await prepareImage(file, 760, false, .74)); }
+        catch (err) { showToast(imageErrorText(err)); }
+      }
+      postSubmit.disabled = false;
+      renderDraftImages();
+    });
+    composeForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const text = postText.value.trim();
+      if (!text && !draftImages.length) { showToast('写点文字或选一张图片再发吧'); postText.focus(); return; }
+      const post = { id: newId('post'), text, images: draftImages.slice(), createdAt: Date.now(), comments: [] };
+      state.posts.unshift(post);
+      if (!persistState()) {
+        state.posts.shift();
+        showToast('本地空间不足，这条朋友圈没存下。少放几张图再试');
+        return;
+      }
+      closePostComposer();
+      renderFeed();
+      showToast('已发到我的朋友圈');
+      const first = feedEl.firstElementChild;
+      if (first) first.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    });
+
+    /* comment composer + shared character library */
+    function renderRolePicker() {
+      rolePicker.textContent = '';
+      if (!characters.length) {
+        const empty = document.createElement('span'); empty.className = 'moment-role-empty'; empty.textContent = '还没有角色，先在下面新建一个。';
+        rolePicker.append(empty);
+        return;
+      }
+      characters.forEach(role => {
+        const chip = document.createElement('button'); chip.type = 'button'; chip.className = 'moment-role-chip';
+        chip.setAttribute('aria-pressed', role.id === selectedCharId ? 'true' : 'false');
+        const av = document.createElement('span'); av.className = 'moment-role-avatar';
+        setAvatar(av, role.avatar, role.name, role.id);
+        const nm = document.createElement('span'); nm.textContent = role.name;
+        chip.append(av, nm);
+        chip.addEventListener('click', () => { selectedCharId = role.id; renderRolePicker(); });
+        rolePicker.append(chip);
+      });
+    }
+
+    function renderNewRolePreview() {
+      setAvatar(newRolePreview, newRoleAvatarData, newRoleName.value.trim() || '＋', 'new-role');
+    }
+
+    function resetNewRoleForm() {
+      newRoleForm.hidden = true;
+      newRoleName.value = '';
+      newRoleAvatarData = '';
+      renderNewRolePreview();
+    }
+
+    function openComment(postId) {
+      const post = state.posts.find(p => p.id === postId);
+      if (!post) return;
+      commentingPostId = postId;
+      characters = loadCharacters();
+      let last = '';
+      try { last = localStorage.getItem(LAST_CHAR_KEY) || ''; } catch (_) {}
+      if (characters.some(c => c.id === last)) selectedCharId = last;
+      else selectedCharId = characters[0] ? characters[0].id : '';
+      const excerpt = post.text.trim().replace(/\s+/g, ' ').slice(0, 68);
+      commentRef.textContent = excerpt || '（这是一条图片朋友圈）';
+      commentText.value = '';
+      resetNewRoleForm();
+      renderRolePicker();
+      commentMask.classList.add('show');
+      commentMask.setAttribute('aria-hidden', 'false');
+      setTimeout(() => {
+        if (characters.length) commentText.focus({ preventScroll: true });
+        else { newRoleForm.hidden = false; newRoleName.focus({ preventScroll: true }); }
+      }, 120);
+    }
+
+    function closeComment() {
+      commentMask.classList.remove('show');
+      commentMask.setAttribute('aria-hidden', 'true');
+      commentingPostId = null;
+    }
+
+    commentClose.addEventListener('click', closeComment);
+    commentCancel.addEventListener('click', closeComment);
+    commentMask.addEventListener('click', (e) => { if (e.target === commentMask) closeComment(); });
+    newRoleToggle.addEventListener('click', () => {
+      newRoleForm.hidden = !newRoleForm.hidden;
+      if (!newRoleForm.hidden) newRoleName.focus({ preventScroll: true });
+    });
+    newRoleName.addEventListener('input', renderNewRolePreview);
+    newRoleAvatarInput.addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0]; e.target.value = '';
+      if (!file) return;
+      try { newRoleAvatarData = await prepareImage(file, 220, true, .82); renderNewRolePreview(); }
+      catch (err) { showToast(imageErrorText(err)); }
+    });
+    newRoleAvatarClear.addEventListener('click', () => { newRoleAvatarData = ''; renderNewRolePreview(); });
+    newRoleSave.addEventListener('click', () => {
+      const name = newRoleName.value.trim();
+      if (!name) { showToast('先给角色起个名字'); newRoleName.focus(); return; }
+      const exists = characters.find(c => c.name === name);
+      if (exists) {
+        selectedCharId = exists.id; newRoleForm.hidden = true; renderRolePicker();
+        showToast('已有同名角色，已直接选中');
+        return;
+      }
+      const role = { id: newId('char'), name, avatar: newRoleAvatarData || '', createdAt: Date.now() };
+      characters.push(role);
+      if (!saveCharacters()) {
+        characters.pop(); showToast('本地空间不足，角色没存下'); return;
+      }
+      selectedCharId = role.id;
+      newRoleForm.hidden = true; newRoleName.value = ''; newRoleAvatarData = ''; renderNewRolePreview();
+      renderRolePicker();
+      showToast('角色已收进角色库，下次可以直接选');
+    });
+    commentForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const role = characters.find(c => c.id === selectedCharId);
+      if (!role) { showToast('先选一个角色，或者新建一个角色'); return; }
+      const text = commentText.value.trim();
+      if (!text) { showToast('把 AI 给你的评论粘贴进来'); commentText.focus(); return; }
+      const post = state.posts.find(p => p.id === commentingPostId);
+      if (!post) { showToast('找不到这条朋友圈'); return; }
+      const comment = { id: newId('cm'), charId: role.id, name: role.name, avatar: role.avatar, text, createdAt: Date.now() };
+      post.comments.push(comment);
+      if (!persistState()) {
+        post.comments.pop(); showToast('本地空间不足，评论没存下'); return;
+      }
+      try { localStorage.setItem(LAST_CHAR_KEY, role.id); } catch (_) {}
+      closeComment();
+      renderFeed();
+      showToast('评论已收进这条朋友圈');
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || !active) return;
+      if (profileMask.classList.contains('show')) closeProfileEditor();
+      else if (composeMask.classList.contains('show')) closePostComposer();
+      else if (commentMask.classList.contains('show')) closeComment();
+    });
+    api.enter = () => {
+      active = true; api.active = true;
+      state = loadState(); characters = loadCharacters();
+      applyProfileUI(); renderFeed();
+      view.scrollTop = 0;
+    };
+    api.leave = () => {
+      active = false; api.active = false;
+      closeProfileEditor(); closePostComposer(); closeComment();
+    };
     return api;
   }
 
