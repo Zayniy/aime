@@ -920,6 +920,174 @@ a { color: inherit; }
 .letter-field input::placeholder, .letter-field textarea::placeholder { color: #BFB3A4; }
 .letter-compose-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 17px; }
 
+/* ───────────── 心情（站主草图 2） ───────────── */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.mood-view { background: #FCFDFF; }
+.mood-page {
+  position: relative;
+  width: min(100%, 760px);
+  min-height: 100%;
+  margin: 0 auto;
+  padding: 72px 18px 58px;
+}
+.mood-sheet {
+  position: relative;
+  width: min(100%, 460px);
+  margin: 16px auto 0;
+  padding: 39px 22px 20px;
+  border: 1.5px solid #D8E9F4;
+  border-radius: 19px 19px 21px 21px;
+  background: #FFFFFF;
+  box-shadow:
+    0 4px 0 rgba(199, 221, 235, .34),
+    0 22px 28px -24px rgba(115, 150, 173, .42);
+}
+.mood-rings {
+  position: absolute;
+  top: -15px;
+  left: 23px;
+  right: 23px;
+  display: flex;
+  justify-content: space-between;
+  height: 30px;
+  padding: 0 5px;
+  pointer-events: none;
+}
+.mood-rings i {
+  display: block;
+  width: 23px;
+  height: 29px;
+  border: 2.4px solid #B5D7EF;
+  border-top-color: #E5F3FF;
+  border-radius: 48% 52% 48% 52%;
+  background: #FFFFFF;
+  transform: rotate(-17deg);
+}
+.mood-date {
+  margin-bottom: 12px;
+  text-align: center;
+  font-size: 11px;
+  letter-spacing: .1em;
+  color: #A8A096;
+}
+.mood-heading {
+  margin: 0;
+  text-align: center;
+  font-size: clamp(26px, 7.2vw, 32px);
+  line-height: 1.35;
+  font-weight: 400;
+  letter-spacing: .13em;
+  color: #4F5961;
+}
+.mood-lead {
+  margin: 7px 0 0;
+  text-align: center;
+  font-size: 12px;
+  letter-spacing: .06em;
+  color: #9DA6AA;
+}
+.mood-choices {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 3px;
+  margin: 19px 0 0;
+}
+.mood-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0 0;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  color: #81776B;
+  font-size: 10px;
+  line-height: 1.4;
+  letter-spacing: .05em;
+  cursor: pointer;
+}
+.mood-face {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1.5px solid var(--m-line);
+  border-radius: 50%;
+  background: var(--m-bg);
+  color: #766B60;
+  font-family: "Bradley Hand", "Segoe Print", "Kaiti SC", "STKaiti", cursive, sans-serif;
+  font-size: 13px;
+  letter-spacing: -.03em;
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+.mood-choice:hover .mood-face { transform: translateY(-2px); }
+.mood-choice[aria-pressed="true"] .mood-face {
+  transform: translateY(-1px) scale(1.04);
+  box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 4px var(--m-line);
+}
+.mood-choice[aria-pressed="true"] { color: #5D5348; }
+.mood-line-field { display: block; margin-top: 16px; }
+.mood-line-field input, .mood-note-field textarea {
+  width: 100%;
+  border: 1.5px solid #D5E7F2;
+  border-radius: 14px;
+  background: #FBFDFF;
+  color: #47525A;
+  font: inherit;
+  outline: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.mood-line-field input {
+  height: 43px;
+  padding: 9px 13px;
+  font-size: 13px;
+  letter-spacing: .02em;
+}
+.mood-line-field input::placeholder, .mood-note-field textarea::placeholder { color: #B6BDC0; }
+.mood-line-field input:focus, .mood-note-field textarea:focus { border-color: #B4D3E6; box-shadow: 0 0 0 3px rgba(191, 222, 241, .21); }
+.mood-rule { margin: 20px 0 17px; border-top: 1px dashed #DDEAF1; }
+.mood-note-field > span {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 12px;
+  letter-spacing: .06em;
+  color: #7D8B94;
+}
+.mood-note-field textarea {
+  display: block;
+  min-height: 120px;
+  padding: 11px 13px;
+  font-size: 13.5px;
+  line-height: 1.8;
+  resize: vertical;
+}
+.mood-foot { display: flex; align-items: center; gap: 10px; margin-top: 17px; }
+.mood-status { margin-right: auto; font-size: 10px; letter-spacing: .05em; color: #B1B9BC; }
+.mood-save {
+  flex: none;
+  padding: 8px 16px;
+  border: 1px solid #D4E6F1;
+  border-radius: 999px;
+  background: #F4FBFF;
+  color: #648093;
+  font-size: 12px;
+  letter-spacing: .06em;
+  cursor: pointer;
+}
+.mood-choice:focus-visible, .mood-save:focus-visible { outline: 2px solid #96C4DD; outline-offset: 3px; }
+
 /* ───────────── toast ───────────── */
 .toast {
   position: fixed;

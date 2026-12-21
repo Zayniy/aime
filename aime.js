@@ -40,18 +40,18 @@
     role: { title: '角色', parent: 'home', parentLabel: '主界面' },
     game: { title: '小游戏', parent: 'home', parentLabel: '主界面' },
     more: { title: '更多', parent: 'home', parentLabel: '主界面' },
-    mood: { title: '心情', parent: 'space', parentLabel: '我的空间' },
     moments: { title: '朋友圈', parent: 'space', parentLabel: '我的空间' },
     chat: { title: '聊天', parent: 'space', parentLabel: '我的空间' },
     universe: { title: '爱宇宙', parent: 'space', parentLabel: '我的空间' },
   };
 
-  const SIMPLE_ROUTES = new Set(['home', 'space', 'letter', 'zayniy', 'zayniy/settings']);
+  const SIMPLE_ROUTES = new Set(['home', 'space', 'letter', 'mood', 'zayniy', 'zayniy/settings']);
   const DETAIL_RE = /^zayniy\/settings\/([a-z]+)$/;
   let currentRoute = 'splash';
   let homeAPI = null;
   let spaceAPI = null;
   let lettersAPI = null;
+  let moodAPI = null;
   let zayniyAPI = null;
   let detailRole = null;
 
@@ -68,6 +68,7 @@
     if (route === 'home') return 'view-home';
     if (route === 'space') return 'view-space';
     if (route === 'letter') return 'view-letter';
+    if (route === 'mood') return 'view-mood';
     if (route === 'zayniy') return 'view-zayniy';
     if (route === 'zayniy/settings') return 'view-zayniy-settings';
     if (DETAIL_RE.test(route)) return 'view-zayniy-detail';
@@ -87,6 +88,7 @@
     if (homeAPI?.active) homeAPI.leave();
     if (spaceAPI?.active) spaceAPI.leave();
     if (lettersAPI?.active) lettersAPI.leave();
+    if (moodAPI?.active) moodAPI.leave();
     if (zayniyAPI?.active) zayniyAPI.leave();
   }
 
@@ -115,6 +117,11 @@
       if (!lettersAPI) lettersAPI = initLetters();
       lettersAPI.enter();
       document.title = 'AIME · 信件';
+    } else if (route === 'mood') {
+      $('#view-mood').classList.add('is-active');
+      if (!moodAPI) moodAPI = initMood();
+      moodAPI.enter();
+      document.title = 'AIME · 心情';
     } else if (route === 'zayniy') {
       $('#view-zayniy').classList.add('is-active');
       if (!zayniyAPI) zayniyAPI = initZayniy();
@@ -977,6 +984,98 @@
       closeCompose(false);
       closeReader(false);
     };
+    return api;
+  }
+
+  /* ───────────────────────── 心情（站主草图 2） ───────────────────────── */
+
+  function initMood() {
+    const view = $('#view-mood');
+    const dateEl = $('#moodDate');
+    const choices = $$('.mood-choice', view);
+    const lineEl = $('#moodLine');
+    const noteEl = $('#moodNote');
+    const statusEl = $('#moodStatus');
+    const saveBtn = $('#moodSave');
+    const MOOD_KEY = 'aime.mood.v1';
+    const MOODS = new Set(['happy', 'calm', 'flutter', 'tired', 'sad']);
+    const api = { active: false, enter() {}, leave() {} };
+    let active = false;
+    let selectedMood = '';
+    let todayKey = '';
+
+    function getToday() {
+      const d = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      const key = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+      const weekday = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'][d.getDay()];
+      return { key, label: `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 · ${weekday}` };
+    }
+
+    function readAll() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(MOOD_KEY) || '{}');
+        return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+      } catch (_) { return {}; }
+    }
+
+    function readToday(key) {
+      const entry = readAll()[key];
+      return entry && typeof entry === 'object' ? entry : null;
+    }
+
+    function paintMood() {
+      choices.forEach(btn => {
+        const on = btn.dataset.mood === selectedMood;
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    }
+
+    function applyEntry(entry) {
+      selectedMood = entry && MOODS.has(entry.mood) ? entry.mood : '';
+      lineEl.value = entry && typeof entry.line === 'string' ? entry.line : '';
+      noteEl.value = entry && typeof entry.note === 'string' ? entry.note : '';
+      paintMood();
+      statusEl.textContent = entry ? '已保存在本机' : '今天还没写记录';
+    }
+
+    function saveMood(silent) {
+      const line = lineEl.value.trim();
+      const note = noteEl.value.trim();
+      if (!selectedMood && !line && !note) {
+        if (!silent) showToast('还没写今天的心情');
+        lineEl.focus({ preventScroll: true });
+        return false;
+      }
+      const all = readAll();
+      all[todayKey] = { mood: selectedMood, line, note, updatedAt: Date.now() };
+      try { localStorage.setItem(MOOD_KEY, JSON.stringify(all)); }
+      catch (_) { showToast('本地保存失败，浏览器可能禁用了存储'); return false; }
+      statusEl.textContent = '已保存在本机';
+      if (!silent) showToast('今天的心情已收好');
+      return true;
+    }
+
+    choices.forEach(btn => {
+      btn.addEventListener('click', () => {
+        selectedMood = selectedMood === btn.dataset.mood ? '' : btn.dataset.mood;
+        paintMood();
+        statusEl.textContent = '有改动，记得收好今天';
+      });
+    });
+    lineEl.addEventListener('input', () => { statusEl.textContent = '有改动，记得收好今天'; });
+    noteEl.addEventListener('input', () => { statusEl.textContent = '有改动，记得收好今天'; });
+    saveBtn.addEventListener('click', () => saveMood(false));
+
+    api.enter = () => {
+      active = true; api.active = true;
+      const today = getToday();
+      todayKey = today.key;
+      dateEl.textContent = today.label;
+      applyEntry(readToday(todayKey));
+      view.scrollTop = 0;
+    };
+    api.leave = () => { active = false; api.active = false; };
     return api;
   }
 
