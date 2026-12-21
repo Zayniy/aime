@@ -40,18 +40,20 @@
     role: { title: '角色', parent: 'home', parentLabel: '主界面' },
     game: { title: '小游戏', parent: 'home', parentLabel: '主界面' },
     more: { title: '更多', parent: 'home', parentLabel: '主界面' },
-    chat: { title: '聊天', parent: 'space', parentLabel: '我的空间' },
     universe: { title: '爱宇宙', parent: 'space', parentLabel: '我的空间' },
   };
 
-  const SIMPLE_ROUTES = new Set(['home', 'space', 'letter', 'mood', 'moments', 'zayniy', 'zayniy/settings']);
+  const SIMPLE_ROUTES = new Set(['home', 'space', 'letter', 'mood', 'moments', 'chat', 'zayniy', 'zayniy/settings']);
   const DETAIL_RE = /^zayniy\/settings\/([a-z]+)$/;
+  const CHAT_ROOM_RE = /^chat\/[A-Za-z0-9_-]+$/;
+  const CHARACTER_ROUTE_RE = /^character\/[A-Za-z0-9_-]+$/;
   let currentRoute = 'splash';
   let homeAPI = null;
   let spaceAPI = null;
   let lettersAPI = null;
   let moodAPI = null;
   let momentsAPI = null;
+  let chatAPI = null;
   let zayniyAPI = null;
   let detailRole = null;
 
@@ -60,6 +62,7 @@
     if (!raw) return null;
     if (SIMPLE_ROUTES.has(raw)) return raw;
     if (DETAIL_RE.test(raw)) return raw;
+    if (CHAT_ROOM_RE.test(raw) || CHARACTER_ROUTE_RE.test(raw)) return raw;
     if (SKELETON[raw]) return raw;
     return 'home';
   }
@@ -70,6 +73,8 @@
     if (route === 'letter') return 'view-letter';
     if (route === 'mood') return 'view-mood';
     if (route === 'moments') return 'view-moments';
+    if (route === 'chat' || CHAT_ROOM_RE.test(route)) return 'view-chat';
+    if (CHARACTER_ROUTE_RE.test(route)) return 'view-character';
     if (route === 'zayniy') return 'view-zayniy';
     if (route === 'zayniy/settings') return 'view-zayniy-settings';
     if (DETAIL_RE.test(route)) return 'view-zayniy-detail';
@@ -91,6 +96,7 @@
     if (lettersAPI?.active) lettersAPI.leave();
     if (moodAPI?.active) moodAPI.leave();
     if (momentsAPI?.active) momentsAPI.leave();
+    if (chatAPI?.active) chatAPI.leave();
     if (zayniyAPI?.active) zayniyAPI.leave();
   }
 
@@ -129,6 +135,20 @@
       if (!momentsAPI) momentsAPI = initMoments();
       momentsAPI.enter();
       document.title = 'AIME · 朋友圈';
+    } else if (route === 'chat' || CHAT_ROOM_RE.test(route)) {
+      $('#view-chat').classList.add('is-active');
+      if (!chatAPI) chatAPI = window.AIMEChat.create({ navigate, showToast });
+      if (CHAT_ROOM_RE.test(route)) {
+        document.title = 'AIME · 聊天';
+        chatAPI.enterRoom(route.slice('chat/'.length));
+      } else {
+        document.title = 'AIME · 聊天';
+        chatAPI.enterList();
+      }
+    } else if (CHARACTER_ROUTE_RE.test(route)) {
+      $('#view-character').classList.add('is-active');
+      if (!chatAPI) chatAPI = window.AIMEChat.create({ navigate, showToast });
+      chatAPI.enterCharacter(route.slice('character/'.length));
     } else if (route === 'zayniy') {
       $('#view-zayniy').classList.add('is-active');
       if (!zayniyAPI) zayniyAPI = initZayniy();

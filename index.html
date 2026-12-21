@@ -368,6 +368,235 @@
     </div>
   </section>
 
+  <!-- ───────────── 聊天（本地、自定义的聊天本） ───────────── -->
+  <section class="aime-view chat-view" id="view-chat" data-view="chat" aria-label="聊天">
+    <div class="chat-shell" id="chatShell">
+
+      <!-- 会话列表 -->
+      <div class="chat-list-pane" id="chatListPane">
+        <a class="corner-back" href="#/space" aria-label="返回我的空间">← 返回我的空间</a>
+        <div class="top-label">AIME · 聊天</div>
+        <div class="chat-list-scroll">
+          <header class="chat-list-head">
+            <div>
+              <div class="chat-kicker">MY CONVERSATIONS</div>
+              <h1>聊天</h1>
+            </div>
+            <div class="chat-list-head-actions">
+              <button class="chat-quiet-btn" id="chatRoleLibraryOpen" type="button">角色库</button>
+              <button class="chat-new-btn" id="chatNewOpen" type="button">＋ 新建</button>
+            </div>
+          </header>
+
+          <button class="chat-me-line" id="chatMeProfileBtn" type="button" aria-label="去我的朋友圈编辑名字和头像">
+            <span class="chat-me-avatar" id="chatMeAvatar" aria-hidden="true">我</span>
+            <span class="chat-me-text"><strong id="chatMeName">我</strong><small>我的头像和名字来自朋友圈 · 点这里去编辑</small></span>
+            <span class="chat-me-arrow" aria-hidden="true">›</span>
+          </button>
+
+          <div class="chat-conversation-list" id="chatConversationList"></div>
+          <div class="chat-list-empty" id="chatListEmpty">
+            <div class="chat-empty-orb" aria-hidden="true">＋</div>
+            <p>还没有聊天。</p>
+            <p class="chat-empty-sub">新建单聊，或拉几个角色一起建群。</p>
+            <button class="chat-new-btn" id="chatEmptyNewBtn" type="button">＋ 开始第一次聊天</button>
+          </div>
+          <p class="chat-local-note">聊天记录和表情只保存在这个浏览器里 · 不接在线 AI</p>
+        </div>
+      </div>
+
+      <!-- 聊天窗口 -->
+      <div class="chat-room" id="chatRoom" hidden>
+        <div class="chat-room-bg" id="chatRoomBg" aria-hidden="true"></div>
+        <header class="chat-room-head">
+          <button class="chat-room-back" id="chatRoomBack" type="button" aria-label="返回聊天列表">‹</button>
+          <div class="chat-room-title-wrap">
+            <div class="chat-header-avatar" id="chatRoomAvatar" aria-hidden="true"></div>
+            <div class="chat-room-title-text">
+              <h1 id="chatRoomTitle">聊天</h1>
+              <p id="chatRoomSubtitle"></p>
+            </div>
+          </div>
+          <button class="chat-room-menu" id="chatRoomMenu" type="button" aria-label="打开聊天设置">⋯</button>
+        </header>
+
+        <main class="chat-messages" id="chatMessages" aria-live="polite"></main>
+
+        <footer class="chat-composer" id="chatComposer">
+          <div class="chat-quote-bar" id="chatQuoteBar" hidden>
+            <div class="chat-quote-copy"><span id="chatQuoteName"></span><p id="chatQuotePreview"></p></div>
+            <button id="chatQuoteCancel" type="button" aria-label="取消引用">×</button>
+          </div>
+          <div class="chat-code-hint" id="chatCodeHint" hidden>
+            <span>代码气泡模式 · 等宽字体</span>
+            <button id="chatCodeOff" type="button">退出代码模式</button>
+          </div>
+          <div class="chat-sender-row">
+            <label for="chatSenderSelect">以</label>
+            <select id="chatSenderSelect" aria-label="选择这条消息的发送身份"></select>
+            <span>的身份发送</span>
+          </div>
+          <div class="chat-input-row">
+            <button class="chat-round-btn" id="chatStickerBtn" type="button" aria-label="打开表情包" title="表情包">☺</button>
+            <button class="chat-round-btn" id="chatPlusBtn" type="button" aria-label="更多发送方式" title="更多">＋</button>
+            <textarea id="chatInput" rows="1" maxlength="12000" placeholder="说点什么…" aria-label="输入聊天内容"></textarea>
+            <button class="chat-send-btn" id="chatSendBtn" type="button">发送</button>
+          </div>
+
+          <div class="chat-plus-menu" id="chatPlusMenu" hidden>
+            <button id="chatPickImageBtn" type="button">🖼 图片</button>
+            <button id="chatPickCodeBtn" type="button">&lt;/&gt; 代码气泡</button>
+            <button id="chatPickPeekBtn" type="button">👋 拍一拍对方</button>
+          </div>
+
+          <div class="chat-sticker-panel" id="chatStickerPanel" hidden>
+            <div class="chat-sticker-head">
+              <strong>表情包</strong>
+              <div>
+                <button id="chatStickerAddBtn" type="button">＋ 添加表情</button>
+                <button class="chat-sticker-close" id="chatStickerClose" type="button" aria-label="收起表情包">×</button>
+              </div>
+            </div>
+            <div class="chat-sticker-label">常用表情</div>
+            <div class="chat-sticker-grid chat-sticker-base" id="chatStickerBase"></div>
+            <div class="chat-sticker-label">我的表情包</div>
+            <div class="chat-sticker-grid" id="chatStickerGrid"></div>
+          </div>
+          <input type="file" id="chatImageInput" accept="image/*" multiple hidden>
+          <input type="file" id="chatStickerInput" accept="image/*" multiple hidden>
+        </footer>
+      </div>
+
+      <!-- 新建聊天 -->
+      <section class="chat-sheet-mask" id="chatNewMask" aria-hidden="true">
+        <form class="chat-sheet chat-new-sheet" id="chatNewForm" role="dialog" aria-modal="true" aria-labelledby="chatNewTitle">
+          <button class="letter-sheet-close" id="chatNewClose" type="button" aria-label="收起新建聊天">×</button>
+          <h2 id="chatNewTitle">新建聊天</h2>
+          <div class="chat-segment" role="group" aria-label="聊天类型">
+            <button id="chatNewTypeDm" type="button" aria-pressed="true">单聊</button>
+            <button id="chatNewTypeGroup" type="button" aria-pressed="false">群聊</button>
+          </div>
+          <div id="chatNewDmPane">
+            <p class="chat-sheet-note">选一个角色。没有想要的？先新建一个。</p>
+            <div class="chat-choice-list" id="chatNewDmList" role="group" aria-label="选择单聊角色"></div>
+            <button class="chat-inline-new" id="chatNewDmNewRole" type="button">＋ 新建角色</button>
+          </div>
+          <div id="chatNewGroupPane" hidden>
+            <label class="chat-field"><span>群名</span><input id="chatNewGroupTitle" type="text" maxlength="30" placeholder="给群聊起个名字（可不填）" autocomplete="off"></label>
+            <p class="chat-sheet-note">选成员，至少 2 个。</p>
+            <div class="chat-choice-list" id="chatNewGroupList" role="group" aria-multiselectable="true" aria-label="选择群成员"></div>
+            <button class="chat-inline-new" id="chatNewGroupNewRole" type="button">＋ 新建角色</button>
+          </div>
+          <div class="chat-sheet-actions">
+            <button class="letter-secondary" id="chatNewCancel" type="button">取消</button>
+            <button class="letter-primary" id="chatNewSubmit" type="submit">开始聊天</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- 角色库 -->
+      <section class="chat-sheet-mask" id="chatRolesMask" aria-hidden="true">
+        <section class="chat-sheet chat-roles-sheet" role="dialog" aria-modal="true" aria-labelledby="chatRolesTitle">
+          <button class="letter-sheet-close" id="chatRolesClose" type="button" aria-label="收起角色库">×</button>
+          <h2 id="chatRolesTitle">角色库</h2>
+          <p class="chat-sheet-note">这里和朋友圈评论、聊天共用同一份角色资料。改头像、改名字都会一起变。</p>
+          <div class="chat-roles-list" id="chatRolesList"></div>
+          <button class="chat-inline-new" id="chatRolesNewBtn" type="button">＋ 新建角色</button>
+        </section>
+      </section>
+
+      <!-- 新建 / 编辑角色 -->
+      <section class="chat-sheet-mask chat-role-editor-mask" id="chatRoleEditorMask" aria-hidden="true">
+        <form class="chat-sheet chat-role-editor" id="chatRoleEditorForm" role="dialog" aria-modal="true" aria-labelledby="chatRoleEditorTitle">
+          <button class="letter-sheet-close" id="chatRoleEditorClose" type="button" aria-label="收起角色编辑">×</button>
+          <h2 id="chatRoleEditorTitle">新建角色</h2>
+          <div class="chat-role-edit-top">
+            <div class="chat-avatar-preview" id="chatRoleAvatarPreview" aria-hidden="true">＋</div>
+            <div class="chat-role-edit-tools">
+              <label class="chat-file-btn">选择头像<input id="chatRoleAvatarInput" type="file" accept="image/*" hidden></label>
+              <button class="chat-clear-btn" id="chatRoleAvatarClear" type="button">不用头像</button>
+            </div>
+          </div>
+          <label class="chat-field"><span>角色名</span><input id="chatRoleNameInput" type="text" maxlength="30" placeholder="角色叫什么名字" autocomplete="off"></label>
+          <p class="chat-sheet-note">不需要一次建很多：同一位角色以后在聊天和朋友圈评论里都能直接选。</p>
+          <div class="chat-sheet-actions">
+            <button class="letter-secondary" id="chatRoleEditorCancel" type="button">取消</button>
+            <button class="letter-primary" id="chatRoleEditorSave" type="submit">保存角色</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- 聊天设置 -->
+      <section class="chat-sheet-mask" id="chatSettingsMask" aria-hidden="true">
+        <form class="chat-sheet chat-settings-sheet" id="chatSettingsForm" role="dialog" aria-modal="true" aria-labelledby="chatSettingsTitle">
+          <button class="letter-sheet-close" id="chatSettingsClose" type="button" aria-label="收起聊天设置">×</button>
+          <h2 id="chatSettingsTitle">聊天设置</h2>
+
+          <div id="chatSettingsRoleSection">
+            <div class="chat-settings-label">对方角色</div>
+            <div class="chat-settings-role-card">
+              <div class="chat-avatar-preview" id="chatSettingsRoleAvatar" aria-hidden="true"></div>
+              <strong id="chatSettingsRoleName"></strong>
+              <button class="chat-file-btn" id="chatSettingsEditRole" type="button">编辑角色资料</button>
+            </div>
+          </div>
+
+          <div id="chatSettingsGroupSection" hidden>
+            <div class="chat-settings-label">群聊资料</div>
+            <label class="chat-field"><span>群名</span><input id="chatSettingsGroupTitle" type="text" maxlength="30" autocomplete="off"></label>
+            <div class="chat-settings-cover-row">
+              <div class="chat-group-preview" id="chatSettingsGroupAvatarPreview" aria-hidden="true"></div>
+              <div>
+                <label class="chat-file-btn">选择群头像<input id="chatSettingsGroupAvatarInput" type="file" accept="image/*" hidden></label>
+                <button class="chat-clear-btn" id="chatSettingsGroupAvatarClear" type="button">用成员头像拼</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="chat-settings-label">聊天外观</div>
+          <div class="chat-settings-bg-row">
+            <div class="chat-settings-bg-preview" id="chatSettingsBgPreview" aria-hidden="true"></div>
+            <div>
+              <label class="chat-file-btn">选择背景图<input id="chatSettingsBgInput" type="file" accept="image/*" hidden></label>
+              <button class="chat-clear-btn" id="chatSettingsBgClear" type="button">用回默认</button>
+            </div>
+          </div>
+          <label class="chat-slider-row"><span>背景图透明度</span><input id="chatSettingsBgOpacity" type="range" min="0" max="100" step="1" value="100"><output id="chatSettingsBgOpacityOut">100%</output></label>
+          <div class="chat-settings-color-row">
+            <label class="chat-color-field"><span>我的气泡</span><input id="chatSettingsMeColor" type="color" value="#D7EDFF"></label>
+            <label class="chat-color-field"><span>对方气泡</span><input id="chatSettingsOtherColor" type="color" value="#FFF2D9"></label>
+          </div>
+          <div class="chat-settings-shape-row">
+            <span>气泡形状</span>
+            <div class="chat-segment chat-segment-small" role="group" aria-label="气泡形状">
+              <button id="chatShapeRound" type="button" aria-pressed="true">圆角</button>
+              <button id="chatShapeSquare" type="button" aria-pressed="false">方角</button>
+            </div>
+          </div>
+          <p class="chat-sheet-note">这些外观只属于当前这段聊天，不会影响别的角色。</p>
+          <div class="chat-settings-actions">
+            <button class="chat-danger-btn" id="chatSettingsDelete" type="button">删除这段聊天</button>
+            <button class="letter-primary" id="chatSettingsSave" type="submit">保存设置</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- 单条消息的操作菜单 -->
+      <section class="chat-sheet-mask" id="chatMsgMenuMask" aria-hidden="true">
+        <div class="chat-action-sheet" id="chatMsgMenu" role="dialog" aria-modal="true" aria-label="消息操作">
+          <button class="letter-sheet-close" id="chatMsgMenuClose" type="button" aria-label="收起消息操作">×</button>
+          <div class="chat-action-title" id="chatMsgMenuTitle">消息</div>
+          <button id="chatMsgActionQuote" type="button">引用回复</button>
+          <button id="chatMsgActionCopy" type="button">复制文字</button>
+          <button id="chatMsgActionSticker" type="button">存为表情包</button>
+          <button id="chatMsgActionPeek" type="button">拍一拍 TA</button>
+          <button id="chatMsgActionDelete" class="chat-action-danger" type="button">删除这条消息</button>
+          <button class="chat-action-cancel" id="chatMsgMenuCancel" type="button">取消</button>
+        </div>
+      </section>
+    </div>
+  </section>
+
   <!-- ───────────── Zayniy 的公开页 ───────────── -->
   <section class="aime-view zayniy-view" id="view-zayniy" data-view="zayniy" aria-label="Zayniy">
     <main class="stage zayniy-stage" id="zayniyStage">
@@ -446,6 +675,21 @@
     </div>
   </section>
 
+  <!-- ───────────── 角色主页（从聊天头像进来） ───────────── -->
+  <section class="aime-view character-view scroll-view" id="view-character" data-view="character" aria-label="角色主页">
+    <div class="character-page">
+      <a class="corner-back" id="characterBack" href="#/chat" aria-label="返回聊天">← 返回聊天</a>
+      <div class="top-label">AIME · 角色</div>
+      <header class="character-hero">
+        <div class="character-cover" aria-hidden="true"></div>
+        <div class="character-avatar" id="characterAvatar" aria-hidden="true">·</div>
+        <h1 id="characterName">角色</h1>
+        <p>TA 的朋友圈</p>
+      </header>
+      <div class="character-feed" id="characterFeed"></div>
+    </div>
+  </section>
+
   <!-- ───────────── 尚未安排的页面骨架 ───────────── -->
   <section class="aime-view skeleton-view" id="view-skeleton" data-view="skeleton" aria-label="空白页面">
     <div class="skeleton-page">
@@ -460,6 +704,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <noscript><p class="noscript">这个页面需要启用 JavaScript 才能显示。</p></noscript>
+<script src="./aime-chat.js" defer></script>
 <script src="./aime.js" defer></script>
 </body>
 </html>
