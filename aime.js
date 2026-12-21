@@ -239,6 +239,9 @@
     if (char.trim() !== '') span.style.color = candyColors[colorIdx++ % candyColors.length];
     subtitleEl.appendChild(span);
   });
+  // The subtitle spans are created here, after the appearance script first ran.
+  // Apply the saved unified subtitle colour once they exist.
+  if (window.AIMEAppearance) window.AIMEAppearance.applyModel(window.AIMEAppearance.getModel());
 
   let splashEntered = false;
   let splashTimer = null;

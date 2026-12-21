@@ -16,6 +16,12 @@
   const SPACE_ORB_DEFAULTS = {
     mood: '#FFE0EA', moments: '#FFF4C4', chat: '#D8EEFF', universe: '#ECE4FF', letter: '#DCF8E9',
   };
+  const HOME_LABEL_DEFAULTS = {
+    zayniy: '#A78B3A', role: '#C67B94', settings: '#69AE96', game: '#8A76C5', more: '#9C9184',
+  };
+  const SPACE_LABEL_DEFAULTS = {
+    mood: '#B57488', moments: '#A38A3C', chat: '#5A86B0', universe: '#8270B8', letter: '#5F9B84',
+  };
   const LEGACY_HOME_SMALL = {
     warm: { zayniy: '#FFF5C7', role: '#FFE0EA', settings: '#DCF8EE', game: '#EFE7FF', more: '#F7F2EB' },
     peach: { zayniy: '#FFF6D6', role: '#FFE4E8', settings: '#E0F6EA', game: '#EFEAFF', more: '#F7F3ED' },
@@ -32,20 +38,22 @@
 
   function defaults() {
     const small = {}, orbs = {};
-    HOME_SMALL_KEYS.forEach(key => { small[key] = { color: HOME_SMALL_DEFAULTS[key], image: '' }; });
-    SPACE_ORB_KEYS.forEach(key => { orbs[key] = { color: SPACE_ORB_DEFAULTS[key], image: '' }; });
+    HOME_SMALL_KEYS.forEach(key => { small[key] = { color: HOME_SMALL_DEFAULTS[key], image: '', label: HOME_LABEL_DEFAULTS[key] }; });
+    SPACE_ORB_KEYS.forEach(key => { orbs[key] = { color: SPACE_ORB_DEFAULTS[key], image: '', label: SPACE_LABEL_DEFAULTS[key] }; });
     return {
       v: 1,
-      splash: { bg: '#FDFBF8', image: '', letters: ['#FFFFFF', '#FFFFFF', '#FFFFFF', '#FFFFFF'] },
+      splash: { bg: '#FDFBF8', image: '', letters: ['#FFFFFF', '#FFFFFF', '#FFFFFF', '#FFFFFF'], subColor: '#988D83' },
       meBall: { color: '#D6EDFF', image: '' },
-      home: { center: { follow: true, color: '#D6EDFF', image: '' }, small },
-      space: { center: { follow: true, color: '#D6EDFF', image: '' }, orbs },
+      home: { bg: { color: '#FFFFFF', image: '' }, center: { follow: true, color: '#D6EDFF', image: '' }, small },
+      space: { bg: { color: '#FFFFFF', image: '' }, center: { follow: true, color: '#D6EDFF', image: '' }, orbs },
     };
   }
 
   function normalizeLook(raw, fallback) {
     const look = raw && typeof raw === 'object' ? raw : {};
-    return { color: color(look.color, fallback.color), image: isImage(look.image) ? look.image : '' };
+    const out = { color: color(look.color, fallback.color), image: isImage(look.image) ? look.image : '' };
+    if ('label' in fallback) out.label = color(look.label, fallback.label);
+    return out;
   }
   function normalizeCenter(raw, fallback) {
     const center = normalizeLook(raw, fallback);
@@ -59,15 +67,18 @@
     const splash = raw.splash && typeof raw.splash === 'object' ? raw.splash : {};
     out.splash.bg = color(splash.bg, fallback.splash.bg);
     out.splash.image = isImage(splash.image) ? splash.image : '';
+    out.splash.subColor = color(splash.subColor, fallback.splash.subColor);
     if (Array.isArray(splash.letters)) {
       out.splash.letters = [0, 1, 2, 3].map(i => color(splash.letters[i], fallback.splash.letters[i]));
     }
     out.meBall = normalizeLook(raw.meBall, fallback.meBall);
     const home = raw.home && typeof raw.home === 'object' ? raw.home : {};
+    out.home.bg = normalizeLook(home.bg, fallback.home.bg);
     out.home.center = normalizeCenter(home.center, fallback.home.center);
     const homeSmall = home.small && typeof home.small === 'object' ? home.small : {};
     HOME_SMALL_KEYS.forEach(key => { out.home.small[key] = normalizeLook(homeSmall[key], fallback.home.small[key]); });
     const space = raw.space && typeof raw.space === 'object' ? raw.space : {};
+    out.space.bg = normalizeLook(space.bg, fallback.space.bg);
     out.space.center = normalizeCenter(space.center, fallback.space.center);
     const spaceOrbs = space.orbs && typeof space.orbs === 'object' ? space.orbs : {};
     SPACE_ORB_KEYS.forEach(key => { out.space.orbs[key] = normalizeLook(spaceOrbs[key], fallback.space.orbs[key]); });
@@ -114,6 +125,21 @@
       el.style.removeProperty('background-repeat');
     }
   }
+  function setScreenBackground(el, bg) {
+    if (!el) return;
+    el.style.backgroundColor = bg.color;
+    if (bg.image) {
+      el.style.backgroundImage = `url("${bg.image}")`;
+      el.style.backgroundSize = 'cover';
+      el.style.backgroundPosition = 'center';
+      el.style.backgroundRepeat = 'no-repeat';
+    } else {
+      el.style.removeProperty('background-image');
+      el.style.removeProperty('background-size');
+      el.style.removeProperty('background-position');
+      el.style.removeProperty('background-repeat');
+    }
+  }
   function resolveCenter(model, screen) {
     const center = model[screen].center;
     return center.follow ? model.meBall : { color: center.color, image: center.image };
@@ -137,13 +163,26 @@
         splash.style.removeProperty('background-repeat');
       }
       $$('#view-splash .brand span').forEach((el, i) => { el.style.color = model.splash.letters[i]; });
+      $$('#view-splash #subtitle .ch').forEach(el => { el.style.color = model.splash.subColor; });
     }
+    setScreenBackground($('#view-home'), model.home.bg);
+    setScreenBackground($('#view-space'), model.space.bg);
     document.documentElement.style.setProperty('--center', model.meBall.color);
     document.documentElement.style.setProperty('--center-s', shade(model.meBall.color));
     setBallLook($('#homeCenterBall'), resolveCenter(model, 'home'));
-    HOME_SMALL_KEYS.forEach(key => setBallLook($(`#homeStage .ball-node[data-key="${key}"] .ball`), model.home.small[key]));
+    HOME_SMALL_KEYS.forEach(key => {
+      const node = $(`#homeStage .ball-node[data-key="${key}"]`);
+      setBallLook(node && node.querySelector('.ball'), model.home.small[key]);
+      const note = node && node.querySelector('.note');
+      if (note) note.style.color = model.home.small[key].label;
+    });
     setBallLook($('#spaceCenterBall'), resolveCenter(model, 'space'));
-    SPACE_ORB_KEYS.forEach(key => setBallLook($(`#spaceStage .orbit-node[data-key="${key}"] .ball`), model.space.orbs[key]));
+    SPACE_ORB_KEYS.forEach(key => {
+      const node = $(`#spaceStage .orbit-node[data-key="${key}"]`);
+      setBallLook(node && node.querySelector('.ball'), model.space.orbs[key]);
+      const note = node && node.querySelector('.note');
+      if (note) note.style.color = model.space.orbs[key].label;
+    });
   }
 
   let stored = null;

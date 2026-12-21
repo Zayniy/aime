@@ -2744,6 +2744,7 @@ a { color: inherit; }
 .ball.ball-photo::after { display: none; }
 .center-ball.ball-photo .face-svg { visibility: hidden; }
 .splash-view.has-bg .glow-dot { display: none; }
+.home-view .stage, .space-view .stage { background: transparent; }
 
 /* ───────────── 设置中心 ───────────── */
 .settings-view { background: #F6F3ED; }
@@ -2826,6 +2827,10 @@ a { color: inherit; }
 .ape-follow-note { margin: 9px 2px 0; color: #A09282; font-size: 10.5px; line-height: 1.75; }
 .ape-ball-list .ape-ball-row:last-child { border-bottom: 0; }
 .ape-ball-row { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid #F3EDE4; }
+.ape-label-color-list .ape-label-color-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid #F3EDE4; }
+.ape-label-color-list .ape-label-color-row:last-child { border-bottom: 0; }
+.ape-label-color-name { color: #5F5446; font-size: 11.5px; line-height: 1.5; }
+.ape-label-color-row .ape-color-input { width: 31px; height: 26px; border-radius: 8px; }
 .ape-ball-swatch { flex: none; width: 35px; height: 35px; border-radius: 50%; background-color: #D6EDFF; background-position: center; background-size: cover; box-shadow: inset 0 0 0 1px rgba(120,110,95,.08); }
 .ape-ball-info { flex: 1; min-width: 0; }
 .ape-ball-name { display: block; color: #5F5446; font-size: 12px; line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

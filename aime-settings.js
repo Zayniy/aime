@@ -72,6 +72,7 @@
       const splashBgClear = $('#apeSplashBgClear');
       const letterInputs = $$('#apeLetterInputs input[type="color"]', view);
       const unifyLetterColor = $('#apeUnifyLetterColor');
+      const splashSubColor = $('#apeSplashSubColor');
       const resetSplash = $('#apeResetSplash');
       const mePreview = $('#apeMePreview');
       const meEditor = $('#apeMeEditor');
@@ -81,6 +82,10 @@
       const homeFollowNote = $('#apeHomeCenterFollowNote');
       const homeCenterEditor = $('#apeHomeCenterEditor');
       const homeBalls = $('#apeHomeBalls');
+      const homeLabelColors = $('#apeHomeLabelColors');
+      const homeBgColor = $('#apeHomeBgColor');
+      const homeBgInput = $('#apeHomeBgInput');
+      const homeBgClear = $('#apeHomeBgClear');
       const resetHome = $('#apeResetHome');
       const resetPositions = $('#apeResetPositions');
       const spaceFollow = $('#apeSpaceCenterFollowBtn');
@@ -88,6 +93,10 @@
       const spaceFollowNote = $('#apeSpaceCenterFollowNote');
       const spaceCenterEditor = $('#apeSpaceCenterEditor');
       const spaceBalls = $('#apeSpaceBalls');
+      const spaceLabelColors = $('#apeSpaceLabelColors');
+      const spaceBgColor = $('#apeSpaceBgColor');
+      const spaceBgInput = $('#apeSpaceBgInput');
+      const spaceBgClear = $('#apeSpaceBgClear');
       const resetSpace = $('#apeResetSpace');
       const saveBtn = $('#apeSaveBtn');
       const saveStatus = $('#apeSaveStatus');
@@ -136,6 +145,7 @@
           splashPreview.style.removeProperty('background-position');
         }
         $$('#apeSplashPreview .ape-preview-letters span', view).forEach((span, i) => { span.style.color = draft.splash.letters[i]; });
+        $('.ape-preview-sub', view).style.color = draft.splash.subColor;
       }
 
       /*
@@ -212,6 +222,32 @@
           makeBallRow(spaceBalls, { label, sub, getLook: () => draft && draft.space.orbs[key] });
         });
       }
+      function makeLabelColorRow(parent, { label, getLook }) {
+        const row = document.createElement('div'); row.className = 'ape-label-color-row';
+        const name = document.createElement('span'); name.className = 'ape-label-color-name'; name.textContent = `${label} 下面的小字`;
+        const input = document.createElement('input'); input.type = 'color'; input.className = 'ape-color-input';
+        input.setAttribute('aria-label', `${label}下面的小字颜色`);
+        row.append(name, input); parent.append(row);
+        const update = () => {
+          if (!draft) return;
+          const look = getLook(); if (look) input.value = look.label;
+        };
+        updaters.push(update);
+        input.addEventListener('input', () => {
+          if (!draft) return;
+          const look = getLook(); if (!look) return;
+          look.label = input.value;
+          markDirty();
+        });
+      }
+      function buildLabelEditors() {
+        HOME_SMALL.forEach(([key, label]) => {
+          makeLabelColorRow(homeLabelColors, { label, getLook: () => draft && draft.home.small[key] });
+        });
+        SPACE_ORBS.forEach(([key, label]) => {
+          makeLabelColorRow(spaceLabelColors, { label, getLook: () => draft && draft.space.orbs[key] });
+        });
+      }
 
       function syncUiFromDraft() {
         if (!draft) return;
@@ -219,9 +255,14 @@
         splashBgClear.disabled = !draft.splash.image;
         letterInputs.forEach((input, i) => { input.value = draft.splash.letters[i]; });
         unifyLetterColor.value = draft.splash.letters[0];
+        splashSubColor.value = draft.splash.subColor;
         updateSplashPreview();
         updaters.forEach(update => update());
         updateMePreview();
+        homeBgColor.value = draft.home.bg.color;
+        homeBgClear.disabled = !draft.home.bg.image;
+        spaceBgColor.value = draft.space.bg.color;
+        spaceBgClear.disabled = !draft.space.bg.image;
 
         const homeIsFollow = draft.home.center.follow !== false;
         homeFollow.setAttribute('aria-pressed', homeIsFollow ? 'true' : 'false');
@@ -272,6 +313,11 @@
         syncUiFromDraft();
         markDirty();
       });
+      splashSubColor.addEventListener('input', () => {
+        if (!draft) return;
+        draft.splash.subColor = splashSubColor.value;
+        updateSplashPreview(); markDirty();
+      });
       resetSplash.addEventListener('click', () => {
         if (!draft) return;
         draft.splash = window.AIMEAppearance.getDefaults().splash;
@@ -314,6 +360,34 @@
         syncUiFromDraft(); markDirty();
       });
 
+      /* page backgrounds: colour or a full-screen picture */
+      function bindScreenBackground(screen, colorInput, fileInput, clearBtn) {
+        colorInput.addEventListener('input', () => {
+          if (!draft) return;
+          draft[screen].bg.color = colorInput.value;
+          markDirty();
+        });
+        fileInput.addEventListener('change', async (e) => {
+          const f = e.target.files && e.target.files[0]; e.target.value = '';
+          if (!f) return;
+          try {
+            const src = await compressImage(f, { maxSide: 1600, quality: .8 });
+            if (!draft || !active) return;
+            draft[screen].bg.image = src;
+            clearBtn.disabled = false;
+            markDirty();
+          } catch (err) { showToast(imageError(err)); }
+        });
+        clearBtn.addEventListener('click', () => {
+          if (!draft) return;
+          draft[screen].bg.image = '';
+          clearBtn.disabled = true;
+          markDirty();
+        });
+      }
+      bindScreenBackground('home', homeBgColor, homeBgInput, homeBgClear);
+      bindScreenBackground('space', spaceBgColor, spaceBgInput, spaceBgClear);
+
       /* tabs / back / save */
       tabs.forEach(btn => btn.addEventListener('click', () => showTab(btn.dataset.tab)));
       backBtn.addEventListener('click', () => {
@@ -349,6 +423,7 @@
       };
 
       buildEditors();
+      buildLabelEditors();
       return api;
     },
   };
