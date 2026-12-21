@@ -186,8 +186,9 @@
         try {
           const raw = JSON.parse(localStorage.getItem('aime.moments.v1') || 'null');
           const p = raw && typeof raw.profile === 'object' ? raw.profile : {};
-          return { name: typeof p.name === 'string' && p.name.trim() ? p.name.trim() : '我', avatar: typeof p.avatar === 'string' ? p.avatar : '' };
-        } catch (_) { return { name: '我', avatar: '' }; }
+          const fallbackAvatar = window.AIME_DEFAULT_AVATAR || './me-avatar.jpg';
+          return { name: typeof p.name === 'string' && p.name.trim() ? p.name.trim() : '我', avatar: typeof p.avatar === 'string' && p.avatar.trim() ? p.avatar : fallbackAvatar };
+        } catch (_) { return { name: '我', avatar: window.AIME_DEFAULT_AVATAR || './me-avatar.jpg' }; }
       }
       function refreshPeople() { characters = readCharacters(); me = readMe(); }
       function charById(id) { return characters.find(c => c.id === id) || null; }
@@ -530,7 +531,14 @@
           input.addEventListener('change', async (e) => {
             const f = e.target.files && e.target.files[0]; e.target.value = '';
             if (!f || !draft) return;
-            try { draft.ballImages[id] = await compressImage(f, { maxSide: 520, square: true, quality: .84, preserveAlpha: true }); renderSkinList(); }
+            try {
+              const src = window.AIMECrop
+                ? await window.AIMECrop.open(f, { title: '裁剪小球图片' })
+                : await compressImage(f, { maxSide: 520, square: true, quality: .84, preserveAlpha: true });
+              if (!src || !draft) return;
+              draft.ballImages[id] = src;
+              renderSkinList();
+            }
             catch (err) { showToast(imageError(err)); }
           });
           label.append(input);

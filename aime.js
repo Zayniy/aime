@@ -1491,7 +1491,8 @@
     }
 
     function loadState() {
-      const fallback = { profile: { name: '我', avatar: '', cover: '' }, posts: [] };
+      const meAvatar = window.AIME_DEFAULT_AVATAR || './me-avatar.jpg';
+      const fallback = { profile: { name: '我', avatar: meAvatar, cover: '' }, posts: [] };
       try {
         const raw = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
         if (!raw || typeof raw !== 'object') return fallback;
@@ -1499,7 +1500,7 @@
         return {
           profile: {
             name: typeof p.name === 'string' ? p.name : '我',
-            avatar: typeof p.avatar === 'string' ? p.avatar : '',
+            avatar: typeof p.avatar === 'string' && p.avatar.trim() ? p.avatar : meAvatar,
             cover: typeof p.cover === 'string' ? p.cover : '',
           },
           posts: Array.isArray(raw.posts) ? raw.posts.slice(0, 200).map(normalizePost).filter(Boolean) : [],
@@ -1736,7 +1737,7 @@
       try { profileDraft.cover = await prepareImage(file, 1100, false, .76); renderProfileDraft(); }
       catch (err) { showToast(imageErrorText(err)); }
     });
-    avatarClear.addEventListener('click', () => { if (profileDraft) { profileDraft.avatar = ''; renderProfileDraft(); } });
+    avatarClear.addEventListener('click', () => { if (profileDraft) { profileDraft.avatar = window.AIME_DEFAULT_AVATAR || './me-avatar.jpg'; renderProfileDraft(); } });
     coverClear.addEventListener('click', () => { if (profileDraft) { profileDraft.cover = ''; renderProfileDraft(); } });
     profileForm.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -1954,6 +1955,8 @@
     const stage = $('#zayniyStage');
     const centerNode = $('#zayniyCenterNode');
     const centerBall = $('#zayniyCenterBall');
+    const speech = $('#zayniySpeech');
+    const editBtn = $('#zayniyEditBtn');
     const panelMask = $('#zayniyPanelMask');
     const panelTitle = $('#zayniyPanelTitle');
     const panelBody = $('#zayniyPanelBody');
@@ -1962,7 +1965,8 @@
     let active = false, raf = null, lastTime = performance.now();
     let stageW = stage.clientWidth, stageH = stage.clientHeight;
     const CENTER_R = centerBall.offsetWidth / 2;
-    const BOX_W = 128, BOX_H = 50;
+    const BOX_H = 50;
+    let boxW = 128;
 
     const rects = $$('.orbit-node', stage).map(node => {
       const box = $('.bubble-box', node);
@@ -1973,14 +1977,41 @@
       };
     });
 
+    let speechTimer = null, lastSpeechIndex = -1;
+    function zayniyPhrases() {
+      const model = window.AIMEAppearance ? window.AIMEAppearance.getModel() : null;
+      const list = model && model.zayniy ? model.zayniy.phrases : null;
+      return Array.isArray(list) && list.length ? list : ['天天开心呀！'];
+    }
+    function showZayniySpeech() {
+      const list = zayniyPhrases();
+      let index = Math.floor(Math.random() * list.length);
+      if (list.length > 1 && index === lastSpeechIndex) index = (index + 1 + Math.floor(Math.random() * (list.length - 1))) % list.length;
+      lastSpeechIndex = index;
+      speech.textContent = list[index];
+      speech.classList.add('show');
+      clearTimeout(speechTimer);
+    }
+    function hideZayniySpeechSoon() {
+      clearTimeout(speechTimer);
+      speechTimer = setTimeout(() => speech.classList.remove('show'), 1400);
+    }
+
     function layout() {
       stageW = stage.clientWidth; stageH = stage.clientHeight;
+      const side = stageW <= 520 ? 22 : Math.max(32, Math.round(stageW * .055));
+      boxW = Math.min(stageW - side * 2, 620);
+      stage.style.setProperty('--zy-box-w', boxW + 'px');
       const cx = clamp(stageW * 0.24, CENTER_R + 20, stageW * 0.34);
       const cy = clamp(stageH * 0.20, CENTER_R + 78, stageH * 0.28);
       centerNode.style.transform = `translate3d(${cx - CENTER_R}px, ${cy - CENTER_R}px, 0)`;
-      const colX = cx, startY = cy + CENTER_R + 76;
+      const speechX = cx + CENTER_R + 18;
+      speech.style.left = speechX + 'px';
+      speech.style.top = cy + 'px';
+      speech.style.maxWidth = Math.min(250, Math.max(108, stageW - speechX - 16)) + 'px';
+      const colX = stageW / 2, startY = cy + CENTER_R + 76;
       rects.forEach((r, i) => {
-        r.homeX = clamp(colX, BOX_W / 2 + 18, stageW - BOX_W / 2 - 18);
+        r.homeX = clamp(colX, boxW / 2 + 18, stageW - boxW / 2 - 18);
         r.homeY = clamp(startY + i * 96, BOX_H / 2 + 56, stageH - BOX_H / 2 - 56);
         if (!r.x && !r.y) { r.x = r.homeX; r.y = r.homeY; }
       });
@@ -1997,6 +2028,7 @@
     let centerRaf = null;
     centerBall.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
+      showZayniySpeech();
       const p = localPoint(stage, e);
       centerPull.active = true; centerPull.pointerId = e.pointerId;
       centerPull.startX = p.x; centerPull.startY = p.y; centerPull.dx = 0; centerPull.dy = 0;
@@ -2020,9 +2052,15 @@
       if (!centerPull.active) return;
       if (e && e.pointerId !== undefined && e.pointerId !== centerPull.pointerId) return;
       centerPull.active = false; springCenterBack();
+      hideZayniySpeechSoon();
     }
     centerBall.addEventListener('pointerup', endCenterPull);
     centerBall.addEventListener('pointercancel', endCenterPull);
+    onActivate(centerNode, showZayniySpeech);
+    editBtn.addEventListener('click', () => {
+      navigate('settings');
+      if (settingsAPI && typeof settingsAPI.openTab === 'function') settingsAPI.openTab('zayniy');
+    });
     function springCenterBack() {
       if (centerRaf) cancelAnimationFrame(centerRaf);
       let dx = centerPull.dx, dy = centerPull.dy, vx = 0, vy = 0;
@@ -2094,7 +2132,7 @@
         if (!activeDrag.moved) return;
         const now = performance.now(), dt = Math.max(1, now - r.lastT);
         const prevX = r.x, prevY = r.y;
-        r.x = clamp(p.x + r.offsetX, BOX_W / 2 + 12, stageW - BOX_W / 2 - 12);
+        r.x = clamp(p.x + r.offsetX, boxW / 2 + 12, stageW - boxW / 2 - 12);
         r.y = clamp(p.y + r.offsetY, BOX_H / 2 + 48, stageH - BOX_H / 2 - 48);
         r.vx = ((r.x - prevX) / dt) * 16; r.vy = ((r.y - prevY) / dt) * 16; r.lastT = now;
         renderRects();
@@ -2138,7 +2176,7 @@
 
     window.addEventListener('resize', () => { if (!active) return; layout(); });
     api.enter = () => { active = true; api.active = true; layout(); lastTime = performance.now(); if (!raf) raf = requestAnimationFrame(loop); };
-    api.leave = () => { active = false; api.active = false; activeDrag = null; centerPull.active = false; closePanel(); };
+    api.leave = () => { active = false; api.active = false; activeDrag = null; centerPull.active = false; clearTimeout(speechTimer); speech.classList.remove('show'); closePanel(); };
     return api;
   }
 

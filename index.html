@@ -113,6 +113,7 @@
         <button id="apeTabMe" type="button" role="tab" aria-selected="false" aria-controls="apePanelMe" data-tab="me">我的球</button>
         <button id="apeTabHome" type="button" role="tab" aria-selected="false" aria-controls="apePanelHome" data-tab="home">主界面</button>
         <button id="apeTabSpace" type="button" role="tab" aria-selected="false" aria-controls="apePanelSpace" data-tab="space">我的空间</button>
+        <button id="apeTabZayniy" type="button" role="tab" aria-selected="false" aria-controls="apePanelZayniy" data-tab="zayniy">Zayniy</button>
       </nav>
 
       <div class="ape-panels">
@@ -297,6 +298,18 @@
           <div class="ape-subhead"><span>球下面的小字颜色</span><small>心情、朋友圈、聊天、爱宇宙、信件</small></div>
           <div class="ape-card"><div class="ape-label-color-list" id="apeSpaceLabelColors"></div></div>
           <div class="ape-panel-actions"><button class="ape-text-button" id="apeResetSpace" type="button">恢复我的空间默认</button></div>
+        </section>
+
+        <section class="ape-panel" id="apePanelZayniy" data-panel="zayniy" role="tabpanel" aria-labelledby="apeTabZayniy" hidden>
+          <div class="ape-panel-head"><h2>Zayniy 页</h2><p>公开页上的那颗 Zayniy 球，以及捏它时会冒出来的话，都由你来编辑。</p></div>
+          <div class="ape-subhead"><span>Zayniy 的球</span><small>颜色或图片，图片会裁成圆</small></div>
+          <div class="ape-me-preview"><div class="ape-me-preview-ball" id="apeZayniyPreview" aria-hidden="true"></div><span>Zayniy 的球</span></div>
+          <div class="ape-card" id="apeZayniyBallEditor"></div>
+          <div class="ape-panel-actions"><button class="ape-text-button" id="apeZayniyUseAvatar" type="button">用我的头像</button></div>
+          <div class="ape-subhead"><span>捏球时冒出的话</span><small>每行一句 · 随机出现</small></div>
+          <div class="ape-card"><textarea class="ape-phrases-input" id="apeZayniyPhrases" rows="9" maxlength="2000" placeholder="每行写一句…"></textarea></div>
+          <p class="ape-follow-note">按或捏 Zayniy 的球时，磨砂气泡里会随机冒出一句。</p>
+          <div class="ape-panel-actions"><button class="ape-text-button" id="apeResetZayniy" type="button">恢复 Zayniy 页默认</button></div>
         </section>
       </div>
 
@@ -830,10 +843,12 @@
       <a class="corner-back" href="#/home" aria-label="返回主界面">← 主界面</a>
       <div class="top-label">AIME · ZAYNIY</div>
       <div class="sub-line">站长固定展示 · 访客只读</div>
+      <button class="zayniy-edit-btn" id="zayniyEditBtn" type="button">编辑我的球</button>
 
-      <div class="center-node" id="zayniyCenterNode">
+      <div class="center-node" id="zayniyCenterNode" role="button" tabindex="0" aria-label="捏一捏 Zayniy 的球">
         <div class="center-ball" id="zayniyCenterBall"><span class="center-name">zayniy</span></div>
       </div>
+      <div class="zayniy-speech" id="zayniySpeech" role="status" aria-live="polite"></div>
 
       <div class="orbit-node b-set" data-key="settings" role="button" tabindex="0" aria-label="设定">
         <div class="bubble-box"></div>
@@ -1173,12 +1188,29 @@
   </section>
 </div>
 
+<!-- 球图片裁剪 -->
+<section class="crop-mask" id="cropMask" aria-hidden="true">
+  <div class="crop-panel" role="dialog" aria-modal="true" aria-labelledby="cropTitle">
+    <button class="crop-close" id="cropClose" type="button" aria-label="取消裁剪">×</button>
+    <div class="crop-kicker">FRAME IT</div>
+    <h2 id="cropTitle">裁剪图片</h2>
+    <p class="crop-lead">拖动图片调整位置，用滑块放大。球里只会显示这个圆。</p>
+    <div class="crop-stage" id="cropStage"><canvas id="cropCanvas" width="512" height="512" aria-label="裁剪预览"></canvas></div>
+    <div class="crop-zoom-row"><span>小</span><input id="cropZoom" type="range" min="1" max="4" step="0.01" value="1" aria-label="缩放图片"><span>大</span></div>
+    <div class="crop-actions">
+      <button class="letter-secondary" id="cropReset" type="button">回到居中</button>
+      <button class="letter-primary" id="cropConfirm" type="button">用这张</button>
+    </div>
+  </div>
+</section>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <noscript><p class="noscript">这个页面需要启用 JavaScript 才能显示。</p></noscript>
 <script src="./aime-chat.js" defer></script>
 <script src="./aime-universe.js" defer></script>
 <script src="./aime-role.js" defer></script>
+<script src="./aime-crop.js" defer></script>
 <script src="./aime-appearance.js" defer></script>
 <script src="./aime-settings.js" defer></script>
 <script src="./aime.js" defer></script>

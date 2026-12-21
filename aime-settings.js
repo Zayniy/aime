@@ -122,6 +122,11 @@
       const spaceBgFollowNote = $('#apeSpaceBgFollowNote');
       const spaceBgEditor = $('#apeSpaceBgEditor');
       const resetSpace = $('#apeResetSpace');
+      const zayniyPreview = $('#apeZayniyPreview');
+      const zayniyBallEditor = $('#apeZayniyBallEditor');
+      const zayniyPhrases = $('#apeZayniyPhrases');
+      const zayniyUseAvatar = $('#apeZayniyUseAvatar');
+      const resetZayniy = $('#apeResetZayniy');
       const saveBtn = $('#apeSaveBtn');
       const saveStatus = $('#apeSaveStatus');
       const exitBtn = $('#apeExitBtn');
@@ -142,6 +147,10 @@
         saveStatus.classList.toggle('is-dirty', dirty);
         saveBtn.disabled = !dirty;
       }
+      function backTarget() {
+        const from = history.state && history.state.aimeFrom;
+        return from === 'zayniy' ? 'zayniy' : 'home';
+      }
       function showTab(tab) {
         activeTab = tab;
         tabs.forEach(btn => btn.setAttribute('aria-selected', btn.dataset.tab === tab ? 'true' : 'false'));
@@ -156,6 +165,10 @@
       function updateMePreview() {
         if (!draft) return;
         setLookSwatch(mePreview, draft.meBall);
+      }
+      function updateZayniyPreview() {
+        if (!draft) return;
+        setLookSwatch(zayniyPreview, draft.zayniy.ball);
       }
       function updateSplashPreview() {
         if (!draft) return;
@@ -197,7 +210,7 @@
        * makeBallRow() builds one reusable editor for a ball: swatch, arbitrary
        * colour, square picture upload and a clear-picture action.
        */
-      function makeBallRow(parent, { label, sub, getLook }) {
+      function makeBallRow(parent, { label, sub, getLook, onChange }) {
         const row = document.createElement('div'); row.className = 'ape-ball-row';
         const swatch = document.createElement('div'); swatch.className = 'ape-ball-swatch'; swatch.setAttribute('aria-hidden', 'true');
         const info = document.createElement('div'); info.className = 'ape-ball-info';
@@ -229,20 +242,23 @@
           look.color = colorInput.value;
           setLookSwatch(swatch, look);
           markDirty();
-          if (parent === meEditor) updateMePreview();
+          if (onChange) onChange();
         });
         fileInput.addEventListener('change', async (e) => {
           const f = e.target.files && e.target.files[0]; e.target.value = '';
           if (!f) return;
           try {
-            const src = await compressImage(f, { maxSide: 460, square: true, quality: .85, preserveAlpha: true });
+            const src = window.AIMECrop
+              ? await window.AIMECrop.open(f, { title: `裁剪「${label}」图片` })
+              : await compressImage(f, { maxSide: 460, square: true, quality: .85, preserveAlpha: true });
+            if (!src) return;
             if (!draft || !active) return;
             const look = getLook(); if (!look) return;
             look.image = src;
             setLookSwatch(swatch, look);
             clearBtn.hidden = false;
             markDirty();
-            if (parent === meEditor) updateMePreview();
+            if (onChange) onChange();
           } catch (err) { showToast(imageError(err)); }
         });
         clearBtn.addEventListener('click', () => {
@@ -252,12 +268,13 @@
           setLookSwatch(swatch, look);
           clearBtn.hidden = true;
           markDirty();
-          if (parent === meEditor) updateMePreview();
+          if (onChange) onChange();
         });
       }
 
       function buildEditors() {
-        makeBallRow(meEditor, { label: '我的球', sub: '任意颜色，或者上传一张自己的图', getLook: () => draft && draft.meBall });
+        makeBallRow(meEditor, { label: '我的球', sub: '任意颜色，或者上传一张自己的图', getLook: () => draft && draft.meBall, onChange: updateMePreview });
+        makeBallRow(zayniyBallEditor, { label: 'Zayniy 的球', sub: '公开页上那颗球的外观', getLook: () => draft && draft.zayniy.ball, onChange: updateZayniyPreview });
         makeBallRow(homeCenterEditor, { label: '主界面 · 我的球', sub: '只替换这一页的中间球', getLook: () => draft && draft.home.center });
         makeBallRow(spaceCenterEditor, { label: '我的空间 · 我的球', sub: '只替换这一页的中间球', getLook: () => draft && draft.space.center });
         HOME_SMALL.forEach(([key, label, sub]) => {
@@ -309,6 +326,8 @@
         updateThemeControls();
         updaters.forEach(update => update());
         updateMePreview();
+        updateZayniyPreview();
+        if (document.activeElement !== zayniyPhrases) zayniyPhrases.value = draft.zayniy.phrases.join('\n');
         homeBgColor.value = draft.home.bg.color;
         homeBgClear.disabled = !draft.home.bg.image;
         spaceBgColor.value = draft.space.bg.color;
@@ -450,6 +469,26 @@
         draft.space = window.AIMEAppearance.getDefaults().space;
         syncUiFromDraft(); markDirty();
       });
+      zayniyPhrases.addEventListener('input', () => {
+        if (!draft) return;
+        draft.zayniy.phrases = zayniyPhrases.value.split(/\r?\n/).map(line => line.trim()).filter(Boolean).slice(0, 60);
+        markDirty();
+      });
+      zayniyUseAvatar.addEventListener('click', () => {
+        if (!draft) return;
+        let avatar = '';
+        try {
+          const raw = JSON.parse(localStorage.getItem('aime.moments.v1') || 'null');
+          avatar = raw && raw.profile && typeof raw.profile.avatar === 'string' ? raw.profile.avatar.trim() : '';
+        } catch (_) {}
+        draft.zayniy.ball.image = avatar || window.AIME_DEFAULT_AVATAR || './me-avatar.jpg';
+        syncUiFromDraft(); markDirty();
+      });
+      resetZayniy.addEventListener('click', () => {
+        if (!draft) return;
+        draft.zayniy = window.AIMEAppearance.getDefaults().zayniy;
+        syncUiFromDraft(); markDirty();
+      });
 
       /* backgrounds: colour or a full-screen picture */
       function bindBackgroundControls(getBg, colorInput, fileInput, clearBtn) {
@@ -506,7 +545,8 @@
       tabs.forEach(btn => btn.addEventListener('click', () => showTab(btn.dataset.tab)));
       backBtn.addEventListener('click', () => {
         if (dirty && !window.confirm('外观还有改动没有保存，确定离开吗？')) return;
-        if (goBack) goBack('home'); else navigate('home');
+        const target = backTarget();
+        if (goBack) goBack(target); else navigate(target);
       });
       exitBtn.addEventListener('click', () => { if (exitSite) exitSite(); });
       saveBtn.addEventListener('click', () => {
@@ -520,7 +560,7 @@
       });
       document.addEventListener('keydown', (e) => {
         if (e.key !== 'Escape' || !active) return;
-        if (!dirty) { if (goBack) goBack('home'); else navigate('home'); }
+        if (!dirty) { const target = backTarget(); if (goBack) goBack(target); else navigate(target); }
       });
 
       api.enter = () => {
@@ -530,11 +570,17 @@
         showTab('splash');
         syncUiFromDraft();
         view.scrollTop = 0;
+        const target = backTarget();
+        backBtn.textContent = target === 'zayniy' ? '← Zayniy' : '← 主界面';
+        backBtn.setAttribute('aria-label', target === 'zayniy' ? '返回 Zayniy' : '返回主界面');
         document.title = 'AIME · 设置';
       };
       api.leave = () => {
         active = false; api.active = false;
         draft = null; dirty = false;
+      };
+      api.openTab = (tab) => {
+        if (tabs.some(btn => btn.dataset.tab === tab)) showTab(tab);
       };
 
       buildEditors();

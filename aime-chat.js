@@ -337,8 +337,9 @@
         try {
           const raw = JSON.parse(localStorage.getItem('aime.moments.v1') || 'null');
           const p = raw && typeof raw.profile === 'object' ? raw.profile : {};
-          return { name: typeof p.name === 'string' && p.name.trim() ? p.name.trim() : '我', avatar: typeof p.avatar === 'string' ? p.avatar : '' };
-        } catch (_) { return { name: '我', avatar: '' }; }
+          const fallbackAvatar = window.AIME_DEFAULT_AVATAR || './me-avatar.jpg';
+          return { name: typeof p.name === 'string' && p.name.trim() ? p.name.trim() : '我', avatar: typeof p.avatar === 'string' && p.avatar.trim() ? p.avatar : fallbackAvatar };
+        } catch (_) { return { name: '我', avatar: window.AIME_DEFAULT_AVATAR || './me-avatar.jpg' }; }
       }
       function loadCharacters() {
         try {

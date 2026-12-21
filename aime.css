@@ -15,6 +15,13 @@
   --accent: #586A5E;
   --accent-ink: #FFFDF8;
   --accent-deep: #586A5E;
+  --accent-wash: color-mix(in srgb, var(--accent) 11%, #FFFDF8);
+  --accent-wash-strong: color-mix(in srgb, var(--accent) 17%, #FFFDF8);
+  --accent-line: color-mix(in srgb, var(--accent) 34%, #E4D9CB);
+  --glass-bg: rgba(255, 255, 255, .52);
+  --glass-bg-soft: rgba(255, 255, 255, .34);
+  --glass-line: rgba(255, 255, 255, .62);
+  --glass-blur: blur(18px) saturate(125%);
 
   /* 主界面球色 */
   --center: #D6EDFF;
@@ -3111,3 +3118,182 @@ a { color: inherit; }
 .letter-reply-context { margin: 7px 2px 14px; color: #9C8D7D; font-size: 10.5px; line-height: 1.8; }
 .letter-reply-form .letter-field { margin-top: 12px; }
 .letter-reply-form .letter-field textarea { min-height: 190px; }
+
+/* ───────────── Zayniy 页：对称宽气泡、淡粉渐变、捏球气泡 ───────────── */
+.zayniy-view .stage { background: transparent; }
+.zayniy-view .center-ball.ball-photo::after { display: none; }
+.zayniy-view .center-ball.ball-photo .center-name { display: none; }
+.zayniy-view .bubble-box {
+  width: var(--zy-box-w, 128px);
+  left: calc(var(--zy-box-w, 128px) / -2);
+  background: linear-gradient(180deg, #FFFAF9 0%, #FDF1F3 58%, #F9E2E8 100%);
+  box-shadow:
+    inset -4px -5px 0 0 rgba(240, 192, 202, .30),
+    inset 0 1px 0 rgba(255,255,255,.7),
+    0 3px 0 -1px rgba(120, 110, 100, .055),
+    0 7px 11px -7px rgba(140, 125, 95, .14);
+}
+.zayniy-view .b-set .bubble-box,
+.zayniy-view .b-notice .bubble-box,
+.zayniy-view .b-privacy .bubble-box { background: linear-gradient(180deg, #FFFAF9 0%, #FDF1F3 58%, #F9E2E8 100%); }
+.zayniy-view .b-set, .zayniy-view .b-notice, .zayniy-view .b-privacy { --note: #B98A94; }
+.zayniy-edit-btn {
+  position: absolute;
+  top: max(15px, env(safe-area-inset-top));
+  right: 15px;
+  z-index: 30;
+  padding: 7px 12px;
+  border: 1px solid rgba(255,255,255,.55);
+  border-radius: 999px;
+  background: rgba(255,255,255,.46);
+  color: #916D76;
+  font-size: 10.5px;
+  line-height: 1.4;
+  letter-spacing: .04em;
+  cursor: pointer;
+  backdrop-filter: blur(14px) saturate(130%);
+  -webkit-backdrop-filter: blur(14px) saturate(130%);
+}
+.zayniy-speech {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 8;
+  max-width: 250px;
+  padding: 11px 15px;
+  border: 1px solid rgba(255,255,255,.74);
+  border-radius: 18px 18px 18px 6px;
+  background: rgba(255, 251, 250, .52);
+  color: #5C4A4B;
+  font-size: 13px;
+  line-height: 1.65;
+  letter-spacing: .02em;
+  text-align: left;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow: 0 10px 24px -16px rgba(80,55,55,.42), inset 0 1px 0 rgba(255,255,255,.65);
+  backdrop-filter: blur(18px) saturate(145%);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  transform: translateY(-50%) translateY(6px) scale(.96);
+  transform-origin: left center;
+  transition: opacity .22s ease, transform .26s cubic-bezier(.22,.85,.32,1);
+  overflow-wrap: anywhere;
+}
+.zayniy-speech.show { opacity: 1; transform: translateY(-50%) translateY(0) scale(1); }
+.zayniy-view .center-node:focus-visible { outline: 2px solid var(--accent); outline-offset: 6px; border-radius: 50%; }
+
+.ape-phrases-input { display: block; width: 100%; min-height: 168px; margin: 12px 0 14px; padding: 2px 0; border: 0; background: transparent; color: #5E5346; font-family: var(--app-font); font-size: 12.5px; line-height: 1.85; outline: none; resize: vertical; -webkit-user-select: text; user-select: text; }
+
+/* ───────────── 换球图片：统一裁剪 ───────────── */
+.crop-mask { position: fixed; inset: 0; z-index: 120; display: flex; align-items: center; justify-content: center; padding: 18px; background: rgba(38,31,26,.45); backdrop-filter: blur(9px); -webkit-backdrop-filter: blur(9px); opacity: 0; visibility: hidden; transition: opacity .2s ease, visibility .2s ease; }
+.crop-mask.show { opacity: 1; visibility: visible; }
+.crop-panel { position: relative; width: min(100%, 390px); max-height: 94dvh; overflow-y: auto; padding: 24px 22px 18px; border: 1px solid rgba(255,255,255,.72); border-radius: 22px; background: rgba(255,252,246,.86); color: #51473D; box-shadow: 0 24px 55px -22px rgba(30,20,12,.55); backdrop-filter: blur(28px) saturate(140%); -webkit-backdrop-filter: blur(28px) saturate(140%); transform: translateY(12px) scale(.985); transition: transform .25s cubic-bezier(.22,.85,.32,1); }
+.crop-mask.show .crop-panel { transform: translateY(0) scale(1); }
+.crop-close { position: absolute; top: 13px; right: 14px; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #978877; font-size: 22px; line-height: 1; cursor: pointer; }
+.crop-kicker { margin-bottom: 5px; color: #B3A492; font-family: var(--font-serif); font-size: 9px; letter-spacing: .3em; }
+.crop-panel h2 { margin: 0 30px 5px 0; color: #50463A; font-family: var(--font-serif); font-size: 23px; font-weight: 500; letter-spacing: .06em; line-height: 1.4; }
+.crop-lead { margin: 0 0 10px; color: #998B7B; font-size: 10.5px; line-height: 1.7; }
+.crop-stage { width: min(68vw, 280px); aspect-ratio: 1; margin: 12px auto 8px; overflow: hidden; border-radius: 50%; background: #F1ECE4; cursor: grab; touch-action: none; box-shadow: 0 0 0 1px rgba(255,255,255,.8), 0 0 0 6px rgba(255,255,255,.32), 0 20px 34px -24px rgba(50,35,25,.5); }
+.crop-stage:active { cursor: grabbing; }
+#cropCanvas { display: block; width: 100%; height: 100%; }
+.crop-zoom-row { display: flex; align-items: center; gap: 9px; margin: 12px 2px 5px; color: #918273; font-size: 10px; }
+.crop-zoom-row input { flex: 1; min-width: 0; accent-color: var(--accent); }
+.crop-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 13px; }
+
+/* ───────────── 主色覆盖：按钮和链接不再固定棕黄 ───────────── */
+.ape-text-button, .role-add-link, .role-edit-link { color: var(--accent-deep); }
+.panel-btn:not(.primary),
+.chat-quiet-btn,
+.chat-round-btn,
+.chat-role-edit-btn,
+.chat-file-btn, .chat-clear-btn,
+.chat-sticker-head button,
+.chat-inline-new,
+.moment-action,
+.moment-file-btn, .moment-clear-btn, .moment-new-role-toggle,
+.universe-file-btn, .universe-link-btn,
+.roles-create-btn,
+.role-file-btn, .role-clear-btn,
+.role-paper-btn:not(.is-primary):not(.is-danger),
+.role-days,
+.letter-empty-add,
+.moments-empty-add,
+.ape-file-button,
+.letter-env-styles button {
+  border-color: var(--accent-line);
+  background: var(--accent-wash);
+  color: var(--accent-deep);
+}
+.panel-btn.primary, .mood-save, .letter-primary {
+  border-color: var(--accent-line);
+  background: var(--accent-wash-strong);
+  color: var(--accent-deep);
+}
+.chat-round-btn.is-on, .chat-segment button[aria-pressed="true"],
+.letter-env-styles button[aria-pressed="true"], .ape-mode-toggle button[aria-pressed="true"] {
+  border-color: var(--accent-line);
+  background: var(--accent-wash-strong);
+  color: var(--accent-deep);
+}
+.chat-choice[aria-pressed="true"] { border-color: var(--accent-line); background: var(--accent-wash); color: var(--accent-deep); }
+.chat-choice-tick { border-color: var(--accent-line); }
+.chat-choice[aria-pressed="true"] .chat-choice-tick { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+
+/* ───────────── iPhone 式磨砂：界面和聊天不再一块白一块底色 ───────────── */
+.corner-back, .back-btn {
+  border: 1px solid var(--glass-line);
+  background: var(--glass-bg);
+  color: var(--accent-deep);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+.corner-back:active, .back-btn:active { background: rgba(255,255,255,.66); }
+
+.settings-view .ape-tabs, .settings-view .ape-mode-toggle { background: rgba(255,255,255,.34); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); }
+.settings-view .ape-card, .settings-view .ape-font-option, .settings-view .ape-savebar {
+  border-color: var(--glass-line);
+  background: rgba(255,255,255,.5);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  box-shadow: 0 14px 30px -26px rgba(55,40,25,.35);
+}
+.settings-view .ape-font-option[aria-pressed="true"] { background: var(--accent-wash-strong); border-color: var(--accent); }
+.settings-view .ape-file-button { background: rgba(255,255,255,.36); border-color: var(--accent-line); color: var(--accent-deep); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.settings-view .ape-color-input { border-color: rgba(255,255,255,.66); }
+
+.chat-view { background-color: var(--bg); }
+.chat-shell { background: rgba(255,255,255,.2); backdrop-filter: blur(26px) saturate(130%); -webkit-backdrop-filter: blur(26px) saturate(130%); }
+.chat-me-line, .chat-conv-card {
+  border-color: var(--glass-line);
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  box-shadow: 0 9px 22px -20px rgba(65,50,35,.35);
+}
+.chat-conv-card:hover { border-color: var(--accent-line); }
+.chat-quiet-btn, .chat-round-btn, .chat-role-edit-btn, .chat-file-btn, .chat-clear-btn, .chat-sticker-head button, .chat-inline-new { background: rgba(255,255,255,.36); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.chat-room-back, .chat-room-menu { background: rgba(255,255,255,.34); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.chat-room-head { border-bottom-color: rgba(255,255,255,.42); background: rgba(255,255,255,.34); backdrop-filter: blur(22px) saturate(135%); -webkit-backdrop-filter: blur(22px) saturate(135%); }
+.chat-composer { border-top-color: rgba(255,255,255,.45); background: rgba(255,255,255,.31); backdrop-filter: blur(22px) saturate(135%); -webkit-backdrop-filter: blur(22px) saturate(135%); }
+#chatInput { border-color: rgba(255,255,255,.68); background: rgba(255,255,255,.46); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.chat-sender-row select { border-color: rgba(255,255,255,.65); background: rgba(255,255,255,.44); color: var(--accent-deep); }
+.chat-sheet, .chat-action-sheet { border: 1px solid rgba(255,255,255,.65); background: rgba(255,252,247,.75); backdrop-filter: blur(28px) saturate(130%); -webkit-backdrop-filter: blur(28px) saturate(130%); box-shadow: 0 22px 50px -24px rgba(50,35,20,.45); }
+.chat-plus-menu, .chat-sticker-panel { border-color: rgba(255,255,255,.63); background: rgba(255,252,247,.72); backdrop-filter: blur(24px) saturate(130%); -webkit-backdrop-filter: blur(24px) saturate(130%); }
+.chat-role-row, .chat-choice, .chat-field input, .chat-settings-role-card, .chat-settings-cover-row, .chat-settings-bg-row, .chat-settings-color-field, .chat-role-edit-top { border-color: rgba(255,255,255,.54); background: rgba(255,255,255,.34); }
+.chat-sticker-grid button { background: rgba(255,255,255,.32); }
+.chat-segment { background: rgba(255,255,255,.32); }
+.chat-segment button[aria-pressed="true"] { background: var(--accent-wash-strong); }
+
+.moment-card { border-color: var(--glass-line); background: rgba(255,255,255,.5); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); box-shadow: 0 12px 30px -24px rgba(60,45,30,.32); }
+.moment-action, .moment-file-btn, .moment-clear-btn, .moment-new-role-toggle { background: rgba(255,255,255,.38); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.moments-edit-profile { background: var(--glass-bg); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); border-color: var(--glass-line); }
+
+.moments-add-plus { border-color: var(--accent); background: var(--accent-wash-strong); color: var(--accent-deep); }
+.moments-add-label, .letter-add-label { color: var(--accent-deep); }
+.letter-add { border-color: var(--accent-line); }
+.universe-back, .universe-listen-open { border-color: var(--accent-line); background: rgba(255,255,255,.46); color: var(--accent-deep); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); }
+.universe-decorate-btn { color: var(--accent-deep); border-bottom-color: var(--accent-line); }
+.universe-listen-go { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+.universe-audio-pick { border-color: var(--accent-line); background: var(--accent-wash); color: var(--accent-deep); }
+.universe-member[aria-pressed="true"], .universe-quote-tab[aria-pressed="true"] { border-color: var(--accent-line); background: var(--accent-wash); color: var(--accent-deep); }
+.universe-member[aria-pressed="true"] .universe-member-tick { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }

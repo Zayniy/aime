@@ -6,6 +6,7 @@
 (() => {
   'use strict';
 
+  window.AIME_DEFAULT_AVATAR = window.AIME_DEFAULT_AVATAR || './me-avatar.jpg';
   const KEY = 'aime.appearance.v1';
   const OLD_THEME_KEY = 'aime.theme.v1';
   const HOME_SMALL_KEYS = ['zayniy', 'role', 'settings', 'game', 'more'];
@@ -24,6 +25,15 @@
   };
   const FONT_KEYS = ['system', 'serif', 'kai', 'mono'];
   const DEFAULT_ACCENT = '#586A5E';
+  const DEFAULT_ZAYNIY_PHRASES = [
+    '感谢支持₌᳐･֊･₌᳐੭',
+    '天天开心呀！',
+    '嘿嘿嘿',
+    '我这么好捏吗？哼꒰ *•ɷ•* ꒱',
+    '要不要玩玩我写的设定呢！',
+    '愿你和你的爱人幸福美满呢！',
+    'love you ♡︎',
+  ];
   const LEGACY_HOME_SMALL = {
     warm: { zayniy: '#FFF5C7', role: '#FFE0EA', settings: '#DCF8EE', game: '#EFE7FF', more: '#F7F2EB' },
     peach: { zayniy: '#FFF6D6', role: '#FFE4E8', settings: '#E0F6EA', game: '#EFEAFF', more: '#F7F3ED' },
@@ -32,7 +42,7 @@
   };
 
   const isHex = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
-  const isImage = value => typeof value === 'string' && value.startsWith('data:image/');
+  const isImage = value => typeof value === 'string' && (value.startsWith('data:image/') || /^(\.\/)?(?:images\/)?[A-Za-z0-9._-]+\.(?:png|jpe?g|webp|gif)$/i.test(value));
   const color = (value, fallback) => isHex(value) ? value.toLowerCase() : fallback;
   const clone = obj => JSON.parse(JSON.stringify(obj));
   const $ = selector => document.querySelector(selector);
@@ -48,6 +58,7 @@
       commonBg: { color: '#FFFFFF', image: '' },
       theme: { font: 'system', accent: DEFAULT_ACCENT },
       meBall: { color: '#D6EDFF', image: '' },
+      zayniy: { ball: { color: '#FFF5C7', image: '' }, phrases: [...DEFAULT_ZAYNIY_PHRASES] },
       home: { bg: { follow: true, color: '#FFFFFF', image: '' }, center: { follow: true, color: '#D6EDFF', image: '' }, small },
       space: { bg: { follow: true, color: '#FFFFFF', image: '' }, center: { follow: true, color: '#D6EDFF', image: '' }, orbs },
       settings: { bg: { follow: true, color: '#F6F3ED', image: '' } },
@@ -95,6 +106,11 @@
     out.theme.font = FONT_KEYS.includes(rawTheme.font) ? rawTheme.font : fallback.theme.font;
     out.theme.accent = color(rawTheme.accent, fallback.theme.accent);
     out.meBall = normalizeLook(raw.meBall, fallback.meBall);
+    const zayniy = raw.zayniy && typeof raw.zayniy === 'object' ? raw.zayniy : {};
+    out.zayniy.ball = normalizeLook(zayniy.ball, fallback.zayniy.ball);
+    if (Array.isArray(zayniy.phrases)) {
+      out.zayniy.phrases = zayniy.phrases.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim()).slice(0, 60);
+    }
     const home = raw.home && typeof raw.home === 'object' ? raw.home : {};
     out.home.bg = normalizeScreenBg(home.bg, fallback.home.bg);
     out.home.center = normalizeCenter(home.center, fallback.home.center);
@@ -219,6 +235,14 @@
     const settingsView = $('#view-settings');
     setScreenBackground(settingsView, resolveBg(model, 'settings'));
     if (settingsView) settingsView.classList.toggle('has-bg-image', !!resolveBg(model, 'settings').image);
+    // All the other inner pages share the same room light;爱宇宙 keeps its own room.
+    ['view-chat', 'view-letter', 'view-mood', 'view-moments', 'view-roles', 'view-role-detail',
+      'view-character', 'view-zayniy', 'view-zayniy-settings', 'view-skeleton'].forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      setScreenBackground(el, model.commonBg);
+      el.classList.toggle('has-bg-image', !!model.commonBg.image);
+    });
     const root = document.documentElement;
     root.style.setProperty('--center', model.meBall.color);
     root.style.setProperty('--center-s', shade(model.meBall.color));
@@ -235,6 +259,7 @@
       if (note) note.style.color = model.home.small[key].label;
     });
     setBallLook($('#spaceCenterBall'), resolveCenter(model, 'space'));
+    setBallLook($('#zayniyCenterBall'), model.zayniy.ball);
     SPACE_ORB_KEYS.forEach(key => {
       const node = $(`#spaceStage .orbit-node[data-key="${key}"]`);
       setBallLook(node && node.querySelector('.ball'), model.space.orbs[key]);
