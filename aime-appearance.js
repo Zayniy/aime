@@ -1,0 +1,172 @@
+/*
+ * AIME · 全站外观
+ * One local appearance model for splash, home and the user's space.
+ * Per-screen centres may follow the shared "my ball" or override it.
+ */
+(() => {
+  'use strict';
+
+  const KEY = 'aime.appearance.v1';
+  const OLD_THEME_KEY = 'aime.theme.v1';
+  const HOME_SMALL_KEYS = ['zayniy', 'role', 'settings', 'game', 'more'];
+  const SPACE_ORB_KEYS = ['mood', 'moments', 'chat', 'universe', 'letter'];
+  const HOME_SMALL_DEFAULTS = {
+    zayniy: '#FFF5C7', role: '#FFE0EA', settings: '#DCF8EE', game: '#EFE7FF', more: '#F7F2EB',
+  };
+  const SPACE_ORB_DEFAULTS = {
+    mood: '#FFE0EA', moments: '#FFF4C4', chat: '#D8EEFF', universe: '#ECE4FF', letter: '#DCF8E9',
+  };
+  const LEGACY_HOME_SMALL = {
+    warm: { zayniy: '#FFF5C7', role: '#FFE0EA', settings: '#DCF8EE', game: '#EFE7FF', more: '#F7F2EB' },
+    peach: { zayniy: '#FFF6D6', role: '#FFE4E8', settings: '#E0F6EA', game: '#EFEAFF', more: '#F7F3ED' },
+    mint: { zayniy: '#FAF3CE', role: '#FFE2EC', settings: '#DDF7F0', game: '#E9EEFF', more: '#F6F2EC' },
+    lilac: { zayniy: '#FFF4CE', role: '#FFE1EE', settings: '#E0F7EC', game: '#EFE6FF', more: '#F7F2ED' },
+  };
+
+  const isHex = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
+  const isImage = value => typeof value === 'string' && value.startsWith('data:image/');
+  const color = (value, fallback) => isHex(value) ? value.toLowerCase() : fallback;
+  const clone = obj => JSON.parse(JSON.stringify(obj));
+  const $ = selector => document.querySelector(selector);
+  const $$ = selector => [...document.querySelectorAll(selector)];
+
+  function defaults() {
+    const small = {}, orbs = {};
+    HOME_SMALL_KEYS.forEach(key => { small[key] = { color: HOME_SMALL_DEFAULTS[key], image: '' }; });
+    SPACE_ORB_KEYS.forEach(key => { orbs[key] = { color: SPACE_ORB_DEFAULTS[key], image: '' }; });
+    return {
+      v: 1,
+      splash: { bg: '#FDFBF8', image: '', letters: ['#FFFFFF', '#FFFFFF', '#FFFFFF', '#FFFFFF'] },
+      meBall: { color: '#D6EDFF', image: '' },
+      home: { center: { follow: true, color: '#D6EDFF', image: '' }, small },
+      space: { center: { follow: true, color: '#D6EDFF', image: '' }, orbs },
+    };
+  }
+
+  function normalizeLook(raw, fallback) {
+    const look = raw && typeof raw === 'object' ? raw : {};
+    return { color: color(look.color, fallback.color), image: isImage(look.image) ? look.image : '' };
+  }
+  function normalizeCenter(raw, fallback) {
+    const center = normalizeLook(raw, fallback);
+    center.follow = !(raw && raw.follow === false);
+    return center;
+  }
+  function normalize(raw) {
+    const fallback = defaults();
+    if (!raw || typeof raw !== 'object') return fallback;
+    const out = clone(fallback);
+    const splash = raw.splash && typeof raw.splash === 'object' ? raw.splash : {};
+    out.splash.bg = color(splash.bg, fallback.splash.bg);
+    out.splash.image = isImage(splash.image) ? splash.image : '';
+    if (Array.isArray(splash.letters)) {
+      out.splash.letters = [0, 1, 2, 3].map(i => color(splash.letters[i], fallback.splash.letters[i]));
+    }
+    out.meBall = normalizeLook(raw.meBall, fallback.meBall);
+    const home = raw.home && typeof raw.home === 'object' ? raw.home : {};
+    out.home.center = normalizeCenter(home.center, fallback.home.center);
+    const homeSmall = home.small && typeof home.small === 'object' ? home.small : {};
+    HOME_SMALL_KEYS.forEach(key => { out.home.small[key] = normalizeLook(homeSmall[key], fallback.home.small[key]); });
+    const space = raw.space && typeof raw.space === 'object' ? raw.space : {};
+    out.space.center = normalizeCenter(space.center, fallback.space.center);
+    const spaceOrbs = space.orbs && typeof space.orbs === 'object' ? space.orbs : {};
+    SPACE_ORB_KEYS.forEach(key => { out.space.orbs[key] = normalizeLook(spaceOrbs[key], fallback.space.orbs[key]); });
+    return out;
+  }
+
+  function legacyModel() {
+    const out = defaults();
+    try {
+      const old = JSON.parse(localStorage.getItem(OLD_THEME_KEY) || 'null');
+      if (old && Array.isArray(old.center) && isHex(old.center[0])) out.meBall.color = old.center[0].toLowerCase();
+      const palette = old && LEGACY_HOME_SMALL[old.palette];
+      if (palette) HOME_SMALL_KEYS.forEach(key => { out.home.small[key].color = palette[key]; });
+    } catch (_) {}
+    return out;
+  }
+
+  function shade(value) {
+    const m = /^#([0-9a-f]{6})$/i.exec(value || '');
+    if (!m) return '#C4E3FC';
+    const n = parseInt(m[1], 16);
+    const rgb = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    const avg = (rgb[0] + rgb[1] + rgb[2]) / 3;
+    const shift = avg < 90 ? .16 : -.11;
+    const v = rgb.map(c => Math.max(0, Math.min(255, Math.round(c + 255 * shift))));
+    return '#' + v.map(c => c.toString(16).padStart(2, '0')).join('');
+  }
+
+  function setBallLook(el, look) {
+    if (!el) return;
+    el.style.setProperty('--b', look.color);
+    el.style.setProperty('--s', shade(look.color));
+    if (look.image) {
+      el.classList.add('ball-photo');
+      el.style.backgroundImage = `url("${look.image}")`;
+      el.style.backgroundSize = 'cover';
+      el.style.backgroundPosition = 'center';
+      el.style.backgroundRepeat = 'no-repeat';
+    } else {
+      el.classList.remove('ball-photo');
+      el.style.removeProperty('background-image');
+      el.style.removeProperty('background-size');
+      el.style.removeProperty('background-position');
+      el.style.removeProperty('background-repeat');
+    }
+  }
+  function resolveCenter(model, screen) {
+    const center = model[screen].center;
+    return center.follow ? model.meBall : { color: center.color, image: center.image };
+  }
+
+  function applyModel(model) {
+    const splash = $('#view-splash');
+    if (splash) {
+      splash.style.backgroundColor = model.splash.bg;
+      if (model.splash.image) {
+        splash.classList.add('has-bg');
+        splash.style.backgroundImage = `url("${model.splash.image}")`;
+        splash.style.backgroundSize = 'cover';
+        splash.style.backgroundPosition = 'center';
+        splash.style.backgroundRepeat = 'no-repeat';
+      } else {
+        splash.classList.remove('has-bg');
+        splash.style.removeProperty('background-image');
+        splash.style.removeProperty('background-size');
+        splash.style.removeProperty('background-position');
+        splash.style.removeProperty('background-repeat');
+      }
+      $$('#view-splash .brand span').forEach((el, i) => { el.style.color = model.splash.letters[i]; });
+    }
+    document.documentElement.style.setProperty('--center', model.meBall.color);
+    document.documentElement.style.setProperty('--center-s', shade(model.meBall.color));
+    setBallLook($('#homeCenterBall'), resolveCenter(model, 'home'));
+    HOME_SMALL_KEYS.forEach(key => setBallLook($(`#homeStage .ball-node[data-key="${key}"] .ball`), model.home.small[key]));
+    setBallLook($('#spaceCenterBall'), resolveCenter(model, 'space'));
+    SPACE_ORB_KEYS.forEach(key => setBallLook($(`#spaceStage .orbit-node[data-key="${key}"] .ball`), model.space.orbs[key]));
+  }
+
+  let stored = null;
+  try { stored = localStorage.getItem(KEY); } catch (_) {}
+  let raw = null, hadStored = false;
+  if (stored) { try { raw = JSON.parse(stored); hadStored = true; } catch (_) {} }
+  let model = hadStored ? normalize(raw) : legacyModel();
+  if (!hadStored) { try { localStorage.setItem(KEY, JSON.stringify(model)); } catch (_) {} }
+  applyModel(model);
+
+  window.AIMEAppearance = {
+    getModel() { return clone(model); },
+    getDefaults() { return defaults(); },
+    saveModel(next) {
+      const normalized = normalize(next);
+      try { localStorage.setItem(KEY, JSON.stringify(normalized)); }
+      catch (_) { return { ok: false, error: 'storage' }; }
+      model = normalized;
+      applyModel(model);
+      return { ok: true, model: clone(model) };
+    },
+    applyModel,
+    resolveCenter,
+    shade,
+  };
+})();

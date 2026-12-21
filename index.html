@@ -93,37 +93,101 @@
       </div>
     </main>
 
-    <section class="sheet-mask" id="homeSettingsMask" aria-hidden="true" aria-label="主界面设置">
-      <div class="settings-panel" role="dialog" aria-modal="true" aria-labelledby="homeSettingsTitle">
-        <div class="panel-head">
-          <div class="panel-title" id="homeSettingsTitle">主界面设置</div>
-          <button class="panel-close" id="closeHomeSettings" type="button">收起</button>
-        </div>
-        <div class="setting-row">
-          <div class="setting-label">中间大球颜色</div>
-          <div class="color-list" id="homeCenterColors">
-            <button class="color-chip" type="button" style="background:#D6EDFF" data-color="#D6EDFF,#C4E3FC" aria-label="浅蓝"></button>
-            <button class="color-chip" type="button" style="background:#FFE0EA" data-color="#FFE0EA,#F9CCDA" aria-label="浅粉"></button>
-            <button class="color-chip" type="button" style="background:#FFF5C7" data-color="#FFF5C7,#F8E9B2" aria-label="浅黄"></button>
-            <button class="color-chip" type="button" style="background:#DCF8EE" data-color="#DCF8EE,#C4EEE1" aria-label="浅绿"></button>
-            <button class="color-chip" type="button" style="background:#EFE7FF" data-color="#EFE7FF,#DDD3FD" aria-label="浅紫"></button>
+  </section>
+
+  <!-- ───────────── 设置：全站外观 ───────────── -->
+  <section class="aime-view settings-view scroll-view" id="view-settings" data-view="settings" aria-label="设置">
+    <div class="ape-page">
+      <button class="corner-back" id="apeBack" type="button" aria-label="返回主界面">← 主界面</button>
+      <div class="top-label">AIME · 设置</div>
+      <header class="ape-head">
+        <div class="ape-kicker">APPEARANCE</div>
+        <h1>设置</h1>
+        <p>把这里慢慢调成你的样子。</p>
+      </header>
+
+      <nav class="ape-tabs" id="apeTabs" role="tablist" aria-label="外观设置分类">
+        <button id="apeTabSplash" type="button" role="tab" aria-selected="true" aria-controls="apePanelSplash" data-tab="splash">开屏</button>
+        <button id="apeTabMe" type="button" role="tab" aria-selected="false" aria-controls="apePanelMe" data-tab="me">我的球</button>
+        <button id="apeTabHome" type="button" role="tab" aria-selected="false" aria-controls="apePanelHome" data-tab="home">主界面</button>
+        <button id="apeTabSpace" type="button" role="tab" aria-selected="false" aria-controls="apePanelSpace" data-tab="space">我的空间</button>
+      </nav>
+
+      <div class="ape-panels">
+        <section class="ape-panel" id="apePanelSplash" data-panel="splash" role="tabpanel" aria-labelledby="apeTabSplash">
+          <div class="ape-panel-head"><h2>开屏</h2><p>打开 AIME 时看到的第一眼。</p></div>
+          <div class="ape-splash-preview" id="apeSplashPreview" aria-hidden="true">
+            <div class="ape-preview-letters"><span>A</span><span>I</span><span>M</span><span>E</span></div>
+            <div class="ape-preview-sub">Your private archive of AI love stories.</div>
           </div>
-        </div>
-        <div class="setting-row">
-          <div class="setting-label">周围小球配色</div>
-          <div class="color-list" id="homeSmallPalette">
-            <button class="color-chip" type="button" style="background:#FFF5C7" data-palette="warm" aria-label="暖黄"></button>
-            <button class="color-chip" type="button" style="background:#FFE0EA" data-palette="peach" aria-label="蜜桃"></button>
-            <button class="color-chip" type="button" style="background:#DCF8EE" data-palette="mint" aria-label="薄荷"></button>
-            <button class="color-chip" type="button" style="background:#EFE7FF" data-palette="lilac" aria-label="丁香"></button>
+          <div class="ape-card">
+            <div class="ape-control-row">
+              <div class="ape-control-copy"><span>背景颜色</span><small>颜色在底层，柔光还会像原来一样淡淡地叠在上面。</small></div>
+              <input class="ape-color-input" type="color" id="apeSplashBgColor" value="#fdfbf8" aria-label="开屏背景颜色">
+            </div>
+            <div class="ape-control-row">
+              <div class="ape-control-copy"><span>背景图片</span><small>上传后铺满开屏，显示图片时不再叠原来的光点。</small></div>
+              <div class="ape-button-group">
+                <label class="ape-file-button">选择图片<input id="apeSplashBgInput" type="file" accept="image/*" hidden></label>
+                <button class="ape-text-button" id="apeSplashBgClear" type="button">去掉图片</button>
+              </div>
+            </div>
           </div>
-        </div>
-        <div class="panel-actions">
-          <button class="panel-btn" id="homeResetPositions" type="button">回到原位</button>
-          <button class="panel-btn primary" id="doneHomeSettings" type="button">完成</button>
-        </div>
+          <div class="ape-section-title">AIME 字母颜色</div>
+          <div class="ape-card">
+            <div class="ape-letter-grid" id="apeLetterInputs">
+              <label class="ape-letter-color">A<input type="color" data-letter-index="0" value="#ffffff" aria-label="字母 A 的颜色"></label>
+              <label class="ape-letter-color">I<input type="color" data-letter-index="1" value="#ffffff" aria-label="字母 I 的颜色"></label>
+              <label class="ape-letter-color">M<input type="color" data-letter-index="2" value="#ffffff" aria-label="字母 M 的颜色"></label>
+              <label class="ape-letter-color">E<input type="color" data-letter-index="3" value="#ffffff" aria-label="字母 E 的颜色"></label>
+            </div>
+            <div class="ape-unify-row"><span>一键统一四个字母</span><input class="ape-color-input" type="color" id="apeUnifyLetterColor" value="#ffffff" aria-label="一键统一字母颜色"></div>
+          </div>
+          <div class="ape-panel-actions"><button class="ape-text-button" id="apeResetSplash" type="button">恢复开屏默认</button></div>
+        </section>
+
+        <section class="ape-panel" id="apePanelMe" data-panel="me" role="tabpanel" aria-labelledby="apeTabMe" hidden>
+          <div class="ape-panel-head"><h2>我的球</h2><p>代表你的那一颗。默认它会在主界面、我的空间里一起变；想单独换，就在对应页里关掉「跟随」。</p></div>
+          <div class="ape-me-preview"><div class="ape-me-preview-ball" id="apeMePreview" aria-hidden="true"></div><span>我的球</span></div>
+          <div class="ape-card" id="apeMeEditor"></div>
+          <div class="ape-panel-actions"><button class="ape-text-button" id="apeResetMe" type="button">恢复我的球默认</button></div>
+        </section>
+
+        <section class="ape-panel" id="apePanelHome" data-panel="home" role="tabpanel" aria-labelledby="apeTabHome" hidden>
+          <div class="ape-panel-head"><h2>主界面</h2><p>中间是你的球，周围是五颗入口球。每一颗都可以自己选颜色，或者换成图片。</p></div>
+          <div class="ape-subhead"><span>中间的用户球</span></div>
+          <div class="ape-mode-toggle" role="group" aria-label="主界面中间球的外观来源">
+            <button id="apeHomeCenterFollowBtn" type="button" aria-pressed="true">跟随「我的球」</button>
+            <button id="apeHomeCenterCustomBtn" type="button" aria-pressed="false">这一页单独换</button>
+          </div>
+          <p class="ape-follow-note" id="apeHomeCenterFollowNote">正在跟着「我的球」走。去「我的球」里改颜色或图片，这里也会一起变。</p>
+          <div class="ape-card" id="apeHomeCenterEditor" hidden></div>
+          <div class="ape-subhead"><span>周围五颗球</span><small>颜色或图片，每颗都可以不一样</small></div>
+          <div class="ape-card"><div class="ape-ball-list" id="apeHomeBalls"></div></div>
+          <div class="ape-panel-actions"><button class="ape-text-button" id="apeResetPositions" type="button">小球回到原位</button><button class="ape-text-button" id="apeResetHome" type="button">恢复主界面默认</button></div>
+        </section>
+
+        <section class="ape-panel" id="apePanelSpace" data-panel="space" role="tabpanel" aria-labelledby="apeTabSpace" hidden>
+          <div class="ape-panel-head"><h2>我的空间</h2><p>这里的五颗功能球，也可以每颗单独选颜色或图片。</p></div>
+          <div class="ape-subhead"><span>中间的用户球</span></div>
+          <div class="ape-mode-toggle" role="group" aria-label="我的空间中间球的外观来源">
+            <button id="apeSpaceCenterFollowBtn" type="button" aria-pressed="true">跟随「我的球」</button>
+            <button id="apeSpaceCenterCustomBtn" type="button" aria-pressed="false">这一页单独换</button>
+          </div>
+          <p class="ape-follow-note" id="apeSpaceCenterFollowNote">正在跟着「我的球」走。去「我的球」里改颜色或图片，这里也会一起变。</p>
+          <div class="ape-card" id="apeSpaceCenterEditor" hidden></div>
+          <div class="ape-subhead"><span>周围五颗功能球</span><small>颜色或图片，每颗都可以不一样</small></div>
+          <div class="ape-card"><div class="ape-ball-list" id="apeSpaceBalls"></div></div>
+          <div class="ape-panel-actions"><button class="ape-text-button" id="apeResetSpace" type="button">恢复我的空间默认</button></div>
+        </section>
       </div>
-    </section>
+
+      <p class="ape-footnote">聊天、爱宇宙、朋友圈和角色的专属设置，仍留在各自页面里。这里只管开屏、我的球、主界面和我的空间的外观；设置只保存在这个浏览器。</p>
+      <div class="ape-savebar">
+        <span id="apeSaveStatus" role="status">还没有改动</span>
+        <button class="ape-save-button" id="apeSaveBtn" type="button">保存设置</button>
+      </div>
+    </div>
   </section>
 
   <!-- ───────────── 用户界面 / 我的空间 ───────────── -->
@@ -952,6 +1016,8 @@
 <script src="./aime-chat.js" defer></script>
 <script src="./aime-universe.js" defer></script>
 <script src="./aime-role.js" defer></script>
+<script src="./aime-appearance.js" defer></script>
+<script src="./aime-settings.js" defer></script>
 <script src="./aime.js" defer></script>
 </body>
 </html>

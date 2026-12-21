@@ -41,7 +41,7 @@
     more: { title: '更多', parent: 'home', parentLabel: '主界面' },
   };
 
-  const SIMPLE_ROUTES = new Set(['home', 'space', 'letter', 'mood', 'moments', 'chat', 'universe', 'role', 'zayniy', 'zayniy/settings']);
+  const SIMPLE_ROUTES = new Set(['home', 'space', 'settings', 'letter', 'mood', 'moments', 'chat', 'universe', 'role', 'zayniy', 'zayniy/settings']);
   const DETAIL_RE = /^zayniy\/settings\/([a-z]+)$/;
   const CHAT_ROOM_RE = /^chat\/[A-Za-z0-9_-]+$/;
   const CHARACTER_ROUTE_RE = /^character\/[A-Za-z0-9_-]+$/;
@@ -49,6 +49,7 @@
   let currentRoute = 'splash';
   let homeAPI = null;
   let spaceAPI = null;
+  let settingsAPI = null;
   let lettersAPI = null;
   let moodAPI = null;
   let momentsAPI = null;
@@ -71,6 +72,7 @@
   function routeViewId(route) {
     if (route === 'home') return 'view-home';
     if (route === 'space') return 'view-space';
+    if (route === 'settings') return 'view-settings';
     if (route === 'letter') return 'view-letter';
     if (route === 'mood') return 'view-mood';
     if (route === 'moments') return 'view-moments';
@@ -97,6 +99,7 @@
   function leaveModules() {
     if (homeAPI?.active) homeAPI.leave();
     if (spaceAPI?.active) spaceAPI.leave();
+    if (settingsAPI?.active) settingsAPI.leave();
     if (lettersAPI?.active) lettersAPI.leave();
     if (moodAPI?.active) moodAPI.leave();
     if (momentsAPI?.active) momentsAPI.leave();
@@ -126,6 +129,11 @@
       if (!spaceAPI) spaceAPI = initSpace();
       spaceAPI.enter();
       document.title = 'AIME · 我的空间';
+    } else if (route === 'settings') {
+      $('#view-settings').classList.add('is-active');
+      if (!settingsAPI) settingsAPI = window.AIMESettings.create({ navigate, showToast });
+      settingsAPI.enter();
+      document.title = 'AIME · 设置';
     } else if (route === 'letter') {
       $('#view-letter').classList.add('is-active');
       if (!lettersAPI) lettersAPI = initLetters();
@@ -256,10 +264,6 @@
     const faceIdle = $('#homeFaceIdle');
     const faceSquish = $('#homeFaceSquish');
     const faceSoft = $('#homeFaceSoft');
-    const settingsMask = $('#homeSettingsMask');
-    const closeSettings = $('#closeHomeSettings');
-    const doneSettings = $('#doneHomeSettings');
-    const resetPositions = $('#homeResetPositions');
 
     const api = { active: false, enter() {}, leave() {} };
     let stageW = stage.clientWidth, stageH = stage.clientHeight;
@@ -279,56 +283,6 @@
         lastX: 0, lastY: 0, lastT: 0, phase: Math.random() * Math.PI * 2,
       };
     });
-
-    const palettes = {
-      warm: {
-        '--zayniy': '#FFF5C7', '--zayniy-s': '#F8E9B2', '--role': '#FFE0EA', '--role-s': '#F9CCDA',
-        '--settings': '#DCF8EE', '--settings-s': '#C4EEE1', '--game': '#EFE7FF', '--game-s': '#DDD3FD',
-        '--more': '#F7F2EB', '--more-s': '#EAE2D8',
-      },
-      peach: {
-        '--zayniy': '#FFF6D6', '--zayniy-s': '#F9ECBC', '--role': '#FFE4E8', '--role-s': '#F9D1D7',
-        '--settings': '#E0F6EA', '--settings-s': '#C8F0DF', '--game': '#EFEAFF', '--game-s': '#E0D6FD',
-        '--more': '#F7F3ED', '--more-s': '#ECE5DC',
-      },
-      mint: {
-        '--zayniy': '#FAF3CE', '--zayniy-s': '#F3E7B0', '--role': '#FFE2EC', '--role-s': '#F9CFDD',
-        '--settings': '#DDF7F0', '--settings-s': '#C5EEE5', '--game': '#E9EEFF', '--game-s': '#D8E0FD',
-        '--more': '#F6F2EC', '--more-s': '#EBE4DB',
-      },
-      lilac: {
-        '--zayniy': '#FFF4CE', '--zayniy-s': '#F8E7B5', '--role': '#FFE1EE', '--role-s': '#F8CEE1',
-        '--settings': '#E0F7EC', '--settings-s': '#C8EFE3', '--game': '#EFE6FF', '--game-s': '#E0D2FD',
-        '--more': '#F7F2ED', '--more-s': '#ECE4DC',
-      },
-    };
-
-    const theme = { center: ['#D6EDFF', '#C4E3FC'], palette: 'warm' };
-
-    function applyTheme() {
-      const root = document.documentElement.style;
-      root.setProperty('--center', theme.center[0]);
-      root.setProperty('--center-s', theme.center[1]);
-      Object.entries(palettes[theme.palette] || palettes.warm).forEach(([k, v]) => root.setProperty(k, v));
-      $$('#homeCenterColors .color-chip').forEach(chip => {
-        chip.classList.toggle('is-selected', chip.dataset.color === theme.center.join(','));
-        chip.setAttribute('aria-pressed', String(chip.dataset.color === theme.center.join(',')));
-      });
-      $$('#homeSmallPalette .color-chip').forEach(chip => {
-        chip.classList.toggle('is-selected', chip.dataset.palette === theme.palette);
-        chip.setAttribute('aria-pressed', String(chip.dataset.palette === theme.palette));
-      });
-      try { localStorage.setItem('aime.theme.v1', JSON.stringify(theme)); } catch (_) {}
-    }
-
-    try {
-      const saved = JSON.parse(localStorage.getItem('aime.theme.v1') || 'null');
-      if (saved && Array.isArray(saved.center) && saved.center.length === 2 && saved.center.every(v => /^#[0-9a-f]{6}$/i.test(v))) {
-        theme.center = saved.center;
-      }
-      if (saved && palettes[saved.palette]) theme.palette = saved.palette;
-    } catch (_) {}
-    applyTheme();
 
     function layoutHomes() {
       stageW = stage.clientWidth;
@@ -440,10 +394,7 @@
       centerRaf = requestAnimationFrame(tick);
     }
 
-    function activateSmallKey(key) {
-      if (key === 'settings') openSettings();
-      else navigate(key);
-    }
+    function activateSmallKey(key) { navigate(key); }
 
     balls.forEach(b => {
       b.node.addEventListener('pointerdown', (e) => {
@@ -558,38 +509,7 @@
       raf = requestAnimationFrame(loop);
     }
 
-    function openSettings() {
-      settingsMask.classList.add('show');
-      settingsMask.setAttribute('aria-hidden', 'false');
-      closeSettings.focus({ preventScroll: true });
-    }
-    function closeSettingsPanel() {
-      settingsMask.classList.remove('show');
-      settingsMask.setAttribute('aria-hidden', 'true');
-    }
-    closeSettings.addEventListener('click', closeSettingsPanel);
-    doneSettings.addEventListener('click', closeSettingsPanel);
-    settingsMask.addEventListener('click', (e) => { if (e.target === settingsMask) closeSettingsPanel(); });
-
-    $('#homeCenterColors').addEventListener('click', (e) => {
-      const chip = e.target.closest('.color-chip'); if (!chip) return;
-      theme.center = chip.dataset.color.split(',');
-      applyTheme();
-    });
-    $('#homeSmallPalette').addEventListener('click', (e) => {
-      const chip = e.target.closest('.color-chip'); if (!chip) return;
-      if (!palettes[chip.dataset.palette]) return;
-      theme.palette = chip.dataset.palette;
-      applyTheme();
-    });
-    resetPositions.addEventListener('click', () => {
-      resetAllToHome();
-      closeSettingsPanel();
-      showToast('已回到原位');
-    });
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && settingsMask.classList.contains('show')) closeSettingsPanel();
-    });
+    window.addEventListener('aime:reset-home-positions', resetAllToHome);
     window.addEventListener('resize', () => {
       if (!active) return;
       layoutHomes();
@@ -607,7 +527,6 @@
     };
     api.leave = () => {
       active = false; api.active = false;
-      closeSettingsPanel();
       centerPull.active = false;
     };
     return api;

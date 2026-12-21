@@ -1,0 +1,355 @@
+/*
+ * AIME · 设置中心
+ * Splash, my ball, home and my space appearance all share one model.
+ * Uploaded pictures are compressed and saved only in this browser.
+ */
+(() => {
+  'use strict';
+
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+  const HOME_SMALL = [
+    ['zayniy', 'Zayniy', '左上角 · 你的公开页入口'],
+    ['role', '角色', '右上角 · 角色吧唧列表'],
+    ['settings', '设置', '左下角 · 外观设置中心'],
+    ['game', '小游戏', '右下角 · 待安排'],
+    ['more', '…（更多）', '最下方 · 待安排'],
+  ];
+  const SPACE_ORBS = [
+    ['mood', '心情', '活页心情纸'],
+    ['moments', '朋友圈', '我的朋友圈'],
+    ['chat', '聊天', '本地聊天本'],
+    ['universe', '爱宇宙', '小球的小空间'],
+    ['letter', '信件', '信封和信纸'],
+  ];
+
+  function readFileAsDataURL(file) {
+    return new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(r.result);
+      r.onerror = () => reject(new Error('file-read'));
+      r.readAsDataURL(file);
+    });
+  }
+  function loadImage(src) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error('image-decode'));
+      img.src = src;
+    });
+  }
+  async function compressImage(file, { maxSide = 1600, quality = .8, square = false, preserveAlpha = false } = {}) {
+    if (!file || !file.type || !file.type.startsWith('image/')) throw new Error('not-image');
+    if (file.size > 25 * 1024 * 1024) throw new Error('too-big');
+    const img = await loadImage(await readFileAsDataURL(file));
+    if (!img.naturalWidth || !img.naturalHeight) throw new Error('empty-image');
+    let sx = 0, sy = 0, sw = img.naturalWidth, sh = img.naturalHeight;
+    if (square) {
+      const side = Math.min(sw, sh);
+      sx = (sw - side) / 2; sy = (sh - side) / 2; sw = sh = side;
+    }
+    const scale = Math.min(1, maxSide / Math.max(sw, sh));
+    const cw = Math.max(1, Math.round(sw * scale)), ch = Math.max(1, Math.round(sh * scale));
+    const canvas = document.createElement('canvas'); canvas.width = cw; canvas.height = ch;
+    const c = canvas.getContext('2d');
+    if (!preserveAlpha) { c.fillStyle = '#FFFFFF'; c.fillRect(0, 0, cw, ch); }
+    c.drawImage(img, sx, sy, sw, sh, 0, 0, cw, ch);
+    return canvas.toDataURL(preserveAlpha ? 'image/webp' : 'image/jpeg', quality);
+  }
+  function imageError(err) { return err && err.message === 'too-big' ? '这张图太大了，换张小一点的吧' : '这张图片读不出来，换一张试试'; }
+
+  window.AIMESettings = {
+    create(ctx) {
+      const { navigate, showToast } = ctx;
+      const view = $('#view-settings');
+      const backBtn = $('#apeBack');
+      const tabs = $$('#apeTabs button', view);
+      const panels = $$('.ape-panel', view);
+      const splashPreview = $('#apeSplashPreview');
+      const splashBgColor = $('#apeSplashBgColor');
+      const splashBgInput = $('#apeSplashBgInput');
+      const splashBgClear = $('#apeSplashBgClear');
+      const letterInputs = $$('#apeLetterInputs input[type="color"]', view);
+      const unifyLetterColor = $('#apeUnifyLetterColor');
+      const resetSplash = $('#apeResetSplash');
+      const mePreview = $('#apeMePreview');
+      const meEditor = $('#apeMeEditor');
+      const resetMe = $('#apeResetMe');
+      const homeFollow = $('#apeHomeCenterFollowBtn');
+      const homeCustom = $('#apeHomeCenterCustomBtn');
+      const homeFollowNote = $('#apeHomeCenterFollowNote');
+      const homeCenterEditor = $('#apeHomeCenterEditor');
+      const homeBalls = $('#apeHomeBalls');
+      const resetHome = $('#apeResetHome');
+      const resetPositions = $('#apeResetPositions');
+      const spaceFollow = $('#apeSpaceCenterFollowBtn');
+      const spaceCustom = $('#apeSpaceCenterCustomBtn');
+      const spaceFollowNote = $('#apeSpaceCenterFollowNote');
+      const spaceCenterEditor = $('#apeSpaceCenterEditor');
+      const spaceBalls = $('#apeSpaceBalls');
+      const resetSpace = $('#apeResetSpace');
+      const saveBtn = $('#apeSaveBtn');
+      const saveStatus = $('#apeSaveStatus');
+      const api = { active: false, enter() {}, leave() {} };
+
+      let active = false;
+      let draft = null;
+      let dirty = false;
+      let activeTab = 'splash';
+      const updaters = [];
+
+      function markDirty() {
+        dirty = true;
+        updateStatus();
+      }
+      function updateStatus() {
+        saveStatus.textContent = dirty ? '有改动，还没有保存' : '已保存';
+        saveStatus.classList.toggle('is-dirty', dirty);
+        saveBtn.disabled = !dirty;
+      }
+      function showTab(tab) {
+        activeTab = tab;
+        tabs.forEach(btn => btn.setAttribute('aria-selected', btn.dataset.tab === tab ? 'true' : 'false'));
+        panels.forEach(panel => { panel.hidden = panel.dataset.panel !== tab; });
+      }
+
+      function setLookSwatch(el, look) {
+        el.style.backgroundColor = look.color;
+        if (look.image) el.style.backgroundImage = `url("${look.image}")`;
+        else el.style.removeProperty('background-image');
+      }
+      function updateMePreview() {
+        if (!draft) return;
+        setLookSwatch(mePreview, draft.meBall);
+      }
+      function updateSplashPreview() {
+        if (!draft) return;
+        splashPreview.style.backgroundColor = draft.splash.bg;
+        if (draft.splash.image) {
+          splashPreview.style.backgroundImage = `url("${draft.splash.image}")`;
+          splashPreview.style.backgroundSize = 'cover';
+          splashPreview.style.backgroundPosition = 'center';
+        } else {
+          splashPreview.style.removeProperty('background-image');
+          splashPreview.style.removeProperty('background-size');
+          splashPreview.style.removeProperty('background-position');
+        }
+        $$('#apeSplashPreview .ape-preview-letters span', view).forEach((span, i) => { span.style.color = draft.splash.letters[i]; });
+      }
+
+      /*
+       * makeBallRow() builds one reusable editor for a ball: swatch, arbitrary
+       * colour, square picture upload and a clear-picture action.
+       */
+      function makeBallRow(parent, { label, sub, getLook }) {
+        const row = document.createElement('div'); row.className = 'ape-ball-row';
+        const swatch = document.createElement('div'); swatch.className = 'ape-ball-swatch'; swatch.setAttribute('aria-hidden', 'true');
+        const info = document.createElement('div'); info.className = 'ape-ball-info';
+        const name = document.createElement('span'); name.className = 'ape-ball-name'; name.textContent = label;
+        const subEl = document.createElement('span'); subEl.className = 'ape-ball-sub'; subEl.textContent = sub || '';
+        info.append(name); if (sub) info.append(subEl);
+        const colorInput = document.createElement('input'); colorInput.type = 'color'; colorInput.className = 'ape-color-input';
+        colorInput.setAttribute('aria-label', `${label}的颜色`);
+        const fileLabel = document.createElement('label'); fileLabel.className = 'ape-file-button'; fileLabel.textContent = '换图';
+        fileLabel.setAttribute('aria-label', `给${label}换图片`);
+        const fileInput = document.createElement('input'); fileInput.type = 'file'; fileInput.accept = 'image/*'; fileInput.hidden = true;
+        fileLabel.append(fileInput);
+        const clearBtn = document.createElement('button'); clearBtn.type = 'button'; clearBtn.className = 'ape-ball-clear'; clearBtn.textContent = '清除'; clearBtn.setAttribute('aria-label', `清除${label}的图片`);
+        row.append(swatch, info, colorInput, fileLabel, clearBtn);
+        parent.append(row);
+
+        const update = () => {
+          if (!draft) return;
+          const look = getLook(); if (!look) return;
+          setLookSwatch(swatch, look);
+          colorInput.value = look.color;
+          clearBtn.hidden = !look.image;
+        };
+        updaters.push(update);
+
+        colorInput.addEventListener('input', () => {
+          if (!draft) return;
+          const look = getLook(); if (!look) return;
+          look.color = colorInput.value;
+          setLookSwatch(swatch, look);
+          markDirty();
+          if (parent === meEditor) updateMePreview();
+        });
+        fileInput.addEventListener('change', async (e) => {
+          const f = e.target.files && e.target.files[0]; e.target.value = '';
+          if (!f) return;
+          try {
+            const src = await compressImage(f, { maxSide: 460, square: true, quality: .85, preserveAlpha: true });
+            if (!draft || !active) return;
+            const look = getLook(); if (!look) return;
+            look.image = src;
+            setLookSwatch(swatch, look);
+            clearBtn.hidden = false;
+            markDirty();
+            if (parent === meEditor) updateMePreview();
+          } catch (err) { showToast(imageError(err)); }
+        });
+        clearBtn.addEventListener('click', () => {
+          if (!draft) return;
+          const look = getLook(); if (!look) return;
+          look.image = '';
+          setLookSwatch(swatch, look);
+          clearBtn.hidden = true;
+          markDirty();
+          if (parent === meEditor) updateMePreview();
+        });
+      }
+
+      function buildEditors() {
+        makeBallRow(meEditor, { label: '我的球', sub: '任意颜色，或者上传一张自己的图', getLook: () => draft && draft.meBall });
+        makeBallRow(homeCenterEditor, { label: '主界面 · 我的球', sub: '只替换这一页的中间球', getLook: () => draft && draft.home.center });
+        makeBallRow(spaceCenterEditor, { label: '我的空间 · 我的球', sub: '只替换这一页的中间球', getLook: () => draft && draft.space.center });
+        HOME_SMALL.forEach(([key, label, sub]) => {
+          makeBallRow(homeBalls, { label, sub, getLook: () => draft && draft.home.small[key] });
+        });
+        SPACE_ORBS.forEach(([key, label, sub]) => {
+          makeBallRow(spaceBalls, { label, sub, getLook: () => draft && draft.space.orbs[key] });
+        });
+      }
+
+      function syncUiFromDraft() {
+        if (!draft) return;
+        splashBgColor.value = draft.splash.bg;
+        splashBgClear.disabled = !draft.splash.image;
+        letterInputs.forEach((input, i) => { input.value = draft.splash.letters[i]; });
+        unifyLetterColor.value = draft.splash.letters[0];
+        updateSplashPreview();
+        updaters.forEach(update => update());
+        updateMePreview();
+
+        const homeIsFollow = draft.home.center.follow !== false;
+        homeFollow.setAttribute('aria-pressed', homeIsFollow ? 'true' : 'false');
+        homeCustom.setAttribute('aria-pressed', homeIsFollow ? 'false' : 'true');
+        homeFollowNote.hidden = !homeIsFollow;
+        homeCenterEditor.hidden = homeIsFollow;
+        const spaceIsFollow = draft.space.center.follow !== false;
+        spaceFollow.setAttribute('aria-pressed', spaceIsFollow ? 'true' : 'false');
+        spaceCustom.setAttribute('aria-pressed', spaceIsFollow ? 'false' : 'true');
+        spaceFollowNote.hidden = !spaceIsFollow;
+        spaceCenterEditor.hidden = spaceIsFollow;
+        updateStatus();
+      }
+
+      /* splash */
+      splashBgColor.addEventListener('input', () => {
+        if (!draft) return;
+        draft.splash.bg = splashBgColor.value;
+        updateSplashPreview(); markDirty();
+      });
+      splashBgInput.addEventListener('change', async (e) => {
+        const f = e.target.files && e.target.files[0]; e.target.value = '';
+        if (!f) return;
+        try {
+          const src = await compressImage(f, { maxSide: 1600, quality: .8 });
+          if (!draft || !active) return;
+          draft.splash.image = src;
+          splashBgClear.disabled = false;
+          updateSplashPreview(); markDirty();
+        } catch (err) { showToast(imageError(err)); }
+      });
+      splashBgClear.addEventListener('click', () => {
+        if (!draft) return;
+        draft.splash.image = '';
+        splashBgClear.disabled = true;
+        updateSplashPreview(); markDirty();
+      });
+      letterInputs.forEach(input => {
+        input.addEventListener('input', () => {
+          if (!draft) return;
+          draft.splash.letters[Number(input.dataset.letterIndex)] = input.value;
+          updateSplashPreview(); markDirty();
+        });
+      });
+      unifyLetterColor.addEventListener('input', () => {
+        if (!draft) return;
+        draft.splash.letters = [unifyLetterColor.value, unifyLetterColor.value, unifyLetterColor.value, unifyLetterColor.value];
+        syncUiFromDraft();
+        markDirty();
+      });
+      resetSplash.addEventListener('click', () => {
+        if (!draft) return;
+        draft.splash = window.AIMEAppearance.getDefaults().splash;
+        syncUiFromDraft(); markDirty();
+      });
+
+      /* my ball + centre follow toggles */
+      resetMe.addEventListener('click', () => {
+        if (!draft) return;
+        draft.meBall = window.AIMEAppearance.getDefaults().meBall;
+        syncUiFromDraft(); markDirty();
+      });
+      function setCenterMode(screen, follow) {
+        if (!draft) return;
+        const center = draft[screen].center;
+        if (follow) center.follow = true;
+        else if (center.follow !== false) {
+          center.follow = false;
+          center.color = draft.meBall.color;
+          center.image = draft.meBall.image;
+        }
+        syncUiFromDraft(); markDirty();
+      }
+      homeFollow.addEventListener('click', () => setCenterMode('home', true));
+      homeCustom.addEventListener('click', () => setCenterMode('home', false));
+      spaceFollow.addEventListener('click', () => setCenterMode('space', true));
+      spaceCustom.addEventListener('click', () => setCenterMode('space', false));
+      resetHome.addEventListener('click', () => {
+        if (!draft) return;
+        draft.home = window.AIMEAppearance.getDefaults().home;
+        syncUiFromDraft(); markDirty();
+      });
+      resetPositions.addEventListener('click', () => {
+        window.dispatchEvent(new Event('aime:reset-home-positions'));
+        showToast('小球已回到原位');
+      });
+      resetSpace.addEventListener('click', () => {
+        if (!draft) return;
+        draft.space = window.AIMEAppearance.getDefaults().space;
+        syncUiFromDraft(); markDirty();
+      });
+
+      /* tabs / back / save */
+      tabs.forEach(btn => btn.addEventListener('click', () => showTab(btn.dataset.tab)));
+      backBtn.addEventListener('click', () => {
+        if (dirty && !window.confirm('外观还有改动没有保存，确定离开吗？')) return;
+        navigate('home');
+      });
+      saveBtn.addEventListener('click', () => {
+        if (!draft) return;
+        const result = window.AIMEAppearance.saveModel(draft);
+        if (!result.ok) { showToast('外观没保存成功，浏览器空间可能满了，换张小一点的图试试'); return; }
+        draft = result.model;
+        dirty = false;
+        syncUiFromDraft();
+        showToast('外观设置已保存');
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape' || !active) return;
+        if (!dirty) navigate('home');
+      });
+
+      api.enter = () => {
+        active = true; api.active = true;
+        draft = window.AIMEAppearance.getModel();
+        dirty = false;
+        showTab('splash');
+        syncUiFromDraft();
+        view.scrollTop = 0;
+        document.title = 'AIME · 设置';
+      };
+      api.leave = () => {
+        active = false; api.active = false;
+        draft = null; dirty = false;
+      };
+
+      buildEditors();
+      return api;
+    },
+  };
+})();
