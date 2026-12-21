@@ -123,6 +123,19 @@
       }
     }, 300);
   }
+  /*
+   * A few balls navigate in pointerup. Browsers (notably WebKit) can dispatch
+   * the matching click to whatever now sits under that same point — often the
+   * new page's “write / new character” button. Swallow that one trailing click.
+   */
+  let pointerNavGuardUntil = 0;
+  function guardPointerNavigation() { pointerNavGuardUntil = performance.now() + 450; }
+  document.addEventListener('click', (event) => {
+    if (!event.isTrusted || event.detail === 0 || performance.now() >= pointerNavGuardUntil) return;
+    pointerNavGuardUntil = 0;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
   document.addEventListener('click', (event) => {
     const link = event.target && event.target.closest ? event.target.closest('a.corner-back, a.back-btn') : null;
     if (!link) return;
@@ -409,6 +422,7 @@
       springCenterBack();
       if (moved < 6) {
         flashFace('soft', 500);
+        guardPointerNavigation();
         navigate('space');
       }
     }
@@ -472,6 +486,7 @@
         try { if (b.node.hasPointerCapture(pointerId)) b.node.releasePointerCapture(pointerId); } catch (_) {}
         if (Math.hypot(b.vx, b.vy) < 0.7) {
           b.vx = 0; b.vy = 0; squish(b, 1, 1); renderBall(b);
+          guardPointerNavigation();
           activateSmallKey(b.key);
           return;
         }
@@ -720,7 +735,7 @@
         b.scaleX = 1.06; b.scaleY = 0.94;
         clearTimeout(b.squeezeTimer);
         b.squeezeTimer = setTimeout(() => { b.scaleX = 1; b.scaleY = 1; }, 130);
-        if (!moved) { rotVel = 0; flashFace('soft', 420); navigate(b.key); }
+        if (!moved) { rotVel = 0; flashFace('soft', 420); guardPointerNavigation(); navigate(b.key); }
       };
       b.node.addEventListener('pointerup', endDrag);
       b.node.addEventListener('pointercancel', endDrag);
@@ -786,11 +801,25 @@
     const emptyAddBtn = $('#letterEmptyAdd');
     const readerMask = $('#letterReaderMask');
     const readerClose = $('#letterReaderClose');
+    const reader = $('#letterReader');
     const readerTo = $('#letterReaderTo');
     const readerDate = $('#letterReaderDate');
     const readerTitle = $('#letterReaderTitle');
     const readerBody = $('#letterReaderBody');
+    const readerFrom = $('#letterReaderFrom');
     const readerEdit = $('#letterEdit');
+    const readerPaperToggle = $('#letterPaperToggle');
+    const readerPaperTools = $('#letterPaperTools');
+    const readerPaperPresets = $('#letterPaperPresets');
+    const readerPaperColor = $('#letterPaperColor');
+    const readerPaperPatterns = $('#letterPaperPatterns');
+    const readerPaperImageInput = $('#letterPaperImageInput');
+    const readerPaperImageClear = $('#letterPaperImageClear');
+    const readerCopyReply = $('#letterCopyReply');
+    const readerPasteReply = $('#letterPasteReply');
+    const readerReplies = $('#letterReplies');
+    const readerReplyCount = $('#letterReplyCount');
+    const readerReplyList = $('#letterReplyList');
     const composeMask = $('#letterComposeMask');
     const composer = $('#letterComposer');
     const composeClose = $('#letterComposeClose');
@@ -799,40 +828,69 @@
     const fieldTo = $('#letterTo');
     const fieldTitle = $('#letterTitleInput');
     const fieldContent = $('#letterContent');
+    const toneChoices = $('#letterToneChoices');
+    const envStyles = $('#letterEnvStyles');
+    const replyMask = $('#letterReplyPasteMask');
+    const replyForm = $('#letterReplyPasteForm');
+    const replyClose = $('#letterReplyPasteClose');
+    const replyCancel = $('#letterReplyPasteCancel');
+    const replyContext = $('#letterReplyPasteContext');
+    const replyText = $('#letterReplyText');
     const STORE_KEY = 'aime.letters.v1';
     const DEFAULT_TITLE = '未命名的信';
     const TONES = [
-      { line: '#E4D667', seal: '#F3E993', paper: '#FFFEF3' },
-      { line: '#89C9E8', seal: '#B9E1F4', paper: '#F8FDFF' },
-      { line: '#EFA4AA', seal: '#F7C2C4', paper: '#FFF9F8' },
-      { line: '#B6A0E4', seal: '#D8C8F8', paper: '#FCF9FF' },
-      { line: '#8DD2B8', seal: '#BCEBDD', paper: '#F8FFFB' },
+      { label: '燕麦', line: '#B7A584', seal: '#D4C4A4', paper: '#FBF7EC' },
+      { label: '雾蓝', line: '#95B0BC', seal: '#BFD1D8', paper: '#F5FAFA' },
+      { label: '灰粉', line: '#C79EA1', seal: '#E2C8C5', paper: '#FCF5F2' },
+      { label: '紫藤', line: '#A99BC0', seal: '#D0C4DF', paper: '#F9F6FB' },
+      { label: '鼠尾草', line: '#9CB3A3', seal: '#C7D6CA', paper: '#F5F9F4' },
     ];
+    const PAPER_PRESETS = ['#FBF7EC', '#FFFDF8', '#F4F8FA', '#FBF4F1', '#F5F8F1'];
+    const PATTERNS = ['plain', 'lines', 'grid'];
+    const ENVELOPE_STYLES = ['fold', 'seal', 'plain'];
     const api = { active: false, enter() {}, leave() {} };
     let active = false;
     let letters = loadLetters();
     let readingId = null;
     let editingId = null;
     let lastFocus = null;
+    let paperToolsOpen = false;
+    let composeTone = 0;
+    let composeEnvStyle = 'fold';
+    let toneButtons = [];
+    let envStyleButtons = [];
+    let paperPresetButtons = [];
+    let patternButtons = [];
 
     function loadLetters() {
       try {
         const raw = JSON.parse(localStorage.getItem(STORE_KEY) || '[]');
         if (!Array.isArray(raw)) return [];
-        return raw.filter(l => l && typeof l.id === 'string' && typeof l.content === 'string').map((l, i) => ({
-          id: l.id,
-          title: typeof l.title === 'string' ? l.title : '',
-          to: typeof l.to === 'string' ? l.to : '',
-          content: l.content,
-          createdAt: Number(l.createdAt) || Date.now(),
-          tone: Number.isInteger(l.tone) ? l.tone : i % TONES.length,
-        }));
+        return raw.filter(l => l && typeof l.id === 'string' && typeof l.content === 'string').map((l, i) => {
+          const tone = Number.isInteger(l.tone) ? ((l.tone % TONES.length) + TONES.length) % TONES.length : i % TONES.length;
+          return {
+            id: l.id,
+            title: typeof l.title === 'string' ? l.title : '',
+            to: typeof l.to === 'string' ? l.to : '',
+            content: l.content,
+            createdAt: Number(l.createdAt) || Date.now(),
+            tone,
+            envStyle: ENVELOPE_STYLES.includes(l.envStyle) ? l.envStyle : 'fold',
+            paperColor: /^#[0-9a-f]{6}$/i.test(l.paperColor || '') ? l.paperColor.toLowerCase() : TONES[tone].paper,
+            paperImage: typeof l.paperImage === 'string' && l.paperImage.startsWith('data:image/') ? l.paperImage : '',
+            paperPattern: PATTERNS.includes(l.paperPattern) ? l.paperPattern : 'plain',
+            replies: Array.isArray(l.replies) ? l.replies.filter(r => r && typeof r.content === 'string').map((r, ri) => ({
+              id: typeof r.id === 'string' ? r.id : 'r_restored_' + ri,
+              content: r.content,
+              createdAt: Number(r.createdAt) || Date.now(),
+            })) : [],
+          };
+        });
       } catch (_) { return []; }
     }
 
     function persist() {
-      try { localStorage.setItem(STORE_KEY, JSON.stringify(letters)); }
-      catch (_) { showToast('这封信可能没法保存，关页后会丢'); }
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(letters)); } catch (_) { showToast('这封信可能没法保存，关页后会丢'); }
     }
 
     function dateLabel(ts) {
@@ -846,28 +904,61 @@
 
     function toneOf(letter) { return TONES[((letter.tone % TONES.length) + TONES.length) % TONES.length]; }
 
+    function newId(prefix) { return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7); }
+    function myName() {
+      try {
+        const raw = JSON.parse(localStorage.getItem('aime.moments.v1') || 'null');
+        const name = raw && raw.profile && typeof raw.profile.name === 'string' ? raw.profile.name.trim() : '';
+        return name || '我';
+      } catch (_) { return '我'; }
+    }
+    function inkForPaper(value) {
+      const m = /^#([0-9a-f]{6})$/i.exec(value || '');
+      let average = 245;
+      if (m) {
+        const n = parseInt(m[1], 16);
+        average = (((n >> 16) & 255) + ((n >> 8) & 255) + (n & 255)) / 3;
+      }
+      if (average < 112) return { ink: '#F6F0E4', muted: 'rgba(246,240,228,.7)', rule: 'rgba(246,240,228,.22)' };
+      return { ink: '#463D32', muted: '#8D7F70', rule: 'rgba(80,65,45,.16)' };
+    }
+
+    function envelopeSvg(style) {
+      const seal = style === 'seal'
+        ? '<circle class="env-seal" cx="180" cy="110" r="20"></circle><circle class="env-seal-core" cx="180" cy="110" r="4.5"></circle>'
+        : style === 'fold'
+          ? '<circle class="env-seal" cx="180" cy="110" r="10"></circle>'
+          : '';
+      const flap = style === 'plain'
+        ? '<path class="env-flap" d="M30 20 L180 113 L330 20"></path>'
+        : '<path class="env-flap" d="M24 16 L180 110 L336 16"></path>';
+      return `<svg class="envelope-art" viewBox="0 0 360 220" aria-hidden="true">
+        <rect class="env-outline" x="4" y="4" width="352" height="212" rx="7"></rect>
+        ${flap}
+        ${seal}
+        <path class="env-address" d="M30 170 H145 M30 183 H112"></path>
+      </svg>`;
+    }
+
     function makeEnvelope(letter) {
       const tone = toneOf(letter);
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'envelope-card';
       btn.dataset.id = letter.id;
+      btn.dataset.envStyle = letter.envStyle;
       btn.style.setProperty('--env-line', tone.line);
       btn.style.setProperty('--env-seal', tone.seal);
       btn.style.setProperty('--env-paper', tone.paper);
-      btn.setAttribute('aria-label', `${titleOf(letter)}，${letter.to ? '给 ' + letter.to : '未写收信人'}，${dateLabel(letter.createdAt)}，点开信纸`);
-      btn.innerHTML = `<svg class="envelope-art" viewBox="0 0 360 220" aria-hidden="true">
-        <rect class="env-outline" x="4" y="4" width="352" height="212" rx="18"></rect>
-        <path class="env-flap" d="M7 6 L180 111 L353 6"></path>
-        <circle class="env-seal" cx="180" cy="111" r="22"></circle>
-      </svg>`;
+      btn.setAttribute('aria-label', `${titleOf(letter)}，${letter.to ? 'TO ' + letter.to : '未写收信人'}，${dateLabel(letter.createdAt)}${letter.replies.length ? '，回信 ' + letter.replies.length + ' 封' : ''}，点开信纸`);
+      btn.innerHTML = envelopeSvg(letter.envStyle);
       const cap = document.createElement('span');
       cap.className = 'envelope-caption';
       const t = document.createElement('span');
       t.className = 'envelope-title'; t.textContent = titleOf(letter);
       const m = document.createElement('span');
       m.className = 'envelope-date';
-      m.textContent = `${letter.to ? '给 ' + letter.to : '未写收信人'} · ${dateLabel(letter.createdAt)}`;
+      m.textContent = `${letter.to ? 'TO ' + letter.to : '未写收信人'} · ${dateLabel(letter.createdAt)}${letter.replies.length ? ' · 回信 ' + letter.replies.length : ''}`;
       cap.append(t, m);
       btn.append(cap);
       btn.addEventListener('click', () => openReader(letter.id));
@@ -880,19 +971,71 @@
       emptyEl.classList.toggle('is-hidden', letters.length > 0);
     }
 
+    function applyPaper(letter) {
+      const ink = inkForPaper(letter.paperColor);
+      reader.style.setProperty('--letter-paper', letter.paperColor);
+      reader.style.setProperty('--letter-ink', ink.ink);
+      reader.style.setProperty('--letter-muted', ink.muted);
+      reader.style.setProperty('--letter-rule', ink.rule);
+      reader.style.setProperty('--letter-paper-image', letter.paperImage ? `url("${letter.paperImage}")` : 'none');
+      reader.dataset.pattern = letter.paperPattern;
+    }
+
+    function syncPaperTools(letter) {
+      readerPaperColor.value = letter.paperColor;
+      paperPresetButtons.forEach(btn => btn.setAttribute('aria-pressed', btn.dataset.paperPreset.toLowerCase() === letter.paperColor.toLowerCase() ? 'true' : 'false'));
+      patternButtons.forEach(btn => btn.setAttribute('aria-pressed', btn.dataset.pattern === letter.paperPattern ? 'true' : 'false'));
+      readerPaperImageClear.disabled = !letter.paperImage;
+    }
+
+    function setPaperTools(open) {
+      paperToolsOpen = !!open;
+      readerPaperTools.hidden = !paperToolsOpen;
+      readerPaperToggle.setAttribute('aria-expanded', String(paperToolsOpen));
+    }
+
+    function renderReplies(letter) {
+      readerReplies.hidden = letter.replies.length === 0;
+      readerReplyCount.textContent = letter.replies.length ? String(letter.replies.length) : '';
+      readerReplyList.textContent = '';
+      letter.replies.forEach((reply, index) => {
+        const item = document.createElement('article'); item.className = 'letter-reply'; item.dataset.replyId = reply.id;
+        const meta = document.createElement('div'); meta.className = 'letter-reply-meta';
+        const who = document.createElement('span'); who.textContent = `回信 ${String(index + 1).padStart(2, '0')} · ${letter.to.trim() || '收信人'}`;
+        const date = document.createElement('span'); date.textContent = dateLabel(reply.createdAt);
+        meta.append(who, date);
+        const body = document.createElement('div'); body.className = 'letter-reply-body'; body.textContent = reply.content;
+        const del = document.createElement('button'); del.type = 'button'; del.className = 'letter-reply-delete'; del.textContent = '删掉这封回信';
+        del.addEventListener('click', () => {
+          if (!window.confirm('删掉这封回信？')) return;
+          letter.replies = letter.replies.filter(r => r.id !== reply.id);
+          persist(); renderReplies(letter); renderList();
+          showToast('回信已删除');
+        });
+        item.append(meta, body, del);
+        readerReplyList.append(item);
+      });
+    }
+
+    function renderReader(letter) {
+      applyPaper(letter);
+      readerTitle.textContent = titleOf(letter);
+      readerTo.textContent = letter.to.trim() || '未写收信人';
+      readerBody.textContent = letter.content;
+      readerFrom.textContent = myName();
+      readerDate.textContent = dateLabel(letter.createdAt);
+      syncPaperTools(letter);
+      renderReplies(letter);
+    }
+
     function openReader(id) {
       const letter = letters.find(l => l.id === id);
       if (!letter) return;
       readingId = id;
       lastFocus = document.activeElement;
-      const tone = toneOf(letter);
-      const reader = $('.letter-reader', readerMask);
-      reader.style.setProperty('--letter-paper', tone.paper);
-      reader.style.setProperty('--letter-accent', tone.line);
-      readerTo.textContent = letter.to ? `给 ${letter.to}` : '未写收信人';
-      readerDate.textContent = dateLabel(letter.createdAt);
-      readerTitle.textContent = titleOf(letter);
-      readerBody.textContent = letter.content;
+      renderReader(letter);
+      setPaperTools(false);
+      reader.scrollTop = 0;
       readerMask.classList.add('show');
       readerMask.setAttribute('aria-hidden', 'false');
       readerClose.focus({ preventScroll: true });
@@ -902,19 +1045,30 @@
       readerMask.classList.remove('show');
       readerMask.setAttribute('aria-hidden', 'true');
       readingId = null;
+      setPaperTools(false);
+      replyMask.classList.remove('show');
+      replyMask.setAttribute('aria-hidden', 'true');
       if (restoreFocus && lastFocus && document.contains(lastFocus)) lastFocus.focus({ preventScroll: true });
+    }
+
+    function syncComposeChoices() {
+      toneButtons.forEach(btn => btn.setAttribute('aria-pressed', Number(btn.dataset.tone) === composeTone ? 'true' : 'false'));
+      envStyleButtons.forEach(btn => btn.setAttribute('aria-pressed', btn.dataset.envStyle === composeEnvStyle ? 'true' : 'false'));
     }
 
     function openCompose(existing = null) {
       editingId = existing ? existing.id : null;
       lastFocus = document.activeElement;
       composeHeading.textContent = existing ? '改这封信' : '写一封信';
+      composeTone = existing ? existing.tone : letters.length % TONES.length;
+      composeEnvStyle = existing ? existing.envStyle : 'fold';
       fieldTo.value = existing ? existing.to : '';
       fieldTitle.value = existing ? existing.title : '';
       fieldContent.value = existing ? existing.content : '';
+      syncComposeChoices();
       composeMask.classList.add('show');
       composeMask.setAttribute('aria-hidden', 'false');
-      setTimeout(() => { fieldContent.focus({ preventScroll: true }); }, 120);
+      setTimeout(() => { fieldTitle.focus({ preventScroll: true }); }, 120);
     }
 
     function closeCompose(restoreFocus = true) {
@@ -924,6 +1078,104 @@
       if (restoreFocus && lastFocus && document.contains(lastFocus)) lastFocus.focus({ preventScroll: true });
     }
 
+    async function copyText(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        try { await navigator.clipboard.writeText(text); return true; } catch (_) {}
+      }
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+        document.body.append(ta); ta.select();
+        const ok = document.execCommand('copy');
+        ta.remove();
+        return ok;
+      } catch (_) { return false; }
+    }
+
+    function replyPrompt(letter) {
+      const to = letter.to.trim() || '收信人';
+      let prompt = `下面这封信是我（${myName()}）写给「${to}」的。\n请你以「${to}」的身份、用第一人称写一封回信。\n只输出回信正文；不要标题、不要分析、不要分点。语气自然，可以回应原信里的细节，但不要编造太夸张的新事件。\n\n【原信标题】${titleOf(letter)}\n【收信人】${to}\n【原信正文】\n${letter.content}`;
+      if (letter.replies.length) {
+        prompt += `\n\n【已经收到过的回信】\n${letter.replies.map((r, i) => `（${i + 1}）${r.content}`).join('\n')}\n\n请接着最近一封回信继续写。`;
+      }
+      return prompt;
+    }
+
+    function openReplyPaste() {
+      const letter = letters.find(l => l.id === readingId);
+      if (!letter) return;
+      replyContext.textContent = `把 AI 以「${letter.to.trim() || '收信人'}」身份写的回信贴回这里，会收在这封信的下方。`;
+      replyText.value = '';
+      replyMask.classList.add('show');
+      replyMask.setAttribute('aria-hidden', 'false');
+      setTimeout(() => replyText.focus({ preventScroll: true }), 120);
+    }
+
+    function closeReplyPaste(restoreFocus = true) {
+      replyMask.classList.remove('show');
+      replyMask.setAttribute('aria-hidden', 'true');
+      if (restoreFocus && document.contains(readerPasteReply)) readerPasteReply.focus({ preventScroll: true });
+    }
+
+    function readFileAsDataURL(file) {
+      return new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(r.result);
+        r.onerror = () => reject(new Error('file-read'));
+        r.readAsDataURL(file);
+      });
+    }
+    function loadImageFile(src) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error('image-decode'));
+        img.src = src;
+      });
+    }
+    async function preparePaperImage(file) {
+      if (!file || !file.type || !file.type.startsWith('image/')) throw new Error('not-image');
+      if (file.size > 16 * 1024 * 1024) throw new Error('too-big');
+      const img = await loadImageFile(await readFileAsDataURL(file));
+      const scale = Math.min(1, 1200 / Math.max(img.naturalWidth, img.naturalHeight));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL('image/jpeg', 0.8);
+    }
+
+    function setPaperProperty(key, value) {
+      const letter = letters.find(l => l.id === readingId);
+      if (!letter) return;
+      letter[key] = value;
+      persist();
+      applyPaper(letter);
+      syncPaperTools(letter);
+    }
+
+    TONES.forEach((tone, index) => {
+      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'letter-tone-choice';
+      btn.dataset.tone = String(index); btn.title = tone.label; btn.setAttribute('aria-label', tone.label + '信封');
+      btn.style.setProperty('--tone-line', tone.line); btn.style.setProperty('--tone-seal', tone.seal); btn.style.setProperty('--tone-paper', tone.paper);
+      btn.addEventListener('click', () => { composeTone = index; syncComposeChoices(); });
+      toneChoices.append(btn); toneButtons.push(btn);
+    });
+    envStyleButtons = [...envStyles.querySelectorAll('button[data-env-style]')];
+    envStyleButtons.forEach(btn => btn.addEventListener('click', () => { composeEnvStyle = btn.dataset.envStyle; syncComposeChoices(); }));
+    syncComposeChoices();
+
+    PAPER_PRESETS.forEach(color => {
+      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'letter-paper-preset';
+      btn.dataset.paperPreset = color; btn.style.setProperty('--swatch', color); btn.setAttribute('aria-label', '信纸颜色 ' + color);
+      btn.addEventListener('click', () => setPaperProperty('paperColor', color));
+      readerPaperPresets.append(btn); paperPresetButtons.push(btn);
+    });
+    patternButtons = [...readerPaperPatterns.querySelectorAll('button[data-pattern]')];
+    patternButtons.forEach(btn => btn.addEventListener('click', () => setPaperProperty('paperPattern', btn.dataset.pattern)));
+
     addBtn.addEventListener('click', () => openCompose());
     emptyAddBtn.addEventListener('click', () => openCompose());
     composeClose.addEventListener('click', () => closeCompose());
@@ -931,6 +1183,46 @@
     composeMask.addEventListener('click', (e) => { if (e.target === composeMask) closeCompose(); });
     readerClose.addEventListener('click', () => closeReader());
     readerMask.addEventListener('click', (e) => { if (e.target === readerMask) closeReader(); });
+    readerPaperToggle.addEventListener('click', () => setPaperTools(!paperToolsOpen));
+    readerPaperColor.addEventListener('input', () => setPaperProperty('paperColor', readerPaperColor.value));
+    readerPaperImageClear.addEventListener('click', () => {
+      const letter = letters.find(l => l.id === readingId); if (!letter) return;
+      letter.paperImage = '';
+      persist(); applyPaper(letter); syncPaperTools(letter);
+    });
+    readerPaperImageInput.addEventListener('change', async (e) => {
+      const f = e.target.files && e.target.files[0]; e.target.value = '';
+      if (!f) return;
+      try {
+        const src = await preparePaperImage(f);
+        const letter = letters.find(l => l.id === readingId); if (!letter) return;
+        letter.paperImage = src;
+        persist(); applyPaper(letter); syncPaperTools(letter);
+      } catch (err) { showToast(err && err.message === 'too-big' ? '图片太大了，换一张小一点的吧' : '这张图片读不出来，换一张试试'); }
+    });
+    readerCopyReply.addEventListener('click', async () => {
+      const letter = letters.find(l => l.id === readingId); if (!letter) return;
+      const ok = await copyText(replyPrompt(letter));
+      showToast(ok ? '回信指令已复制' : '复制不了，请再试一次');
+    });
+    readerPasteReply.addEventListener('click', openReplyPaste);
+    replyClose.addEventListener('click', () => closeReplyPaste());
+    replyCancel.addEventListener('click', () => closeReplyPaste());
+    replyMask.addEventListener('click', (e) => { if (e.target === replyMask) closeReplyPaste(); });
+    replyForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const letter = letters.find(l => l.id === readingId);
+      if (!letter) return;
+      const content = replyText.value.trim();
+      if (!content) { showToast('还没有贴回信的内容'); replyText.focus({ preventScroll: true }); return; }
+      letter.replies.push({ id: newId('r'), content, createdAt: Date.now() });
+      persist();
+      closeReplyPaste(false);
+      renderReader(letter);
+      renderList();
+      showToast('回信已经贴回来了');
+      setTimeout(() => { reader.scrollTop = reader.scrollHeight; }, 40);
+    });
 
     readerEdit.addEventListener('click', () => {
       const letter = letters.find(l => l.id === readingId);
@@ -948,16 +1240,20 @@
         return;
       }
       const editedId = editingId;
-      const data = { title: fieldTitle.value.trim(), to: fieldTo.value.trim(), content };
+      const data = { title: fieldTitle.value.trim(), to: fieldTo.value.trim(), content, tone: composeTone, envStyle: composeEnvStyle };
       if (editedId) {
         const letter = letters.find(l => l.id === editedId);
         if (letter) Object.assign(letter, data);
       } else {
         letters.unshift({
-          id: 'l_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7),
+          id: newId('l'),
           ...data,
           createdAt: Date.now(),
-          tone: letters.length % TONES.length,
+          tone: composeTone,
+          paperColor: TONES[composeTone].paper,
+          paperImage: '',
+          paperPattern: 'plain',
+          replies: [],
         });
       }
       persist();
@@ -975,18 +1271,23 @@
 
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape' || !active) return;
-      if (composeMask.classList.contains('show')) closeCompose();
+      if (replyMask.classList.contains('show')) closeReplyPaste();
+      else if (composeMask.classList.contains('show')) closeCompose();
       else if (readerMask.classList.contains('show')) closeReader();
     });
 
     api.enter = () => {
       active = true; api.active = true;
+      closeReplyPaste(false);
+      closeCompose(false);
+      closeReader(false);
       letters = loadLetters();
       renderList();
       view.scrollTop = 0;
     };
     api.leave = () => {
       active = false; api.active = false;
+      closeReplyPaste(false);
       closeCompose(false);
       closeReader(false);
     };

@@ -160,7 +160,7 @@
           <div class="ape-subhead"><span>统一背景</span><small>给正在跟随的页面一起用</small></div>
           <div class="ape-card">
             <div class="ape-control-row">
-              <div class="ape-control-copy"><span>背景颜色</span><small>主界面、我的空间选择「跟随统一背景」时一起使用。</small></div>
+              <div class="ape-control-copy"><span>背景颜色</span><small>主界面、我的空间和设置页选择「跟随统一背景」时一起使用。</small></div>
               <input class="ape-color-input" type="color" id="apeCommonBgColor" value="#ffffff" aria-label="统一背景颜色">
             </div>
             <div class="ape-control-row">
@@ -172,6 +172,25 @@
             </div>
           </div>
           <p class="ape-follow-note" id="apeCommonBgSummary">主界面、我的空间正在跟随统一背景。</p>
+          <div class="ape-subhead"><span>设置页背景</span><small>跟随统一背景，或只给这一页换</small></div>
+          <div class="ape-mode-toggle" role="group" aria-label="设置页背景来源">
+            <button id="apeSettingsBgFollowBtn" type="button" aria-pressed="true">跟随统一背景</button>
+            <button id="apeSettingsBgCustomBtn" type="button" aria-pressed="false">这一页单独换</button>
+          </div>
+          <p class="ape-follow-note" id="apeSettingsBgFollowNote">正在跟着统一背景走。</p>
+          <div class="ape-card" id="apeSettingsBgEditor" hidden>
+            <div class="ape-control-row">
+              <div class="ape-control-copy"><span>背景颜色</span><small>设置页自己的底色；浅色更容易读字。</small></div>
+              <input class="ape-color-input" type="color" id="apeSettingsBgColor" value="#f6f3ed" aria-label="设置页背景颜色">
+            </div>
+            <div class="ape-control-row">
+              <div class="ape-control-copy"><span>背景图片</span><small>铺满设置页；会叠一层柔白蒙版，让表单仍然清楚。</small></div>
+              <div class="ape-button-group">
+                <label class="ape-file-button">选择图片<input id="apeSettingsBgInput" type="file" accept="image/*" hidden></label>
+                <button class="ape-text-button" id="apeSettingsBgClear" type="button">去掉图片</button>
+              </div>
+            </div>
+          </div>
           <div class="ape-subhead"><span>全站主字体</span><small>正文与界面文字</small></div>
           <div class="ape-font-options" id="apeFontOptions" role="group" aria-label="全站主字体">
             <button class="ape-font-option" type="button" data-font="system" aria-pressed="true">
@@ -343,14 +362,15 @@
     </main>
   </section>
 
-  <!-- ───────────── 信件（站主草图 1） ───────────── -->
+  <!-- ───────────── 信件 ───────────── -->
   <section class="aime-view letter-view scroll-view" id="view-letter" data-view="letter" aria-label="信件">
     <div class="letter-page">
       <a class="corner-back" href="#/space" aria-label="返回我的空间">← 返回我的空间</a>
       <div class="top-label">AIME · 信件</div>
       <header class="letter-head">
+        <div class="letter-kicker">LETTERS</div>
         <h1>信 件</h1>
-        <p>可上下滑动 · 点开信封 · 右下角 ＋ 写信</p>
+        <p>一纸一封，慢慢读。</p>
       </header>
 
       <div class="letter-list" id="letterList" aria-live="polite"></div>
@@ -358,36 +378,79 @@
         <p>还没有信。</p>
         <button class="letter-empty-add" id="letterEmptyAdd" type="button">＋ 写第一封信</button>
       </div>
-      <button class="letter-add" id="letterAdd" type="button" aria-label="添加一封信">
+      <button class="letter-add" id="letterAdd" type="button" aria-label="写一封信">
         <span class="letter-add-plus" aria-hidden="true">＋</span>
         <span class="letter-add-label">写信</span>
       </button>
 
       <section class="letter-sheet-mask" id="letterReaderMask" aria-hidden="true">
-        <article class="letter-reader" role="dialog" aria-modal="true" aria-labelledby="letterReaderTitle">
+        <article class="letter-reader" id="letterReader" role="dialog" aria-modal="true" aria-labelledby="letterReaderTitle">
           <button class="letter-sheet-close" id="letterReaderClose" type="button" aria-label="收起信纸">×</button>
-          <div class="letter-reader-top">
-            <span id="letterReaderTo"></span>
-            <span id="letterReaderDate"></span>
-          </div>
           <h2 id="letterReaderTitle">未命名的信</h2>
+          <p class="letter-reader-to"><span class="letter-to-label">TO:</span> <span id="letterReaderTo"></span></p>
           <div class="letter-reader-body" id="letterReaderBody"></div>
-          <div class="letter-reader-actions">
-            <button id="letterEdit" type="button">编辑这封信</button>
+          <div class="letter-reader-end">
+            <span id="letterReaderFrom" class="letter-reader-from"></span>
+            <span id="letterReaderDate" class="letter-reader-date"></span>
           </div>
+          <div class="letter-reader-actions">
+            <button id="letterEdit" type="button">编辑信</button>
+            <button id="letterPaperToggle" type="button" aria-expanded="false" aria-controls="letterPaperTools">信纸</button>
+            <button id="letterCopyReply" type="button">复制回信指令</button>
+            <button id="letterPasteReply" type="button">贴回回信</button>
+          </div>
+          <div class="letter-paper-tools" id="letterPaperTools" hidden>
+            <div class="letter-paper-tools-title">信纸</div>
+            <div class="letter-paper-colors">
+              <div class="letter-paper-presets" id="letterPaperPresets" role="group" aria-label="信纸颜色"></div>
+              <label class="letter-paper-color-label">自定义<input id="letterPaperColor" type="color" value="#fbf7ec" aria-label="自定义信纸颜色"></label>
+            </div>
+            <div class="letter-paper-patterns" id="letterPaperPatterns" role="group" aria-label="信纸纹路">
+              <button type="button" data-pattern="plain" aria-pressed="true">素纸</button>
+              <button type="button" data-pattern="lines" aria-pressed="false">横线</button>
+              <button type="button" data-pattern="grid" aria-pressed="false">方格</button>
+            </div>
+            <div class="letter-paper-image-row">
+              <label class="letter-paper-file">换背景图<input id="letterPaperImageInput" type="file" accept="image/*" hidden></label>
+              <button type="button" class="letter-paper-image-clear" id="letterPaperImageClear">去掉背景图</button>
+            </div>
+          </div>
+          <section class="letter-replies" id="letterReplies" hidden>
+            <div class="letter-replies-head"><span>回信</span><span id="letterReplyCount"></span></div>
+            <div class="letter-reply-list" id="letterReplyList"></div>
+          </section>
         </article>
       </section>
 
       <section class="letter-sheet-mask" id="letterComposeMask" aria-hidden="true">
         <form class="letter-composer" id="letterComposer" role="dialog" aria-modal="true" aria-labelledby="letterComposeTitle">
           <button class="letter-sheet-close" id="letterComposeClose" type="button" aria-label="收起写信">×</button>
+          <div class="letter-compose-kicker">A LETTER</div>
           <h2 id="letterComposeTitle">写一封信</h2>
-          <label class="letter-field"><span>给</span><input id="letterTo" type="text" maxlength="40" placeholder="写给谁（可不填）" autocomplete="off"></label>
-          <label class="letter-field"><span>信的名字</span><input id="letterTitleInput" type="text" maxlength="40" placeholder="可不填"></label>
-          <label class="letter-field"><span>信的内容</span><textarea id="letterContent" rows="7" maxlength="5000" placeholder="写下想说的话……"></textarea></label>
+          <label class="letter-field letter-field-title"><span>标题</span><input id="letterTitleInput" type="text" maxlength="40" placeholder="给这封信起个名字"></label>
+          <label class="letter-field letter-field-to"><span>TO</span><input id="letterTo" type="text" maxlength="40" placeholder="写给谁" autocomplete="off"></label>
+          <label class="letter-field letter-field-content"><span>内容</span><textarea id="letterContent" rows="7" maxlength="5000" placeholder="写下想说的话……"></textarea></label>
+          <div class="letter-envelope-pick">
+            <div class="letter-envelope-pick-col"><span class="letter-pick-label">信封颜色</span><div class="letter-tone-choices" id="letterToneChoices" role="group" aria-label="信封颜色"></div></div>
+            <div class="letter-envelope-pick-col"><span class="letter-pick-label">信封样式</span><div class="letter-env-styles" id="letterEnvStyles" role="group" aria-label="信封样式"><button type="button" data-env-style="fold" aria-pressed="true">折口</button><button type="button" data-env-style="seal" aria-pressed="false">封蜡</button><button type="button" data-env-style="plain" aria-pressed="false">素函</button></div></div>
+          </div>
           <div class="letter-compose-actions">
             <button type="button" class="letter-secondary" id="letterComposeCancel">取消</button>
             <button type="submit" class="letter-primary" id="letterSave">收好信</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="letter-sheet-mask" id="letterReplyPasteMask" aria-hidden="true">
+        <form class="letter-reply-form" id="letterReplyPasteForm" role="dialog" aria-modal="true" aria-labelledby="letterReplyPasteTitle">
+          <button class="letter-sheet-close" id="letterReplyPasteClose" type="button" aria-label="收起贴回回信">×</button>
+          <div class="letter-compose-kicker">REPLY</div>
+          <h2 id="letterReplyPasteTitle">贴回回信</h2>
+          <p class="letter-reply-context" id="letterReplyPasteContext"></p>
+          <label class="letter-field"><span>回信内容</span><textarea id="letterReplyText" rows="8" maxlength="6000" placeholder="把 AI 写好的回信贴到这里……"></textarea></label>
+          <div class="letter-compose-actions">
+            <button type="button" class="letter-secondary" id="letterReplyPasteCancel">取消</button>
+            <button type="submit" class="letter-primary" id="letterReplyPasteSave">收下回信</button>
           </div>
         </form>
       </section>

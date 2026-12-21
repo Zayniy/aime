@@ -78,6 +78,13 @@
       const commonBgInput = $('#apeCommonBgInput');
       const commonBgClear = $('#apeCommonBgClear');
       const commonBgSummary = $('#apeCommonBgSummary');
+      const settingsBgColor = $('#apeSettingsBgColor');
+      const settingsBgInput = $('#apeSettingsBgInput');
+      const settingsBgClear = $('#apeSettingsBgClear');
+      const settingsBgFollowBtn = $('#apeSettingsBgFollowBtn');
+      const settingsBgCustomBtn = $('#apeSettingsBgCustomBtn');
+      const settingsBgFollowNote = $('#apeSettingsBgFollowNote');
+      const settingsBgEditor = $('#apeSettingsBgEditor');
       const fontOptions = $$('#apeFontOptions .ape-font-option', view);
       const accentColor = $('#apeAccentColor');
       const accentDemoBtn = $('#apeAccentDemoBtn');
@@ -180,6 +187,7 @@
         const followers = [];
         if (draft.home.bg.follow) followers.push('主界面');
         if (draft.space.bg.follow) followers.push('我的空间');
+        if (draft.settings.bg.follow) followers.push('设置页');
         commonBgSummary.textContent = followers.length
           ? `${followers.join('、')}正在跟随统一背景。`
           : '现在没有页面跟随统一背景。到「主界面」或「我的空间」里打开跟随，这里选的背景才会用上。';
@@ -296,6 +304,8 @@
         updateSplashPreview();
         commonBgColor.value = draft.commonBg.color;
         commonBgClear.disabled = !draft.commonBg.image;
+        settingsBgColor.value = draft.settings.bg.color;
+        settingsBgClear.disabled = !draft.settings.bg.image;
         updateThemeControls();
         updaters.forEach(update => update());
         updateMePreview();
@@ -324,6 +334,11 @@
         spaceBgCustomBtn.setAttribute('aria-pressed', spaceBgIsFollow ? 'false' : 'true');
         spaceBgFollowNote.hidden = !spaceBgIsFollow;
         spaceBgEditor.hidden = spaceBgIsFollow;
+        const settingsBgIsFollow = draft.settings.bg.follow !== false;
+        settingsBgFollowBtn.setAttribute('aria-pressed', settingsBgIsFollow ? 'true' : 'false');
+        settingsBgCustomBtn.setAttribute('aria-pressed', settingsBgIsFollow ? 'false' : 'true');
+        settingsBgFollowNote.hidden = !settingsBgIsFollow;
+        settingsBgEditor.hidden = settingsBgIsFollow;
         updateBackgroundSummary();
         updateStatus();
       }
@@ -395,6 +410,7 @@
         const defaults = window.AIMEAppearance.getDefaults();
         draft.commonBg = defaults.commonBg;
         draft.theme = defaults.theme;
+        draft.settings.bg = defaults.settings.bg;
         syncUiFromDraft();
         markDirty();
       });
@@ -466,6 +482,7 @@
       bindBackgroundControls(() => draft && draft.home.bg, homeBgColor, homeBgInput, homeBgClear);
       bindBackgroundControls(() => draft && draft.space.bg, spaceBgColor, spaceBgInput, spaceBgClear);
       bindBackgroundControls(() => draft && draft.commonBg, commonBgColor, commonBgInput, commonBgClear);
+      bindBackgroundControls(() => draft && draft.settings.bg, settingsBgColor, settingsBgInput, settingsBgClear);
       function setBackgroundMode(screen, follow) {
         if (!draft) return;
         const bg = draft[screen].bg;
@@ -482,6 +499,8 @@
       homeBgCustomBtn.addEventListener('click', () => setBackgroundMode('home', false));
       spaceBgFollowBtn.addEventListener('click', () => setBackgroundMode('space', true));
       spaceBgCustomBtn.addEventListener('click', () => setBackgroundMode('space', false));
+      settingsBgFollowBtn.addEventListener('click', () => setBackgroundMode('settings', true));
+      settingsBgCustomBtn.addEventListener('click', () => setBackgroundMode('settings', false));
 
       /* tabs / back / save */
       tabs.forEach(btn => btn.addEventListener('click', () => showTab(btn.dataset.tab)));

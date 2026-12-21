@@ -50,6 +50,7 @@
       meBall: { color: '#D6EDFF', image: '' },
       home: { bg: { follow: true, color: '#FFFFFF', image: '' }, center: { follow: true, color: '#D6EDFF', image: '' }, small },
       space: { bg: { follow: true, color: '#FFFFFF', image: '' }, center: { follow: true, color: '#D6EDFF', image: '' }, orbs },
+      settings: { bg: { follow: true, color: '#F6F3ED', image: '' } },
     };
   }
 
@@ -99,6 +100,8 @@
     out.space.center = normalizeCenter(space.center, fallback.space.center);
     const spaceOrbs = space.orbs && typeof space.orbs === 'object' ? space.orbs : {};
     SPACE_ORB_KEYS.forEach(key => { out.space.orbs[key] = normalizeLook(spaceOrbs[key], fallback.space.orbs[key]); });
+    const settings = raw.settings && typeof raw.settings === 'object' ? raw.settings : {};
+    out.settings.bg = normalizeScreenBg(settings.bg, fallback.settings.bg);
     return out;
   }
 
@@ -208,6 +211,9 @@
     }
     setScreenBackground($('#view-home'), resolveBg(model, 'home'));
     setScreenBackground($('#view-space'), resolveBg(model, 'space'));
+    const settingsView = $('#view-settings');
+    setScreenBackground(settingsView, resolveBg(model, 'settings'));
+    if (settingsView) settingsView.classList.toggle('has-bg-image', !!resolveBg(model, 'settings').image);
     const root = document.documentElement;
     root.style.setProperty('--center', model.meBall.color);
     root.style.setProperty('--center-s', shade(model.meBall.color));
