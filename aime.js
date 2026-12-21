@@ -1,0 +1,1043 @@
+/*
+ * AIME · 第一版交互
+ * A small hash-routed site built from the five approved prototype screens.
+ * Everything runs in the browser; there is no network request in this file.
+ */
+(() => {
+  'use strict';
+
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+  const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+
+  const VIEWS = $$('.aime-view');
+  const toastEl = $('#toast');
+  let toastTimer = null;
+
+  function showToast(text) {
+    toastEl.textContent = text;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1500);
+  }
+
+  function localPoint(stage, event) {
+    const r = stage.getBoundingClientRect();
+    return { x: event.clientX - r.left, y: event.clientY - r.top };
+  }
+
+  function onActivate(el, action) {
+    el.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      action();
+    });
+  }
+
+  /* ───────────────────────── routes & skeleton pages ───────────────────────── */
+
+  const SKELETON = {
+    role: { title: '角色', parent: 'home', parentLabel: '主界面' },
+    game: { title: '小游戏', parent: 'home', parentLabel: '主界面' },
+    more: { title: '更多', parent: 'home', parentLabel: '主界面' },
+    mood: { title: '心情', parent: 'space', parentLabel: '我的空间' },
+    moments: { title: '朋友圈', parent: 'space', parentLabel: '我的空间' },
+    chat: { title: '聊天', parent: 'space', parentLabel: '我的空间' },
+    universe: { title: '爱宇宙', parent: 'space', parentLabel: '我的空间' },
+    letter: { title: '信件', parent: 'space', parentLabel: '我的空间' },
+  };
+
+  const SIMPLE_ROUTES = new Set(['home', 'space', 'zayniy', 'zayniy/settings']);
+  const DETAIL_RE = /^zayniy\/settings\/([a-z]+)$/;
+  let currentRoute = 'splash';
+  let homeAPI = null;
+  let spaceAPI = null;
+  let zayniyAPI = null;
+  let detailRole = null;
+
+  function readRouteFromLocation() {
+    const raw = decodeURIComponent(location.hash.replace(/^#\/?/, '')).replace(/\/+$/, '');
+    if (!raw) return null;
+    if (SIMPLE_ROUTES.has(raw)) return raw;
+    if (DETAIL_RE.test(raw)) return raw;
+    if (SKELETON[raw]) return raw;
+    return 'home';
+  }
+
+  function routeViewId(route) {
+    if (route === 'home') return 'view-home';
+    if (route === 'space') return 'view-space';
+    if (route === 'zayniy') return 'view-zayniy';
+    if (route === 'zayniy/settings') return 'view-zayniy-settings';
+    if (DETAIL_RE.test(route)) return 'view-zayniy-detail';
+    if (SKELETON[route]) return 'view-skeleton';
+    return null;
+  }
+
+  function navigate(route, { replace = false } = {}) {
+    if (route === currentRoute) return;
+    const hash = '#/' + route;
+    if (replace) history.replaceState(null, '', hash);
+    else history.pushState(null, '', hash);
+    showRoute(route);
+  }
+
+  function leaveModules() {
+    if (homeAPI?.active) homeAPI.leave();
+    if (spaceAPI?.active) spaceAPI.leave();
+    if (zayniyAPI?.active) zayniyAPI.leave();
+  }
+
+  function showRoute(route) {
+    if (route === currentRoute) return;
+    const viewId = routeViewId(route);
+    if (!viewId) { route = 'home'; }
+
+    leaveModules();
+    VIEWS.forEach(v => v.classList.remove('is-active', 'is-leaving'));
+    currentRoute = route;
+    document.body.dataset.route = route;
+
+    if (route === 'home') {
+      $('#view-home').classList.add('is-active');
+      if (!homeAPI) homeAPI = initHome();
+      homeAPI.enter();
+      document.title = 'AIME';
+    } else if (route === 'space') {
+      $('#view-space').classList.add('is-active');
+      if (!spaceAPI) spaceAPI = initSpace();
+      spaceAPI.enter();
+      document.title = 'AIME · 我的空间';
+    } else if (route === 'zayniy') {
+      $('#view-zayniy').classList.add('is-active');
+      if (!zayniyAPI) zayniyAPI = initZayniy();
+      zayniyAPI.enter();
+      document.title = 'AIME · Zayniy';
+    } else if (route === 'zayniy/settings') {
+      $('#view-zayniy-settings').classList.add('is-active');
+      $('#view-zayniy-settings').scrollTop = 0;
+      document.title = 'AIME · 设定';
+    } else if (DETAIL_RE.test(route)) {
+      const key = route.match(DETAIL_RE)[1];
+      detailRole = ROLE_DATA.find(role => role.key === key);
+      if (!detailRole) {
+        history.replaceState(null, '', '#/zayniy/settings');
+        currentRoute = 'zayniy/settings';
+        $('#view-zayniy-settings').classList.add('is-active');
+        document.title = 'AIME · 设定';
+        return;
+      }
+      $('#view-zayniy-detail').classList.add('is-active');
+      renderZayniyDetail(detailRole);
+      document.title = 'AIME · ' + detailRole.name;
+    } else if (SKELETON[route]) {
+      const s = SKELETON[route];
+      $('#view-skeleton').classList.add('is-active');
+      $('#skeletonTitle').textContent = s.title;
+      const back = $('#skeletonBack');
+      back.href = '#/' + s.parent;
+      back.textContent = '← 返回' + s.parentLabel;
+      document.title = 'AIME · ' + s.title;
+    }
+  }
+
+  function syncFromLocation() {
+    const route = readRouteFromLocation();
+    if (route === null) {
+      if (currentRoute !== 'splash') {
+        history.replaceState(null, '', '#/home');
+        showRoute('home');
+      }
+      return;
+    }
+    showRoute(route);
+  }
+
+  window.addEventListener('popstate', syncFromLocation);
+  window.addEventListener('hashchange', syncFromLocation);
+
+  /* ───────────────────────── 开屏 ───────────────────────── */
+
+  const splash = $('#view-splash');
+  const subtitleEl = $('#subtitle');
+  const candyColors = ['#FFB3D1', '#FFD0A6', '#FFE999', '#A8DEFF', '#B2ECD8', '#D2C2FF', '#FFC4B8', '#BBD6FF', '#C9F0E4'];
+  let colorIdx = 0;
+  [...'Your private archive of AI love stories.'].forEach((char, i) => {
+    const span = document.createElement('span');
+    span.className = 'ch';
+    span.textContent = char === ' ' ? '\u00A0' : char;
+    span.style.animationDelay = `${0.55 + i * 0.028}s`;
+    if (char.trim() !== '') span.style.color = candyColors[colorIdx++ % candyColors.length];
+    subtitleEl.appendChild(span);
+  });
+
+  let splashEntered = false;
+  let splashTimer = null;
+
+  function enterFromSplash() {
+    if (splashEntered || currentRoute !== 'splash') return;
+    splashEntered = true;
+    clearTimeout(splashTimer);
+    splash.classList.add('is-leaving');
+    setTimeout(() => navigate('home', { replace: true }), 360);
+  }
+  splash.addEventListener('click', enterFromSplash);
+  splash.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); enterFromSplash(); }
+  });
+
+  /* ───────────────────────── 主界面 ───────────────────────── */
+
+  function initHome() {
+    const stage = $('#homeStage');
+    const centerNode = $('#homeCenterNode');
+    const centerBall = $('#homeCenterBall');
+    const faceIdle = $('#homeFaceIdle');
+    const faceSquish = $('#homeFaceSquish');
+    const faceSoft = $('#homeFaceSoft');
+    const settingsMask = $('#homeSettingsMask');
+    const closeSettings = $('#closeHomeSettings');
+    const doneSettings = $('#doneHomeSettings');
+    const resetPositions = $('#homeResetPositions');
+
+    const api = { active: false, enter() {}, leave() {} };
+    let stageW = stage.clientWidth, stageH = stage.clientHeight;
+    let raf = null;
+    let active = false;
+    let lastTime = performance.now();
+
+    const CENTER_R = centerBall.offsetWidth / 2;
+    const smallNodes = $$('.small-node', stage);
+    const balls = smallNodes.map(node => {
+      const ballEl = $('.ball', node);
+      const size = ballEl.offsetWidth;
+      return {
+        node, el: ballEl, key: node.dataset.key, label: node.dataset.label,
+        r: size / 2, size, homeX: 0, homeY: 0, x: 0, y: 0, vx: 0, vy: 0,
+        scaleX: 1, scaleY: 1, rotate: 0, dragging: false, pointerId: null,
+        lastX: 0, lastY: 0, lastT: 0, phase: Math.random() * Math.PI * 2,
+      };
+    });
+
+    const palettes = {
+      warm: {
+        '--zayniy': '#FFF5C7', '--zayniy-s': '#F8E9B2', '--role': '#FFE0EA', '--role-s': '#F9CCDA',
+        '--settings': '#DCF8EE', '--settings-s': '#C4EEE1', '--game': '#EFE7FF', '--game-s': '#DDD3FD',
+        '--more': '#F7F2EB', '--more-s': '#EAE2D8',
+      },
+      peach: {
+        '--zayniy': '#FFF6D6', '--zayniy-s': '#F9ECBC', '--role': '#FFE4E8', '--role-s': '#F9D1D7',
+        '--settings': '#E0F6EA', '--settings-s': '#C8F0DF', '--game': '#EFEAFF', '--game-s': '#E0D6FD',
+        '--more': '#F7F3ED', '--more-s': '#ECE5DC',
+      },
+      mint: {
+        '--zayniy': '#FAF3CE', '--zayniy-s': '#F3E7B0', '--role': '#FFE2EC', '--role-s': '#F9CFDD',
+        '--settings': '#DDF7F0', '--settings-s': '#C5EEE5', '--game': '#E9EEFF', '--game-s': '#D8E0FD',
+        '--more': '#F6F2EC', '--more-s': '#EBE4DB',
+      },
+      lilac: {
+        '--zayniy': '#FFF4CE', '--zayniy-s': '#F8E7B5', '--role': '#FFE1EE', '--role-s': '#F8CEE1',
+        '--settings': '#E0F7EC', '--settings-s': '#C8EFE3', '--game': '#EFE6FF', '--game-s': '#E0D2FD',
+        '--more': '#F7F2ED', '--more-s': '#ECE4DC',
+      },
+    };
+
+    const theme = { center: ['#D6EDFF', '#C4E3FC'], palette: 'warm' };
+
+    function applyTheme() {
+      const root = document.documentElement.style;
+      root.setProperty('--center', theme.center[0]);
+      root.setProperty('--center-s', theme.center[1]);
+      Object.entries(palettes[theme.palette] || palettes.warm).forEach(([k, v]) => root.setProperty(k, v));
+      $$('#homeCenterColors .color-chip').forEach(chip => {
+        chip.classList.toggle('is-selected', chip.dataset.color === theme.center.join(','));
+        chip.setAttribute('aria-pressed', String(chip.dataset.color === theme.center.join(',')));
+      });
+      $$('#homeSmallPalette .color-chip').forEach(chip => {
+        chip.classList.toggle('is-selected', chip.dataset.palette === theme.palette);
+        chip.setAttribute('aria-pressed', String(chip.dataset.palette === theme.palette));
+      });
+      try { localStorage.setItem('aime.theme.v1', JSON.stringify(theme)); } catch (_) {}
+    }
+
+    try {
+      const saved = JSON.parse(localStorage.getItem('aime.theme.v1') || 'null');
+      if (saved && Array.isArray(saved.center) && saved.center.length === 2 && saved.center.every(v => /^#[0-9a-f]{6}$/i.test(v))) {
+        theme.center = saved.center;
+      }
+      if (saved && palettes[saved.palette]) theme.palette = saved.palette;
+    } catch (_) {}
+    applyTheme();
+
+    function layoutHomes() {
+      stageW = stage.clientWidth;
+      stageH = stage.clientHeight;
+      const cx = stageW / 2;
+      const cy = stageH * 0.47;
+      centerNode.style.transform = `translate3d(${cx - CENTER_R}px, ${cy - CENTER_R}px, 0)`;
+      const homes = {
+        zayniy: { x: stageW * 0.23, y: stageH * 0.24 },
+        role: { x: stageW * 0.77, y: stageH * 0.23 },
+        settings: { x: stageW * 0.22, y: stageH * 0.70 },
+        game: { x: stageW * 0.78, y: stageH * 0.68 },
+        more: { x: stageW * 0.50, y: stageH * 0.83 },
+      };
+      balls.forEach(b => {
+        const h = homes[b.key];
+        b.homeX = clamp(h.x, b.r + 18, stageW - b.r - 18);
+        b.homeY = clamp(h.y, b.r + 52, stageH - b.r - 40);
+        if (!b.x && !b.y) { b.x = b.homeX; b.y = b.homeY; }
+      });
+    }
+
+    function resetAllToHome() {
+      balls.forEach(b => {
+        b.x = b.homeX; b.y = b.homeY; b.vx = 0; b.vy = 0;
+        b.scaleX = 1; b.scaleY = 1; b.rotate = 0;
+        renderBall(b);
+      });
+    }
+
+    function renderBall(b) {
+      b.node.style.transform = `translate3d(${b.x - b.size / 2}px, ${b.y - b.size / 2}px, 0) rotate(${b.rotate}deg)`;
+      b.el.style.transform = `scale(${b.scaleX}, ${b.scaleY})`;
+    }
+
+    let faceTimer = null;
+    function setFace(mode) {
+      if (faceTimer) clearTimeout(faceTimer);
+      faceIdle.setAttribute('opacity', mode === 'idle' ? '1' : '0');
+      faceSquish.setAttribute('opacity', mode === 'squish' ? '1' : '0');
+      faceSoft.setAttribute('opacity', mode === 'soft' ? '1' : '0');
+    }
+    function flashFace(mode, ms = 420) {
+      setFace(mode);
+      faceTimer = setTimeout(() => setFace('idle'), ms);
+    }
+
+    function squish(b, amountX, amountY) { b.scaleX = amountX; b.scaleY = amountY; }
+
+    const centerPull = { active: false, pointerId: null, startX: 0, startY: 0, dx: 0, dy: 0 };
+    let centerRaf = null;
+
+    centerBall.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      const p = localPoint(stage, e);
+      centerPull.active = true; centerPull.pointerId = e.pointerId;
+      centerPull.startX = p.x; centerPull.startY = p.y; centerPull.dx = 0; centerPull.dy = 0;
+      centerBall.setPointerCapture(e.pointerId);
+      setFace('squish');
+    });
+
+    centerBall.addEventListener('pointermove', (e) => {
+      if (!centerPull.active || e.pointerId !== centerPull.pointerId) return;
+      e.stopPropagation();
+      const p = localPoint(stage, e);
+      const dx = p.x - centerPull.startX, dy = p.y - centerPull.startY;
+      const ln = Math.hypot(dx, dy), ratio = ln > 26 ? 26 / ln : 1;
+      centerPull.dx = dx * ratio; centerPull.dy = dy * ratio;
+      applyCenterPull();
+    });
+
+    function applyCenterPull() {
+      const { dx, dy } = centerPull, dist = Math.hypot(dx, dy);
+      const stretch = 1 + dist * 0.006, squash = 1 - dist * 0.0035;
+      const angle = Math.atan2(dy, dx) * 180 / Math.PI;
+      centerBall.style.transform = `translate(${dx * 0.2}px, ${dy * 0.2}px) rotate(${angle}deg) scale(${stretch}, ${squash}) rotate(${-angle}deg)`;
+    }
+
+    function endCenterPull(e) {
+      if (!centerPull.active) return;
+      if (e && e.pointerId !== undefined && e.pointerId !== centerPull.pointerId) return;
+      const moved = Math.hypot(centerPull.dx, centerPull.dy);
+      centerPull.active = false;
+      springCenterBack();
+      if (moved < 6) {
+        flashFace('soft', 500);
+        navigate('space');
+      }
+    }
+
+    centerBall.addEventListener('pointerup', endCenterPull);
+    centerBall.addEventListener('pointercancel', endCenterPull);
+
+    function springCenterBack() {
+      if (centerRaf) cancelAnimationFrame(centerRaf);
+      let dx = centerPull.dx, dy = centerPull.dy, vx = 0, vy = 0;
+      function tick() {
+        vx += -dx * 0.22; vy += -dy * 0.22; vx *= 0.78; vy *= 0.78;
+        dx += vx; dy += vy;
+        centerPull.dx = dx; centerPull.dy = dy; applyCenterPull();
+        if (Math.hypot(dx, dy) > 0.4 || Math.hypot(vx, vy) > 0.4) {
+          centerRaf = requestAnimationFrame(tick);
+        } else {
+          centerPull.dx = 0; centerPull.dy = 0;
+          centerBall.style.transform = 'translate(0,0)';
+          flashFace('soft', 380);
+        }
+      }
+      centerRaf = requestAnimationFrame(tick);
+    }
+
+    function activateSmallKey(key) {
+      if (key === 'settings') openSettings();
+      else navigate(key);
+    }
+
+    balls.forEach(b => {
+      b.node.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        const p = localPoint(stage, e);
+        b.dragging = true; b.pointerId = e.pointerId;
+        b.lastX = p.x; b.lastY = p.y; b.lastT = performance.now();
+        b.vx = 0; b.vy = 0;
+        b.node.setPointerCapture(e.pointerId);
+        b.node.style.zIndex = 20;
+        squish(b, 0.94, 1.06);
+      });
+
+      b.node.addEventListener('pointermove', (e) => {
+        if (!b.dragging || e.pointerId !== b.pointerId) return;
+        e.stopPropagation();
+        const p = localPoint(stage, e);
+        const now = performance.now(), dt = Math.max(1, now - b.lastT);
+        const dx = p.x - b.lastX, dy = p.y - b.lastY;
+        b.vx = (dx / dt) * 16; b.vy = (dy / dt) * 16;
+        b.x = clamp(p.x, b.r + 12, stageW - b.r - 12);
+        b.y = clamp(p.y, b.r + 46, stageH - b.r - 28);
+        b.lastX = p.x; b.lastY = p.y; b.lastT = now;
+        const s = clamp(Math.hypot(b.vx, b.vy) * 0.012, 0, 0.11);
+        squish(b, 1 + s * 0.6, 1 - s * 0.45);
+        renderBall(b);
+      });
+
+      const endDrag = (e) => {
+        if (!b.dragging) return;
+        if (e && e.pointerId !== undefined && e.pointerId !== b.pointerId) return;
+        b.dragging = false;
+        b.node.style.zIndex = 5;
+        const pointerId = b.pointerId;
+        try { if (b.node.hasPointerCapture(pointerId)) b.node.releasePointerCapture(pointerId); } catch (_) {}
+        if (Math.hypot(b.vx, b.vy) < 0.7) {
+          b.vx = 0; b.vy = 0; squish(b, 1, 1); renderBall(b);
+          activateSmallKey(b.key);
+          return;
+        }
+        squish(b, 1.06, 0.94);
+        setTimeout(() => { squish(b, 1, 1); renderBall(b); }, 120);
+        const maxV = 14, sp = Math.hypot(b.vx, b.vy);
+        if (sp > maxV) { b.vx = (b.vx / sp) * maxV; b.vy = (b.vy / sp) * maxV; }
+      };
+
+      b.node.addEventListener('pointerup', endDrag);
+      b.node.addEventListener('pointercancel', endDrag);
+      onActivate(b.node, () => activateSmallKey(b.key));
+    });
+
+    onActivate(centerNode, () => navigate('space'));
+
+    function loop(now) {
+      if (!active) { raf = null; return; }
+      const dt = Math.min(32, now - lastTime) / 16.67;
+      lastTime = now;
+      const t = now * 0.001, cx = stageW / 2, cy = stageH * 0.47;
+
+      balls.forEach(b => {
+        if (b.dragging) return;
+        b.vx += ((b.homeX - b.x) * 0.032 + Math.sin(t * 0.8 + b.phase) * 0.02) * dt;
+        b.vy += ((b.homeY - b.y) * 0.032 + Math.cos(t * 0.66 + b.phase) * 0.02) * dt;
+        b.vx *= 0.88; b.vy *= 0.88;
+        b.x += b.vx * dt; b.y += b.vy * dt;
+      });
+
+      for (let i = 0; i < balls.length; i++) for (let j = i + 1; j < balls.length; j++) {
+        const a = balls[i], b = balls[j];
+        const dx = b.x - a.x, dy = b.y - a.y, dist = Math.hypot(dx, dy), minDist = a.r + b.r + 6;
+        if (dist < minDist && dist > 0.001) {
+          const nx = dx / dist, ny = dy / dist, overlap = (minDist - dist) * 0.5;
+          if (!a.dragging) { a.x -= nx * overlap; a.y -= ny * overlap; }
+          if (!b.dragging) { b.x += nx * overlap; b.y += ny * overlap; }
+          const vn = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+          if (vn < 0) {
+            const impulse = -1.2 * vn / 2;
+            if (!a.dragging) { a.vx -= impulse * nx; a.vy -= impulse * ny; }
+            if (!b.dragging) { b.vx += impulse * nx; b.vy += impulse * ny; }
+            const amt = clamp(Math.abs(vn) * 0.03, 0.04, 0.11);
+            squish(a, 1 - amt, 1 + amt); squish(b, 1 - amt, 1 + amt);
+            setTimeout(() => { squish(a, 1, 1); squish(b, 1, 1); }, 140);
+          }
+        }
+      }
+
+      balls.forEach(b => {
+        if (b.dragging) return;
+        const dx = b.x - cx, dy = b.y - cy, dist = Math.hypot(dx, dy), minDist = b.r + CENTER_R + 4;
+        if (dist < minDist && dist > 0.001) {
+          const nx = dx / dist, ny = dy / dist, overlap = minDist - dist;
+          b.x += nx * overlap; b.y += ny * overlap;
+          const dot = b.vx * nx + b.vy * ny;
+          if (dot < 0) {
+            b.vx -= 1.35 * dot * nx; b.vy -= 1.35 * dot * ny; b.vx *= 0.82; b.vy *= 0.82;
+            const amt = clamp(Math.abs(dot) * 0.02, 0.02, 0.05);
+            centerBall.style.transform = `scale(${1 - amt * 0.4}, ${1 + amt * 0.4})`;
+            setTimeout(() => { centerBall.style.transform = 'scale(1,1)'; }, 140);
+          }
+        }
+      });
+
+      balls.forEach(b => {
+        const minX = b.r + 10, maxX = stageW - b.r - 10, minY = b.r + 46, maxY = stageH - b.r - 28;
+        if (b.x < minX) { b.x = minX; b.vx = Math.abs(b.vx) * 0.5; }
+        if (b.x > maxX) { b.x = maxX; b.vx = -Math.abs(b.vx) * 0.5; }
+        if (b.y < minY) { b.y = minY; b.vy = Math.abs(b.vy) * 0.5; }
+        if (b.y > maxY) { b.y = maxY; b.vy = -Math.abs(b.vy) * 0.5; }
+        renderBall(b);
+      });
+
+      raf = requestAnimationFrame(loop);
+    }
+
+    function openSettings() {
+      settingsMask.classList.add('show');
+      settingsMask.setAttribute('aria-hidden', 'false');
+      closeSettings.focus({ preventScroll: true });
+    }
+    function closeSettingsPanel() {
+      settingsMask.classList.remove('show');
+      settingsMask.setAttribute('aria-hidden', 'true');
+    }
+    closeSettings.addEventListener('click', closeSettingsPanel);
+    doneSettings.addEventListener('click', closeSettingsPanel);
+    settingsMask.addEventListener('click', (e) => { if (e.target === settingsMask) closeSettingsPanel(); });
+
+    $('#homeCenterColors').addEventListener('click', (e) => {
+      const chip = e.target.closest('.color-chip'); if (!chip) return;
+      theme.center = chip.dataset.color.split(',');
+      applyTheme();
+    });
+    $('#homeSmallPalette').addEventListener('click', (e) => {
+      const chip = e.target.closest('.color-chip'); if (!chip) return;
+      if (!palettes[chip.dataset.palette]) return;
+      theme.palette = chip.dataset.palette;
+      applyTheme();
+    });
+    resetPositions.addEventListener('click', () => {
+      resetAllToHome();
+      closeSettingsPanel();
+      showToast('已回到原位');
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && settingsMask.classList.contains('show')) closeSettingsPanel();
+    });
+    window.addEventListener('resize', () => {
+      if (!active) return;
+      layoutHomes();
+      resetAllToHome();
+    });
+
+    api.enter = () => {
+      const beforeW = stageW, beforeH = stageH;
+      active = true; api.active = true;
+      layoutHomes();
+      if (stageW !== beforeW || stageH !== beforeH) resetAllToHome();
+      else balls.forEach(renderBall);
+      lastTime = performance.now();
+      if (!raf) raf = requestAnimationFrame(loop);
+    };
+    api.leave = () => {
+      active = false; api.active = false;
+      closeSettingsPanel();
+      centerPull.active = false;
+    };
+    return api;
+  }
+
+  /* ───────────────────────── 我的空间 ───────────────────────── */
+
+  function initSpace() {
+    const stage = $('#spaceStage');
+    const centerNode = $('#spaceCenterNode');
+    const centerBall = $('#spaceCenterBall');
+    const faceIdle = $('#spaceFaceIdle');
+    const faceSquish = $('#spaceFaceSquish');
+    const faceSoft = $('#spaceFaceSoft');
+    const api = { active: false, enter() {}, leave() {} };
+    let active = false, raf = null, lastTime = performance.now();
+    let stageW = stage.clientWidth, stageH = stage.clientHeight;
+    const CENTER_R = centerBall.offsetWidth / 2;
+    const BASE_DEGREES = { mood: -126, moments: -54, letter: 18, universe: 90, chat: 162 };
+
+    const orbitNodes = $$('.orbit-node', stage);
+    const balls = orbitNodes.map(node => {
+      const ballEl = $('.ball', node);
+      const size = ballEl.offsetWidth;
+      return {
+        node, el: ballEl, key: node.dataset.key, r: size / 2, size,
+        baseAngle: BASE_DEGREES[node.dataset.key] * Math.PI / 180,
+        currentAngle: 0, scaleX: 1, scaleY: 1, rotate: 0, dragging: false,
+        squeezeTimer: null,
+      };
+    });
+
+    let ringAngle = 0, rotVel = 0, ringRadius = 140, cx = stageW / 2, cy = stageH * 0.47;
+
+    function layoutCenter() {
+      stageW = stage.clientWidth; stageH = stage.clientHeight;
+      cx = stageW / 2; cy = stageH * 0.47;
+      centerNode.style.transform = `translate3d(${cx - CENTER_R}px, ${cy - CENTER_R}px, 0)`;
+      ringRadius = clamp(Math.min(stageW * 0.37, stageH * 0.26), 120, 150);
+      balls.forEach(b => { b.currentAngle = b.baseAngle + ringAngle; });
+    }
+
+    function renderBalls() {
+      balls.forEach(b => {
+        const a = b.currentAngle;
+        const x = cx + Math.cos(a) * ringRadius, y = cy + Math.sin(a) * ringRadius;
+        b.node.style.transform = `translate3d(${x - b.size / 2}px, ${y - b.size / 2}px, 0) rotate(${b.rotate}deg)`;
+        b.el.style.transform = `scale(${b.scaleX}, ${b.scaleY})`;
+      });
+    }
+
+    let faceTimer = null;
+    function setFace(mode) {
+      if (faceTimer) clearTimeout(faceTimer);
+      faceIdle.setAttribute('opacity', mode === 'idle' ? '1' : '0');
+      faceSquish.setAttribute('opacity', mode === 'squish' ? '1' : '0');
+      faceSoft.setAttribute('opacity', mode === 'soft' ? '1' : '0');
+    }
+    function flashFace(mode, ms = 420) {
+      setFace(mode);
+      faceTimer = setTimeout(() => setFace('idle'), ms);
+    }
+
+    const centerPull = { active: false, pointerId: null, startX: 0, startY: 0, dx: 0, dy: 0 };
+    let centerRaf = null;
+
+    centerBall.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      const p = localPoint(stage, e);
+      centerPull.active = true; centerPull.pointerId = e.pointerId;
+      centerPull.startX = p.x; centerPull.startY = p.y; centerPull.dx = 0; centerPull.dy = 0;
+      centerBall.setPointerCapture(e.pointerId);
+      setFace('squish');
+    });
+    centerBall.addEventListener('pointermove', (e) => {
+      if (!centerPull.active || e.pointerId !== centerPull.pointerId) return;
+      e.stopPropagation();
+      const p = localPoint(stage, e);
+      const dx = p.x - centerPull.startX, dy = p.y - centerPull.startY;
+      const ln = Math.hypot(dx, dy), ratio = ln > 22 ? 22 / ln : 1;
+      centerPull.dx = dx * ratio; centerPull.dy = dy * ratio;
+      applyCenterPull();
+    });
+    function applyCenterPull() {
+      const { dx, dy } = centerPull, dist = Math.hypot(dx, dy);
+      const stretch = 1 + dist * 0.006, squash = 1 - dist * 0.0035;
+      const angle = Math.atan2(dy, dx) * 180 / Math.PI;
+      centerBall.style.transform = `translate(${dx * 0.2}px, ${dy * 0.2}px) rotate(${angle}deg) scale(${stretch}, ${squash}) rotate(${-angle}deg)`;
+    }
+    function endCenterPull(e) {
+      if (!centerPull.active) return;
+      if (e && e.pointerId !== undefined && e.pointerId !== centerPull.pointerId) return;
+      const moved = Math.hypot(centerPull.dx, centerPull.dy);
+      centerPull.active = false;
+      springCenterBack();
+      if (moved < 6) { flashFace('soft', 480); showToast('我的空间 · 用户球'); }
+    }
+    centerBall.addEventListener('pointerup', endCenterPull);
+    centerBall.addEventListener('pointercancel', endCenterPull);
+    function springCenterBack() {
+      if (centerRaf) cancelAnimationFrame(centerRaf);
+      let dx = centerPull.dx, dy = centerPull.dy, vx = 0, vy = 0;
+      function tick() {
+        vx += -dx * 0.22; vy += -dy * 0.22; vx *= 0.78; vy *= 0.78;
+        dx += vx; dy += vy;
+        centerPull.dx = dx; centerPull.dy = dy; applyCenterPull();
+        if (Math.hypot(dx, dy) > 0.4 || Math.hypot(vx, vy) > 0.4) centerRaf = requestAnimationFrame(tick);
+        else { centerPull.dx = 0; centerPull.dy = 0; centerBall.style.transform = 'translate(0,0)'; flashFace('soft', 360); }
+      }
+      requestAnimationFrame(tick);
+    }
+
+    let activeDrag = null;
+    balls.forEach(b => {
+      b.node.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        const p = localPoint(stage, e);
+        activeDrag = {
+          ball: b, pointerId: e.pointerId,
+          lastPointerAngle: Math.atan2(p.y - cy, p.x - cx),
+          startX: p.x, startY: p.y, moved: false, lastT: performance.now(),
+        };
+        b.dragging = true;
+        b.node.setPointerCapture(e.pointerId);
+        b.node.style.zIndex = 20;
+        b.scaleX = 0.94; b.scaleY = 1.06; rotVel = 0;
+      });
+      b.node.addEventListener('pointermove', (e) => {
+        if (!activeDrag || e.pointerId !== activeDrag.pointerId) return;
+        e.stopPropagation();
+        const p = localPoint(stage, e);
+        const dx = p.x - activeDrag.startX, dy = p.y - activeDrag.startY;
+        if (Math.hypot(dx, dy) > 6) activeDrag.moved = true;
+        if (!activeDrag.moved) return;
+        const now = performance.now(), dt = Math.max(1, now - activeDrag.lastT);
+        const pointerAngle = Math.atan2(p.y - cy, p.x - cx);
+        let delta = pointerAngle - activeDrag.lastPointerAngle;
+        while (delta > Math.PI) delta -= Math.PI * 2;
+        while (delta < -Math.PI) delta += Math.PI * 2;
+        ringAngle += delta; rotVel = delta / dt * 16.67;
+        const stretch = clamp(Math.abs(delta) * 0.35, 0, 0.12);
+        b.scaleX = 1 + stretch * 0.6; b.scaleY = 1 - stretch * 0.4;
+        activeDrag.lastPointerAngle = pointerAngle; activeDrag.lastT = now;
+      });
+      const endDrag = (e) => {
+        if (!activeDrag || (e && e.pointerId !== undefined && e.pointerId !== activeDrag.pointerId)) return;
+        const b = activeDrag.ball, moved = activeDrag.moved, pointerId = activeDrag.pointerId;
+        activeDrag = null;
+        b.dragging = false; b.node.style.zIndex = 5;
+        try { if (b.node.hasPointerCapture(pointerId)) b.node.releasePointerCapture(pointerId); } catch (_) {}
+        b.scaleX = 1.06; b.scaleY = 0.94;
+        clearTimeout(b.squeezeTimer);
+        b.squeezeTimer = setTimeout(() => { b.scaleX = 1; b.scaleY = 1; }, 130);
+        if (!moved) { rotVel = 0; flashFace('soft', 420); navigate(b.key); }
+      };
+      b.node.addEventListener('pointerup', endDrag);
+      b.node.addEventListener('pointercancel', endDrag);
+      onActivate(b.node, () => navigate(b.key));
+    });
+
+    const SLOT_STEP = (Math.PI * 2) / 5;
+    function loop(now) {
+      if (!active) { raf = null; return; }
+      const dt = Math.min(32, now - lastTime) / 16.67;
+      lastTime = now;
+      if (!activeDrag || !activeDrag.moved) {
+        ringAngle += rotVel * dt; rotVel *= Math.pow(0.94, dt);
+        if (Math.abs(rotVel) < 0.012) {
+          const nearest = Math.round(ringAngle / SLOT_STEP) * SLOT_STEP;
+          ringAngle += (nearest - ringAngle) * 0.14 * dt; rotVel *= 0.8;
+        }
+      }
+      const speedAbs = Math.abs(rotVel);
+      if (speedAbs > 0.08) {
+        const wobble = clamp(speedAbs * 8, 0, 5);
+        centerBall.style.transform = `rotate(${Math.sin(now * 0.02) * wobble * 0.4}deg) scale(${1 + wobble * 0.002}, ${1 - wobble * 0.002})`;
+        if (speedAbs > 0.12) setFace('squish'); else setFace('soft');
+      } else if (!centerPull.active) {
+        centerBall.style.transform = 'translate(0,0)';
+        if (speedAbs < 0.03) setFace('idle');
+      }
+      balls.forEach(b => {
+        const targetAngle = b.baseAngle + ringAngle;
+        let diff = targetAngle - b.currentAngle;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        const follow = b.dragging ? 0.65 : 0.28;
+        b.currentAngle += diff * follow * dt;
+        if (!b.dragging && speedAbs > 0.04) {
+          const lag = clamp(Math.abs(diff) * 0.25, 0, 0.09);
+          b.scaleX += (1 - lag - b.scaleX) * 0.25 * dt; b.scaleY += (1 + lag * 0.6 - b.scaleY) * 0.25 * dt;
+        } else if (!b.dragging) {
+          b.scaleX += (1 - b.scaleX) * 0.2 * dt; b.scaleY += (1 - b.scaleY) * 0.2 * dt;
+        }
+      });
+      renderBalls();
+      raf = requestAnimationFrame(loop);
+    }
+
+    window.addEventListener('resize', () => { if (!active) return; layoutCenter(); renderBalls(); });
+    api.enter = () => {
+      active = true; api.active = true;
+      layoutCenter(); renderBalls(); lastTime = performance.now();
+      if (!raf) raf = requestAnimationFrame(loop);
+    };
+    api.leave = () => { active = false; api.active = false; activeDrag = null; centerPull.active = false; };
+    return api;
+  }
+
+  /* ───────────────────────── Zayniy 页 ───────────────────────── */
+
+  function initZayniy() {
+    const stage = $('#zayniyStage');
+    const centerNode = $('#zayniyCenterNode');
+    const centerBall = $('#zayniyCenterBall');
+    const panelMask = $('#zayniyPanelMask');
+    const panelTitle = $('#zayniyPanelTitle');
+    const panelBody = $('#zayniyPanelBody');
+    const panelClose = $('#zayniyPanelClose');
+    const api = { active: false, enter() {}, leave() {} };
+    let active = false, raf = null, lastTime = performance.now();
+    let stageW = stage.clientWidth, stageH = stage.clientHeight;
+    const CENTER_R = centerBall.offsetWidth / 2;
+    const BOX_W = 128, BOX_H = 50;
+
+    const rects = $$('.orbit-node', stage).map(node => {
+      const box = $('.bubble-box', node);
+      return {
+        node, box, key: node.dataset.key, x: 0, y: 0, homeX: 0, homeY: 0,
+        vx: 0, vy: 0, scaleX: 1, scaleY: 1, dragging: false, pointerId: null,
+        offsetX: 0, offsetY: 0, moved: false, lastT: 0, bumpTimer: null,
+      };
+    });
+
+    function layout() {
+      stageW = stage.clientWidth; stageH = stage.clientHeight;
+      const cx = clamp(stageW * 0.24, CENTER_R + 20, stageW * 0.34);
+      const cy = clamp(stageH * 0.20, CENTER_R + 78, stageH * 0.28);
+      centerNode.style.transform = `translate3d(${cx - CENTER_R}px, ${cy - CENTER_R}px, 0)`;
+      const colX = cx, startY = cy + CENTER_R + 76;
+      rects.forEach((r, i) => {
+        r.homeX = clamp(colX, BOX_W / 2 + 18, stageW - BOX_W / 2 - 18);
+        r.homeY = clamp(startY + i * 96, BOX_H / 2 + 56, stageH - BOX_H / 2 - 56);
+        if (!r.x && !r.y) { r.x = r.homeX; r.y = r.homeY; }
+      });
+      renderRects();
+    }
+    function renderRects() {
+      rects.forEach(r => {
+        r.node.style.transform = `translate3d(${r.x}px, ${r.y}px, 0)`;
+        r.box.style.transform = `scale(${r.scaleX}, ${r.scaleY})`;
+      });
+    }
+
+    const centerPull = { active: false, pointerId: null, startX: 0, startY: 0, dx: 0, dy: 0 };
+    let centerRaf = null;
+    centerBall.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      const p = localPoint(stage, e);
+      centerPull.active = true; centerPull.pointerId = e.pointerId;
+      centerPull.startX = p.x; centerPull.startY = p.y; centerPull.dx = 0; centerPull.dy = 0;
+      centerBall.setPointerCapture(e.pointerId);
+    });
+    centerBall.addEventListener('pointermove', (e) => {
+      if (!centerPull.active || e.pointerId !== centerPull.pointerId) return;
+      e.stopPropagation();
+      const p = localPoint(stage, e);
+      const dx = p.x - centerPull.startX, dy = p.y - centerPull.startY;
+      const ln = Math.hypot(dx, dy), ratio = ln > 18 ? 18 / ln : 1;
+      centerPull.dx = dx * ratio; centerPull.dy = dy * ratio; applyCenterPull();
+    });
+    function applyCenterPull() {
+      const { dx, dy } = centerPull, dist = Math.hypot(dx, dy);
+      const stretch = 1 + dist * 0.006, squash = 1 - dist * 0.0035;
+      const angle = Math.atan2(dy, dx) * 180 / Math.PI;
+      centerBall.style.transform = `translate(${dx * 0.18}px, ${dy * 0.18}px) rotate(${angle}deg) scale(${stretch}, ${squash}) rotate(${-angle}deg)`;
+    }
+    function endCenterPull(e) {
+      if (!centerPull.active) return;
+      if (e && e.pointerId !== undefined && e.pointerId !== centerPull.pointerId) return;
+      centerPull.active = false; springCenterBack();
+    }
+    centerBall.addEventListener('pointerup', endCenterPull);
+    centerBall.addEventListener('pointercancel', endCenterPull);
+    function springCenterBack() {
+      if (centerRaf) cancelAnimationFrame(centerRaf);
+      let dx = centerPull.dx, dy = centerPull.dy, vx = 0, vy = 0;
+      function tick() {
+        vx += -dx * 0.22; vy += -dy * 0.22; vx *= 0.78; vy *= 0.78;
+        dx += vx; dy += vy; centerPull.dx = dx; centerPull.dy = dy; applyCenterPull();
+        if (Math.hypot(dx, dy) > 0.4 || Math.hypot(vx, vy) > 0.4) centerRaf = requestAnimationFrame(tick);
+        else { centerPull.dx = 0; centerPull.dy = 0; centerBall.style.transform = 'translate(0,0)'; }
+      }
+      centerRaf = requestAnimationFrame(tick);
+    }
+
+    let activeDrag = null;
+    const MOVE_THRESHOLD = 12;
+    const notices = {
+      notice: `
+        <div class="panel-tag">公开只读</div>
+        <div class="notice-item"><strong>建站小记</strong><br>欢迎来到 AIME。这里放着我的设定、角色和一点更新记录。</div>
+        <div class="notice-item"><strong>更新公告</strong><br>当前为个人展示版：公开区固定只读，访客自己的角色与故事保存在她自己的浏览器里。</div>
+        <div class="notice-item"><strong>使用边界</strong><br>访客不能修改站长内容，也不会上传或公开任何访客内容。</div>
+        <div class="fine-print">声明：本站为个人免费、非商业项目；不提供站内 AI 生成，不接服务器、无登录、无云同步。</div>`,
+      privacy: `
+        <div class="panel-tag">本地保存</div>
+        <div class="notice-item"><strong>只存在你的浏览器里</strong><br>你在小本子里建的角色、IF 线、故事、朋友圈、聊天、信件、心情、截图和备份，都只保存在当前设备的浏览器本地。</div>
+        <div class="notice-item"><strong>不上传、不公开</strong><br>本站没有服务器同步，也不会把你的内容上传或展示给其他访客。</div>
+        <div class="notice-item"><strong>换设备前请导出备份</strong><br>清理浏览器缓存或换设备可能丢失本地数据，建议定期导出备份文件，换设备时再导入。</div>
+        <div class="fine-print">声明：个人非商业项目；零服务器、无登录、无云同步；站内不调用 AI。</div>`,
+    };
+
+    function openPanel(key) {
+      panelTitle.textContent = key === 'notice' ? '公告与声明' : '隐私说明';
+      panelBody.innerHTML = notices[key] || '';
+      panelMask.classList.add('show');
+      panelMask.setAttribute('aria-hidden', 'false');
+      panelClose.focus({ preventScroll: true });
+    }
+    function closePanel() {
+      panelMask.classList.remove('show');
+      panelMask.setAttribute('aria-hidden', 'true');
+    }
+    function activateZayniyKey(key) {
+      if (key === 'settings') navigate('zayniy/settings');
+      else if (notices[key]) openPanel(key);
+    }
+    panelClose.addEventListener('click', closePanel);
+    panelMask.addEventListener('click', (e) => { if (e.target === panelMask) closePanel(); });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && panelMask.classList.contains('show')) closePanel();
+    });
+
+    rects.forEach(r => {
+      r.node.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        const p = localPoint(stage, e);
+        activeDrag = { rect: r, pointerId: e.pointerId, startX: p.x, startY: p.y, downTime: performance.now(), moved: false };
+        r.dragging = true; r.pointerId = e.pointerId; r.moved = false; r.lastT = performance.now();
+        r.vx = 0; r.vy = 0; r.offsetX = r.x - p.x; r.offsetY = r.y - p.y;
+        r.node.setPointerCapture(e.pointerId);
+        r.node.style.zIndex = 20;
+        r.scaleX = 0.95; r.scaleY = 1.04; renderRects();
+      });
+      r.node.addEventListener('pointermove', (e) => {
+        if (!activeDrag || e.pointerId !== activeDrag.pointerId) return;
+        e.stopPropagation();
+        const p = localPoint(stage, e);
+        if (Math.hypot(p.x - activeDrag.startX, p.y - activeDrag.startY) > MOVE_THRESHOLD) {
+          activeDrag.moved = true; r.moved = true;
+        }
+        if (!activeDrag.moved) return;
+        const now = performance.now(), dt = Math.max(1, now - r.lastT);
+        const prevX = r.x, prevY = r.y;
+        r.x = clamp(p.x + r.offsetX, BOX_W / 2 + 12, stageW - BOX_W / 2 - 12);
+        r.y = clamp(p.y + r.offsetY, BOX_H / 2 + 48, stageH - BOX_H / 2 - 48);
+        r.vx = ((r.x - prevX) / dt) * 16; r.vy = ((r.y - prevY) / dt) * 16; r.lastT = now;
+        renderRects();
+      });
+      const endDrag = (e) => {
+        if (!activeDrag || (e && e.pointerId !== undefined && e.pointerId !== activeDrag.pointerId)) return;
+        const pointerId = activeDrag.pointerId, moved = activeDrag.moved, elapsed = performance.now() - activeDrag.downTime;
+        activeDrag = null;
+        r.dragging = false; r.moved = false; r.node.style.zIndex = 5;
+        try { if (r.node.hasPointerCapture(pointerId)) r.node.releasePointerCapture(pointerId); } catch (_) {}
+        r.scaleX = 1.05; r.scaleY = 0.95;
+        clearTimeout(r.bumpTimer);
+        r.bumpTimer = setTimeout(() => { r.scaleX = 1; r.scaleY = 1; renderRects(); }, 120);
+        if (!moved && elapsed < 800) {
+          activateZayniyKey(r.key);
+        } else {
+          const maxV = 14, sp = Math.hypot(r.vx, r.vy);
+          if (sp > maxV) { r.vx = (r.vx / sp) * maxV; r.vy = (r.vy / sp) * maxV; }
+        }
+      };
+      r.node.addEventListener('pointerup', endDrag);
+      r.node.addEventListener('pointercancel', endDrag);
+      onActivate(r.node, () => activateZayniyKey(r.key));
+    });
+
+    function loop(now) {
+      if (!active) { raf = null; return; }
+      const dt = Math.min(32, now - lastTime) / 16.67;
+      lastTime = now;
+      rects.forEach(r => {
+        if (r.dragging) return;
+        r.vx += (r.homeX - r.x) * 0.04 * dt;
+        r.vy += (r.homeY - r.y) * 0.04 * dt;
+        r.vx *= 0.86; r.vy *= 0.86;
+        r.x += r.vx * dt; r.y += r.vy * dt;
+        r.scaleX += (1 - r.scaleX) * 0.2 * dt; r.scaleY += (1 - r.scaleY) * 0.2 * dt;
+      });
+      renderRects();
+      raf = requestAnimationFrame(loop);
+    }
+
+    window.addEventListener('resize', () => { if (!active) return; layout(); });
+    api.enter = () => { active = true; api.active = true; layout(); lastTime = performance.now(); if (!raf) raf = requestAnimationFrame(loop); };
+    api.leave = () => { active = false; api.active = false; activeDrag = null; centerPull.active = false; closePanel(); };
+    return api;
+  }
+
+  /* ───────────────────────── Zayniy 的设定（只读） ───────────────────────── */
+
+  const ROLE_DATA = [
+    {
+      key: 'lin', name: '林休翊', face: '^ ^',
+      cardBg: '#DCEFFF', cardShade: '#C4E3FC', cardInk: '#4E6E8C', cardInkSoft: '#7D99B3',
+      cLight: '#E8F5FF', cMain: '#CFE8FC', cShade: '#B9DCF8', cDeep: '#5E7C9B', cPaper: '#F5FAFF',
+      cLine: 'rgba(130, 165, 200, 0.22)',
+      orig: '温柔克制系。便利店夜班，记得熟客口味。话不多，但会留意你今天有没有好好吃饭。',
+      ifLine: '如果我先告白｜状态：未完\n也许某天夜班结束后，他会把多留的那份热牛奶推到我面前。',
+    },
+    {
+      key: 'qi', name: '祁修雨', face: '• ᴗ •',
+      cardBg: '#F0E8FF', cardShade: '#DCCDFB', cardInk: '#66528F', cardInkSoft: '#9280B5',
+      cLight: '#F5F0FF', cMain: '#E4D8FF', cShade: '#D1C0FB', cDeep: '#7562A3', cPaper: '#FAF7FF',
+      cLine: 'rgba(150, 130, 200, 0.20)',
+      orig: '外冷内热的雨夜来客。话少，但会留意很多细节。习惯在雨天带一把多出来的伞。',
+      ifLine: '雨停之前｜状态：未完\n如果那天我没有先走，他会不会把伞留给我，自己淋雨回去。',
+    },
+  ];
+
+  const detailView = $('#view-zayniy-detail');
+  const charName = $('#charName');
+  const charBall = $('#charBall');
+  const charFace = $('.ball-face', charBall);
+  const settingOrig = $('#settingOrig');
+  const settingIf = $('#settingIf');
+
+  function renderRoleGrid() {
+    const grid = $('#zayniyRoleGrid');
+    grid.textContent = '';
+    ROLE_DATA.forEach(role => {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'role-card';
+      card.dataset.role = role.key;
+      card.style.setProperty('--card-bg', role.cardBg);
+      card.style.setProperty('--card-shade', role.cardShade);
+      card.style.setProperty('--card-ink', role.cardInk);
+      card.style.setProperty('--card-ink-soft', role.cardInkSoft);
+      const name = document.createElement('div');
+      name.className = 'role-card-name'; name.textContent = role.name;
+      const hint = document.createElement('div');
+      hint.className = 'role-card-hint'; hint.textContent = '点开看设定';
+      card.append(name, hint);
+      card.addEventListener('click', () => navigate('zayniy/settings/' + role.key));
+      grid.appendChild(card);
+    });
+  }
+
+  function renderZayniyDetail(role) {
+    detailView.style.setProperty('--c-light', role.cLight);
+    detailView.style.setProperty('--c-main', role.cMain);
+    detailView.style.setProperty('--c-shade', role.cShade);
+    detailView.style.setProperty('--c-deep', role.cDeep);
+    detailView.style.setProperty('--c-paper', role.cPaper);
+    detailView.style.setProperty('--c-line', role.cLine);
+    detailView.style.backgroundColor = role.cPaper;
+    charName.textContent = role.name;
+    charFace.textContent = role.face;
+    settingOrig.textContent = role.orig;
+    settingIf.textContent = role.ifLine;
+    const scroller = $('.scroll-page', detailView);
+    if (scroller) detailView.scrollTop = 0;
+  }
+
+  charBall.addEventListener('click', () => {
+    if (!detailRole) return;
+    charBall.animate([
+      { transform: 'scale(1, 1)' }, { transform: 'scale(1.08, 0.92)' },
+      { transform: 'scale(0.96, 1.04)' }, { transform: 'scale(1, 1)' },
+    ], { duration: 300, easing: 'ease-out' });
+    const faces = ['^ ^', '> <', '^ ω ^', '• ᴗ •'];
+    charFace.textContent = faces[Math.floor(Math.random() * faces.length)];
+    setTimeout(() => { if (detailRole) charFace.textContent = detailRole.face; }, 450);
+  });
+  onActivate(charBall, () => charBall.click());
+
+  renderRoleGrid();
+
+  /* ───────────────────────── boot ───────────────────────── */
+
+  const initialRoute = readRouteFromLocation();
+  if (initialRoute === null) {
+    currentRoute = 'splash';
+    document.body.dataset.route = 'splash';
+    splashTimer = setTimeout(enterFromSplash, 2500);
+  } else {
+    showRoute(initialRoute);
+  }
+})();

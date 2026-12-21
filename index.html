@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#FDFBF8">
+<title>AIME</title>
+<link rel="stylesheet" href="./aime.css">
+</head>
+<body data-route="splash">
+<div id="app">
+
+  <!-- ───────────── 开屏 ───────────── -->
+  <section class="aime-view splash-view is-active" id="view-splash" data-view="splash" aria-label="AIME 开屏">
+    <div class="glow-dot d1"></div>
+    <div class="glow-dot d2"></div>
+    <div class="glow-dot d3"></div>
+    <div class="glow-dot d4"></div>
+    <div class="brand-wrap">
+      <h1 class="brand" aria-label="AIME">
+        <span>A</span><span>I</span><span>M</span><span>E</span>
+      </h1>
+      <div class="subtitle" id="subtitle" aria-label="Your private archive of AI love stories."></div>
+    </div>
+    <div class="breath-dot" aria-hidden="true"></div>
+  </section>
+
+  <!-- ───────────── 主界面 ───────────── -->
+  <section class="aime-view home-view" id="view-home" data-view="home" aria-label="AIME 主界面">
+    <main class="stage home-stage" id="homeStage">
+      <div class="top-label">AIME</div>
+
+      <div class="ball-node center-node" id="homeCenterNode" role="button" tabindex="0" aria-label="进入我的空间">
+        <div class="ball center-ball" id="homeCenterBall">
+          <svg class="face-svg" viewBox="0 0 100 60" aria-hidden="true">
+            <ellipse class="blush" cx="22" cy="40" rx="8" ry="4.5" />
+            <ellipse class="blush" cx="78" cy="40" rx="8" ry="4.5" />
+            <g id="homeFaceIdle">
+              <path class="face-path" d="M22 30 L32 18 L42 30" />
+              <path class="face-path" d="M58 30 L68 18 L78 30" />
+            </g>
+            <g id="homeFaceSquish" opacity="0">
+              <path class="face-path" d="M25 19 L36 28 L25 37" />
+              <path class="face-path" d="M75 19 L64 28 L75 37" />
+            </g>
+            <g id="homeFaceSoft" opacity="0">
+              <circle cx="32" cy="27" r="2.6" fill="#3A3530" />
+              <circle cx="68" cy="27" r="2.6" fill="#3A3530" />
+              <path class="face-path" d="M44 35 Q50 40 56 35" />
+            </g>
+          </svg>
+        </div>
+      </div>
+
+      <div class="ball-node small-node" data-key="zayniy" data-label="Zayniy" role="button" tabindex="0" aria-label="Zayniy 的公开内容">
+        <div class="ball s-zayniy"></div>
+        <div class="note">
+          <span class="note-text hand">zayniy</span>
+          <svg class="note-line" viewBox="0 0 40 6" aria-hidden="true"><path d="M2 4 C 10 1, 18 5, 27 3 S 36 3, 38 4" /></svg>
+        </div>
+      </div>
+
+      <div class="ball-node small-node" data-key="role" data-label="角色" role="button" tabindex="0" aria-label="角色">
+        <div class="ball s-role"></div>
+        <div class="note">
+          <span class="note-text">角色</span>
+          <svg class="note-line" viewBox="0 0 40 6" aria-hidden="true"><path d="M3 4 C 12 1, 20 5, 28 3 S 35 4, 37 3.5" /></svg>
+        </div>
+      </div>
+
+      <div class="ball-node small-node" data-key="settings" data-label="设置" role="button" tabindex="0" aria-label="主界面设置">
+        <div class="ball s-set"></div>
+        <div class="note">
+          <span class="note-text">设置</span>
+          <svg class="note-line" viewBox="0 0 40 6" aria-hidden="true"><path d="M2 3.5 C 11 5, 19 1.5, 28 4 S 36 3, 38 4" /></svg>
+        </div>
+      </div>
+
+      <div class="ball-node small-node" data-key="game" data-label="小游戏" role="button" tabindex="0" aria-label="小游戏（待补充）">
+        <div class="ball s-game"></div>
+        <div class="note">
+          <span class="note-text">小游戏</span>
+          <svg class="note-line" viewBox="0 0 40 6" aria-hidden="true"><path d="M3 4 C 10 2, 20 5, 29 2.5 S 36 4, 38 3.5" /></svg>
+        </div>
+      </div>
+
+      <div class="ball-node small-node" data-key="more" data-label="更多" role="button" tabindex="0" aria-label="更多（待补充）">
+        <div class="ball s-more"></div>
+        <div class="note">
+          <span class="note-text">…</span>
+          <svg class="note-line" viewBox="0 0 40 6" aria-hidden="true"><path d="M3 4 C 12 2, 21 5, 30 3 S 36 3.5, 38 4" /></svg>
+        </div>
+      </div>
+    </main>
+
+    <section class="sheet-mask" id="homeSettingsMask" aria-hidden="true" aria-label="主界面设置">
+      <div class="settings-panel" role="dialog" aria-modal="true" aria-labelledby="homeSettingsTitle">
+        <div class="panel-head">
+          <div class="panel-title" id="homeSettingsTitle">主界面设置</div>
+          <button class="panel-close" id="closeHomeSettings" type="button">收起</button>
+        </div>
+        <div class="setting-row">
+          <div class="setting-label">中间大球颜色</div>
+          <div class="color-list" id="homeCenterColors">
+            <button class="color-chip" type="button" style="background:#D6EDFF" data-color="#D6EDFF,#C4E3FC" aria-label="浅蓝"></button>
+            <button class="color-chip" type="button" style="background:#FFE0EA" data-color="#FFE0EA,#F9CCDA" aria-label="浅粉"></button>
+            <button class="color-chip" type="button" style="background:#FFF5C7" data-color="#FFF5C7,#F8E9B2" aria-label="浅黄"></button>
+            <button class="color-chip" type="button" style="background:#DCF8EE" data-color="#DCF8EE,#C4EEE1" aria-label="浅绿"></button>
+            <button class="color-chip" type="button" style="background:#EFE7FF" data-color="#EFE7FF,#DDD3FD" aria-label="浅紫"></button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <div class="setting-label">周围小球配色</div>
+          <div class="color-list" id="homeSmallPalette">
+            <button class="color-chip" type="button" style="background:#FFF5C7" data-palette="warm" aria-label="暖黄"></button>
+            <button class="color-chip" type="button" style="background:#FFE0EA" data-palette="peach" aria-label="蜜桃"></button>
+            <button class="color-chip" type="button" style="background:#DCF8EE" data-palette="mint" aria-label="薄荷"></button>
+            <button class="color-chip" type="button" style="background:#EFE7FF" data-palette="lilac" aria-label="丁香"></button>
+          </div>
+        </div>
+        <div class="panel-actions">
+          <button class="panel-btn" id="homeResetPositions" type="button">回到原位</button>
+          <button class="panel-btn primary" id="doneHomeSettings" type="button">完成</button>
+        </div>
+      </div>
+    </section>
+  </section>
+
+  <!-- ───────────── 用户界面 / 我的空间 ───────────── -->
+  <section class="aime-view space-view" id="view-space" data-view="space" aria-label="我的空间">
+    <main class="stage space-stage" id="spaceStage">
+      <a class="corner-back" href="#/home" aria-label="返回主界面">← 主界面</a>
+      <div class="top-label">AIME · 我的空间</div>
+
+      <div class="ball-node center-node" id="spaceCenterNode">
+        <div class="ball center-ball" id="spaceCenterBall">
+          <svg class="face-svg" viewBox="0 0 100 60" aria-hidden="true">
+            <ellipse class="blush" cx="22" cy="40" rx="8" ry="4.5" />
+            <ellipse class="blush" cx="78" cy="40" rx="8" ry="4.5" />
+            <g id="spaceFaceIdle">
+              <path class="face-path" d="M22 30 L32 18 L42 30" />
+              <path class="face-path" d="M58 30 L68 18 L78 30" />
+            </g>
+            <g id="spaceFaceSquish" opacity="0">
+              <path class="face-path" d="M25 19 L36 28 L25 37" />
+              <path class="face-path" d="M75 19 L64 28 L75 37" />
+            </g>
+            <g id="spaceFaceSoft" opacity="0">
+              <circle cx="32" cy="27" r="2.6" fill="#3A3530" />
+              <circle cx="68" cy="27" r="2.6" fill="#3A3530" />
+              <path class="face-path" d="M44 35 Q50 40 56 35" />
+            </g>
+          </svg>
+        </div>
+      </div>
+
+      <div class="ball-node orbit-node" data-key="mood" role="button" tabindex="0" aria-label="心情">
+        <div class="ball s-mood"></div>
+        <div class="note"><span class="note-text">心情</span><svg class="note-line" viewBox="0 0 40 6" aria-hidden="true"><path d="M2 4 C 10 1, 18 5, 27 3 S 36 3, 38 4" /></svg></div>
+      </div>
+      <div class="ball-node orbit-node" data-key="moments" role="button" tabindex="0" aria-label="朋友圈">
+        <div class="ball s-moments"></div>
+        <div class="note"><span class="note-text">朋友圈</span><svg class="note-line" viewBox="0 0 40 6" aria-hidden="true"><path d="M3 4 C 12 1, 20 5, 28 3 S 35 4, 37 3.5" /></svg></div>
+      </div>
+      <div class="ball-node orbit-node" data-key="letter" role="button" tabindex="0" aria-label="信件">
+        <div class="ball s-letter"></div>
+        <div class="note"><span class="note-text">信件</span><svg class="note-line" viewBox="0 0 40 6" aria-hidden="true"><path d="M2 3.5 C 11 5, 19 1.5, 28 4 S 36 3, 38 4" /></svg></div>
+      </div>
+      <div class="ball-node orbit-node" data-key="universe" role="button" tabindex="0" aria-label="爱宇宙">
+        <div class="ball s-universe"></div>
+        <div class="note"><span class="note-text">爱宇宙</span><svg class="note-line" viewBox="0 0 40 6" aria-hidden="true"><path d="M3 4 C 12 2, 21 5, 30 3 S 36 3.5, 38 4" /></svg></div>
+      </div>
+      <div class="ball-node orbit-node" data-key="chat" role="button" tabindex="0" aria-label="聊天">
+        <div class="ball s-chat"></div>
+        <div class="note"><span class="note-text">聊天</span><svg class="note-line" viewBox="0 0 40 6" aria-hidden="true"><path d="M3 4 C 10 2, 20 5, 29 2.5 S 36 4, 38 3.5" /></svg></div>
+      </div>
+
+      <div class="hint">拖动小球转圈 · 点开进入 · 中间可捏</div>
+    </main>
+  </section>
+
+  <!-- ───────────── Zayniy 的公开页 ───────────── -->
+  <section class="aime-view zayniy-view" id="view-zayniy" data-view="zayniy" aria-label="Zayniy">
+    <main class="stage zayniy-stage" id="zayniyStage">
+      <a class="corner-back" href="#/home" aria-label="返回主界面">← 主界面</a>
+      <div class="top-label">AIME · ZAYNIY</div>
+      <div class="sub-line">站长固定展示 · 访客只读</div>
+
+      <div class="center-node" id="zayniyCenterNode">
+        <div class="center-ball" id="zayniyCenterBall"><span class="center-name">zayniy</span></div>
+      </div>
+
+      <div class="orbit-node b-set" data-key="settings" role="button" tabindex="0" aria-label="设定">
+        <div class="bubble-box"></div>
+        <div class="note"><span class="note-text">设定</span><svg class="note-line" viewBox="0 0 40 6" aria-hidden="true"><path d="M2 4 C 10 1, 18 5, 27 3 S 36 3, 38 4" /></svg></div>
+      </div>
+      <div class="orbit-node b-notice" data-key="notice" role="button" tabindex="0" aria-label="公告">
+        <div class="bubble-box"></div>
+        <div class="note"><span class="note-text">公告</span><svg class="note-line" viewBox="0 0 40 6" aria-hidden="true"><path d="M3 4 C 12 1, 20 5, 28 3 S 35 4, 37 3.5" /></svg></div>
+      </div>
+      <div class="orbit-node b-privacy" data-key="privacy" role="button" tabindex="0" aria-label="隐私">
+        <div class="bubble-box"></div>
+        <div class="note"><span class="note-text">隐私</span><svg class="note-line" viewBox="0 0 40 6" aria-hidden="true"><path d="M2 3.5 C 11 5, 19 1.5, 28 4 S 36 3, 38 4" /></svg></div>
+      </div>
+
+      <div class="hint">拖动气泡松手归位 · 轻点进入</div>
+    </main>
+
+    <section class="sheet-mask" id="zayniyPanelMask" aria-hidden="true">
+      <div class="zayniy-panel" role="dialog" aria-modal="true" aria-labelledby="zayniyPanelTitle">
+        <div class="panel-head">
+          <div class="panel-title" id="zayniyPanelTitle">公告</div>
+          <button class="panel-close" id="zayniyPanelClose" type="button">收起</button>
+        </div>
+        <div id="zayniyPanelBody"></div>
+      </div>
+    </section>
+  </section>
+
+  <!-- ───────────── Zayniy 的设定 · 角色列表 ───────────── -->
+  <section class="aime-view scroll-view" id="view-zayniy-settings" data-view="zayniy-settings" aria-label="设定">
+    <div class="scroll-page">
+      <div class="page-inner">
+        <div class="top-row">
+          <a class="back-btn" href="#/zayniy">← Zayniy</a>
+          <span class="readonly-tag">站长内容 · 访客只读</span>
+        </div>
+        <h1 class="page-title">设定</h1>
+        <p class="page-sub">Zayniy 的角色设定 · 点开看原设定与 IF 线</p>
+        <div class="role-grid" id="zayniyRoleGrid"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────── Zayniy 的设定 · 角色详情 ───────────── -->
+  <section class="aime-view scroll-view" id="view-zayniy-detail" data-view="zayniy-detail" aria-label="角色设定">
+    <div class="scroll-page">
+      <div class="page-inner detail-wrap">
+        <div class="top-row">
+          <a class="back-btn" href="#/zayniy/settings">← 返回设定</a>
+          <span class="readonly-tag">站长内容 · 访客只读</span>
+        </div>
+        <div class="char-name" id="charName">林休翊</div>
+        <div class="char-ball" id="charBall" role="button" tabindex="0" aria-label="轻轻捏一下角色球"><span class="ball-face">^ ^</span></div>
+        <div class="diary-sheet">
+          <div class="section">
+            <div class="section-title">原设定</div>
+            <div class="diary-lines"><div class="setting-text" id="settingOrig"></div></div>
+          </div>
+          <div class="section">
+            <div class="section-title">IF 线</div>
+            <div class="diary-lines"><div class="setting-text" id="settingIf"></div></div>
+          </div>
+        </div>
+        <div class="edit-hint">Zayniy 写下的内容 · 只读</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────── 尚未安排的页面骨架 ───────────── -->
+  <section class="aime-view skeleton-view" id="view-skeleton" data-view="skeleton" aria-label="空白页面">
+    <div class="skeleton-page">
+      <div class="top-label">AIME</div>
+      <a class="corner-back" id="skeletonBack" href="#/home">← 返回</a>
+      <h1 class="skeleton-title" id="skeletonTitle">页面</h1>
+      <p class="skeleton-note">待补充</p>
+    </div>
+  </section>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<noscript><p class="noscript">这个页面需要启用 JavaScript 才能显示。</p></noscript>
+<script src="./aime.js" defer></script>
+</body>
+</html>
