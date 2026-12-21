@@ -66,12 +66,17 @@
     return center;
   }
   function normalizeScreenBg(raw, fallback) {
+    const hasSavedBg = !!raw && typeof raw === 'object';
     const bg = normalizeLook(raw, fallback);
-    const explicit = raw && typeof raw.follow === 'boolean';
+    const explicit = hasSavedBg && typeof raw.follow === 'boolean';
     const customized = !!bg.image || bg.color.toLowerCase() !== '#ffffff';
     // Older saves did not have a "follow" flag. Keep their custom page
     // backgrounds as per-page overrides instead of replacing them silently.
-    bg.follow = explicit ? raw.follow : !customized;
+    // A screen added later (no saved bg object at all) uses its default,
+    // e.g. the settings page follows the unified background from day one.
+    if (explicit) bg.follow = raw.follow;
+    else if (!hasSavedBg) bg.follow = fallback.follow !== false;
+    else bg.follow = !customized;
     return bg;
   }
   function normalize(raw) {
