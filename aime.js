@@ -37,15 +37,15 @@
   /* ───────────────────────── routes & skeleton pages ───────────────────────── */
 
   const SKELETON = {
-    role: { title: '角色', parent: 'home', parentLabel: '主界面' },
     game: { title: '小游戏', parent: 'home', parentLabel: '主界面' },
     more: { title: '更多', parent: 'home', parentLabel: '主界面' },
   };
 
-  const SIMPLE_ROUTES = new Set(['home', 'space', 'letter', 'mood', 'moments', 'chat', 'universe', 'zayniy', 'zayniy/settings']);
+  const SIMPLE_ROUTES = new Set(['home', 'space', 'letter', 'mood', 'moments', 'chat', 'universe', 'role', 'zayniy', 'zayniy/settings']);
   const DETAIL_RE = /^zayniy\/settings\/([a-z]+)$/;
   const CHAT_ROOM_RE = /^chat\/[A-Za-z0-9_-]+$/;
   const CHARACTER_ROUTE_RE = /^character\/[A-Za-z0-9_-]+$/;
+  const ROLE_DETAIL_RE = /^role\/[A-Za-z0-9_-]+$/;
   let currentRoute = 'splash';
   let homeAPI = null;
   let spaceAPI = null;
@@ -54,6 +54,7 @@
   let momentsAPI = null;
   let chatAPI = null;
   let universeAPI = null;
+  let roleAPI = null;
   let zayniyAPI = null;
   let detailRole = null;
 
@@ -62,7 +63,7 @@
     if (!raw) return null;
     if (SIMPLE_ROUTES.has(raw)) return raw;
     if (DETAIL_RE.test(raw)) return raw;
-    if (CHAT_ROOM_RE.test(raw) || CHARACTER_ROUTE_RE.test(raw)) return raw;
+    if (CHAT_ROOM_RE.test(raw) || CHARACTER_ROUTE_RE.test(raw) || ROLE_DETAIL_RE.test(raw)) return raw;
     if (SKELETON[raw]) return raw;
     return 'home';
   }
@@ -74,6 +75,8 @@
     if (route === 'mood') return 'view-mood';
     if (route === 'moments') return 'view-moments';
     if (route === 'universe') return 'view-universe';
+    if (route === 'role') return 'view-roles';
+    if (ROLE_DETAIL_RE.test(route)) return 'view-role-detail';
     if (route === 'chat' || CHAT_ROOM_RE.test(route)) return 'view-chat';
     if (CHARACTER_ROUTE_RE.test(route)) return 'view-character';
     if (route === 'zayniy') return 'view-zayniy';
@@ -99,6 +102,7 @@
     if (momentsAPI?.active) momentsAPI.leave();
     if (chatAPI?.active) chatAPI.leave();
     if (universeAPI?.active) universeAPI.leave();
+    if (roleAPI?.active) roleAPI.leave();
     if (zayniyAPI?.active) zayniyAPI.leave();
   }
 
@@ -142,6 +146,15 @@
       if (!universeAPI) universeAPI = window.AIMEUniverse.create({ navigate, showToast });
       document.title = 'AIME · 爱宇宙';
       universeAPI.enter();
+    } else if (route === 'role' || ROLE_DETAIL_RE.test(route)) {
+      if (!roleAPI) roleAPI = window.AIMERole.create({ navigate, showToast });
+      if (ROLE_DETAIL_RE.test(route)) {
+        $('#view-role-detail').classList.add('is-active');
+        roleAPI.enterDetail(route.slice('role/'.length));
+      } else {
+        $('#view-roles').classList.add('is-active');
+        roleAPI.enterList();
+      }
     } else if (route === 'chat' || CHAT_ROOM_RE.test(route)) {
       $('#view-chat').classList.add('is-active');
       if (!chatAPI) chatAPI = window.AIMEChat.create({ navigate, showToast });

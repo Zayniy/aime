@@ -761,6 +761,165 @@
     </section>
   </section>
 
+  <!-- ───────────── 我的角色：吧唧列表 ───────────── -->
+  <section class="aime-view roles-view scroll-view" id="view-roles" data-view="roles" aria-label="我的角色">
+    <div class="roles-page">
+      <a class="corner-back" href="#/home" aria-label="返回主界面">← 主界面</a>
+      <div class="top-label">AIME · 角色</div>
+      <header class="roles-head">
+        <div>
+          <div class="roles-kicker">MY CHARACTERS</div>
+          <h1>角色</h1>
+        </div>
+        <button class="roles-create-btn" id="rolesCreateBtn" type="button">＋ 新角色</button>
+      </header>
+      <p class="roles-lead">点开一颗吧唧，回到你们的故事。</p>
+      <div class="roles-grid" id="rolesGrid"></div>
+      <div class="roles-empty" id="rolesEmpty" hidden>
+        <div class="roles-empty-orb" aria-hidden="true">＋</div>
+        <p>还没有角色。</p>
+        <button class="roles-create-btn" id="rolesEmptyCreateBtn" type="button">＋ 新建一个角色</button>
+      </div>
+      <p class="roles-note">角色在这里会同步出现在聊天、朋友圈和爱宇宙。</p>
+    </div>
+  </section>
+
+  <!-- ───────────── 单个角色页 ───────────── -->
+  <section class="aime-view role-detail-view scroll-view" id="view-role-detail" data-view="role-detail" aria-label="角色详情">
+    <div class="role-detail-page">
+      <a class="corner-back" href="#/role" aria-label="返回我的角色">← 我的角色</a>
+      <div class="top-label">AIME · 角色</div>
+
+      <header class="role-hero">
+        <div class="role-hero-badge" id="roleDetailBadge" aria-hidden="true"></div>
+        <div class="role-hero-main">
+          <h1 id="roleDetailName"></h1>
+          <p id="roleDetailEnglish" hidden></p>
+          <button class="role-edit-link" id="roleEditBtn" type="button">编辑资料</button>
+        </div>
+      </header>
+
+      <button class="role-days" id="roleDaysBtn" type="button" aria-label="编辑相识日和相伴天数">
+        <span class="role-days-label">相伴</span>
+        <strong id="roleDaysCount">还没有设置</strong>
+        <span id="roleDaysMeta"></span>
+      </button>
+
+      <section class="role-block">
+        <div class="role-block-head"><h2>原设定</h2></div>
+        <button class="role-original-note" id="roleOriginalNote" type="button">
+          <span class="role-note-kicker">ORIGINAL</span>
+          <strong id="roleOriginalNoteTitle"></strong>
+          <span class="role-original-preview" id="roleOriginalPreview"></span>
+          <span class="role-note-foot"><span id="roleOriginalStoryCount"></span><span>点开这张纸 →</span></span>
+        </button>
+      </section>
+
+      <section class="role-block">
+        <div class="role-block-head">
+          <h2>IF 线</h2>
+          <button class="role-add-link" id="roleAddIfBtn" type="button">＋ 新 IF 线</button>
+        </div>
+        <div class="role-if-list" id="roleIfList"></div>
+        <p class="role-if-empty" id="roleIfEmpty">还没有 IF 线。写一条平行故事吧。</p>
+      </section>
+
+      <section class="role-block">
+        <div class="role-block-head">
+          <h2>收藏</h2>
+          <button class="role-add-link" id="roleAddFavoriteBtn" type="button">＋ 收藏截图</button>
+        </div>
+        <p class="role-block-note">看到喜欢的回答，就截下来放在这儿。</p>
+        <div class="role-favorites" id="roleFavoritesGrid"></div>
+        <p class="role-favorites-empty" id="roleFavoritesEmpty">还没有收藏的截图。</p>
+        <input type="file" id="roleFavoriteInput" accept="image/*" multiple hidden>
+      </section>
+    </div>
+
+    <!-- 编辑 / 新建角色资料 -->
+    <section class="role-sheet-mask" id="roleEditMask" aria-hidden="true">
+      <form class="role-sheet role-edit-sheet" id="roleEditForm" role="dialog" aria-modal="true" aria-labelledby="roleEditTitle">
+        <button class="letter-sheet-close" id="roleEditClose" type="button" aria-label="收起角色资料">×</button>
+        <h2 id="roleEditTitle">编辑资料</h2>
+        <div class="role-edit-avatar-row">
+          <div class="role-form-avatar" id="roleEditAvatarPreview" aria-hidden="true"></div>
+          <div class="role-edit-avatar-tools">
+            <label class="role-file-btn">选头像<input id="roleEditAvatarInput" type="file" accept="image/*" hidden></label>
+            <button class="role-clear-btn" id="roleEditAvatarClear" type="button">不用头像</button>
+          </div>
+        </div>
+        <div class="role-field-grid">
+          <label class="role-field"><span>姓名</span><input id="roleEditName" type="text" maxlength="30" placeholder="角色叫什么" autocomplete="off"></label>
+          <label class="role-field"><span>英文名</span><input id="roleEditEnglish" type="text" maxlength="40" placeholder="English name" autocomplete="off"></label>
+          <label class="role-field"><span>星座</span><input id="roleEditZodiac" type="text" maxlength="20" placeholder="例如：天秤座"></label>
+          <label class="role-field"><span>生日</span><input id="roleEditBirthday" type="text" maxlength="30" placeholder="例如：10.12"></label>
+          <label class="role-field"><span>身高</span><input id="roleEditHeight" type="text" maxlength="20" placeholder="例如：183 cm"></label>
+          <label class="role-field"><span>年龄</span><input id="roleEditAge" type="text" maxlength="20" placeholder="例如：27"></label>
+          <label class="role-field"><span>身份／关系</span><input id="roleEditIdentity" type="text" maxlength="40" placeholder="例如：夜班店员"></label>
+          <label class="role-field"><span>性格</span><input id="roleEditPersonality" type="text" maxlength="60" placeholder="例如：温柔、话少"></label>
+        </div>
+        <div class="role-field-pair">
+          <label class="role-field"><span>相识日</span><input id="roleEditMetDate" type="date"></label>
+          <label class="role-field"><span>相伴天数（可手动改）</span><input id="roleEditDaysOverride" type="number" min="0" max="99999" placeholder="留空按相识日算"></label>
+        </div>
+        <label class="role-field"><span>原设定正文</span><textarea id="roleEditOriginal" rows="5" maxlength="6000" placeholder="写下 TA 的原设定、故事背景或你想记住的话……"></textarea></label>
+        <p class="role-sheet-hint">只填相识日会自动算相伴第几天；想直接写数字，就填右边那一栏。</p>
+        <div class="role-sheet-actions">
+          <button class="letter-secondary" id="roleEditCancel" type="button">取消</button>
+          <button class="letter-primary" id="roleEditSave" type="submit">保存</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- 编辑 / 新建 IF 线 -->
+    <section class="role-sheet-mask" id="roleIfMask" aria-hidden="true">
+      <form class="role-sheet" id="roleIfForm" role="dialog" aria-modal="true" aria-labelledby="roleIfFormTitle">
+        <button class="letter-sheet-close" id="roleIfClose" type="button" aria-label="收起 IF 线">×</button>
+        <h2 id="roleIfFormTitle">新建 IF 线</h2>
+        <label class="role-field"><span>IF 线标题</span><input id="roleIfTitleInput" type="text" maxlength="60" placeholder="给这条 IF 线起个名字" autocomplete="off"></label>
+        <label class="role-field"><span>IF 线内容</span><textarea id="roleIfBodyInput" rows="8" maxlength="6000" placeholder="如果那一天……"></textarea></label>
+        <div class="role-sheet-actions">
+          <button class="role-danger-link" id="roleIfDelete" type="button">删除这条 IF 线</button>
+          <span class="role-sheet-spacer"></span>
+          <button class="letter-secondary" id="roleIfCancel" type="button">取消</button>
+          <button class="letter-primary" id="roleIfSave" type="submit">保存</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- 一张纸：原设定 / IF 线 / 故事 -->
+    <section class="role-paper-mask" id="rolePaperMask" aria-hidden="true">
+      <article class="role-paper" id="rolePaper" role="dialog" aria-modal="true" aria-labelledby="rolePaperHeading" tabindex="-1"></article>
+    </section>
+
+    <!-- 把 AI 写的故事贴回来 -->
+    <section class="role-sheet-mask role-paste-mask" id="roleStoryPasteMask" aria-hidden="true">
+      <form class="role-sheet" id="roleStoryPasteForm" role="dialog" aria-modal="true" aria-labelledby="roleStoryPasteTitle">
+        <button class="letter-sheet-close" id="roleStoryPasteClose" type="button" aria-label="收起贴回故事">×</button>
+        <h2 id="roleStoryPasteTitle">贴回故事</h2>
+        <p class="role-story-paste-context" id="roleStoryPasteContext"></p>
+        <label class="role-field"><span>把 AI 写的故事贴在这里</span><textarea id="roleStoryPasteText" rows="10" maxlength="15000" placeholder="第一行是标题，空一行后是正文……"></textarea></label>
+        <p class="role-sheet-hint">第一行会当作标题，后面都是正文。保存后会收进当前这张纸的「故事回顾」。</p>
+        <div class="role-sheet-actions">
+          <button class="letter-secondary" id="roleStoryPasteCancel" type="button">取消</button>
+          <button class="letter-primary" id="roleStoryPasteSave" type="submit">收进这张纸</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- 收藏截图查看 -->
+    <section class="role-viewer-mask" id="roleFavoriteViewerMask" aria-hidden="true">
+      <div class="role-favorite-viewer" role="dialog" aria-modal="true" aria-label="收藏的截图">
+        <button class="letter-sheet-close" id="roleFavoriteViewerClose" type="button" aria-label="收起截图">×</button>
+        <img id="roleFavoriteViewerImg" alt="收藏的截图">
+        <div class="role-favorite-viewer-foot">
+          <span id="roleFavoriteViewerDate"></span>
+          <button id="roleFavoriteViewerDelete" type="button">删除这张收藏</button>
+        </div>
+      </div>
+    </section>
+  </section>
+
   <!-- ───────────── 角色主页（从聊天头像进来） ───────────── -->
   <section class="aime-view character-view scroll-view" id="view-character" data-view="character" aria-label="角色主页">
     <div class="character-page">
@@ -792,6 +951,7 @@
 <noscript><p class="noscript">这个页面需要启用 JavaScript 才能显示。</p></noscript>
 <script src="./aime-chat.js" defer></script>
 <script src="./aime-universe.js" defer></script>
+<script src="./aime-role.js" defer></script>
 <script src="./aime.js" defer></script>
 </body>
 </html>
