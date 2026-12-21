@@ -44,14 +44,14 @@
     moments: { title: '朋友圈', parent: 'space', parentLabel: '我的空间' },
     chat: { title: '聊天', parent: 'space', parentLabel: '我的空间' },
     universe: { title: '爱宇宙', parent: 'space', parentLabel: '我的空间' },
-    letter: { title: '信件', parent: 'space', parentLabel: '我的空间' },
   };
 
-  const SIMPLE_ROUTES = new Set(['home', 'space', 'zayniy', 'zayniy/settings']);
+  const SIMPLE_ROUTES = new Set(['home', 'space', 'letter', 'zayniy', 'zayniy/settings']);
   const DETAIL_RE = /^zayniy\/settings\/([a-z]+)$/;
   let currentRoute = 'splash';
   let homeAPI = null;
   let spaceAPI = null;
+  let lettersAPI = null;
   let zayniyAPI = null;
   let detailRole = null;
 
@@ -67,6 +67,7 @@
   function routeViewId(route) {
     if (route === 'home') return 'view-home';
     if (route === 'space') return 'view-space';
+    if (route === 'letter') return 'view-letter';
     if (route === 'zayniy') return 'view-zayniy';
     if (route === 'zayniy/settings') return 'view-zayniy-settings';
     if (DETAIL_RE.test(route)) return 'view-zayniy-detail';
@@ -85,6 +86,7 @@
   function leaveModules() {
     if (homeAPI?.active) homeAPI.leave();
     if (spaceAPI?.active) spaceAPI.leave();
+    if (lettersAPI?.active) lettersAPI.leave();
     if (zayniyAPI?.active) zayniyAPI.leave();
   }
 
@@ -108,6 +110,11 @@
       if (!spaceAPI) spaceAPI = initSpace();
       spaceAPI.enter();
       document.title = 'AIME · 我的空间';
+    } else if (route === 'letter') {
+      $('#view-letter').classList.add('is-active');
+      if (!lettersAPI) lettersAPI = initLetters();
+      lettersAPI.enter();
+      document.title = 'AIME · 信件';
     } else if (route === 'zayniy') {
       $('#view-zayniy').classList.add('is-active');
       if (!zayniyAPI) zayniyAPI = initZayniy();
@@ -753,6 +760,223 @@
       if (!raf) raf = requestAnimationFrame(loop);
     };
     api.leave = () => { active = false; api.active = false; activeDrag = null; centerPull.active = false; };
+    return api;
+  }
+
+  /* ───────────────────────── 信件（站主草图 1） ───────────────────────── */
+
+  function initLetters() {
+    const view = $('#view-letter');
+    const listEl = $('#letterList');
+    const emptyEl = $('#letterEmpty');
+    const addBtn = $('#letterAdd');
+    const emptyAddBtn = $('#letterEmptyAdd');
+    const readerMask = $('#letterReaderMask');
+    const readerClose = $('#letterReaderClose');
+    const readerTo = $('#letterReaderTo');
+    const readerDate = $('#letterReaderDate');
+    const readerTitle = $('#letterReaderTitle');
+    const readerBody = $('#letterReaderBody');
+    const readerEdit = $('#letterEdit');
+    const composeMask = $('#letterComposeMask');
+    const composer = $('#letterComposer');
+    const composeClose = $('#letterComposeClose');
+    const composeCancel = $('#letterComposeCancel');
+    const composeHeading = $('#letterComposeTitle');
+    const fieldTo = $('#letterTo');
+    const fieldTitle = $('#letterTitleInput');
+    const fieldContent = $('#letterContent');
+    const STORE_KEY = 'aime.letters.v1';
+    const DEFAULT_TITLE = '未命名的信';
+    const TONES = [
+      { line: '#E4D667', seal: '#F3E993', paper: '#FFFEF3' },
+      { line: '#89C9E8', seal: '#B9E1F4', paper: '#F8FDFF' },
+      { line: '#EFA4AA', seal: '#F7C2C4', paper: '#FFF9F8' },
+      { line: '#B6A0E4', seal: '#D8C8F8', paper: '#FCF9FF' },
+      { line: '#8DD2B8', seal: '#BCEBDD', paper: '#F8FFFB' },
+    ];
+    const api = { active: false, enter() {}, leave() {} };
+    let active = false;
+    let letters = loadLetters();
+    let readingId = null;
+    let editingId = null;
+    let lastFocus = null;
+
+    function loadLetters() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(STORE_KEY) || '[]');
+        if (!Array.isArray(raw)) return [];
+        return raw.filter(l => l && typeof l.id === 'string' && typeof l.content === 'string').map((l, i) => ({
+          id: l.id,
+          title: typeof l.title === 'string' ? l.title : '',
+          to: typeof l.to === 'string' ? l.to : '',
+          content: l.content,
+          createdAt: Number(l.createdAt) || Date.now(),
+          tone: Number.isInteger(l.tone) ? l.tone : i % TONES.length,
+        }));
+      } catch (_) { return []; }
+    }
+
+    function persist() {
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(letters)); }
+      catch (_) { showToast('这封信可能没法保存，关页后会丢'); }
+    }
+
+    function dateLabel(ts) {
+      const d = new Date(ts);
+      if (Number.isNaN(d.getTime())) return '';
+      const pad = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())}`;
+    }
+
+    function titleOf(letter) { return letter.title.trim() || DEFAULT_TITLE; }
+
+    function toneOf(letter) { return TONES[((letter.tone % TONES.length) + TONES.length) % TONES.length]; }
+
+    function makeEnvelope(letter) {
+      const tone = toneOf(letter);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'envelope-card';
+      btn.dataset.id = letter.id;
+      btn.style.setProperty('--env-line', tone.line);
+      btn.style.setProperty('--env-seal', tone.seal);
+      btn.style.setProperty('--env-paper', tone.paper);
+      btn.setAttribute('aria-label', `${titleOf(letter)}，${letter.to ? '给 ' + letter.to : '未写收信人'}，${dateLabel(letter.createdAt)}，点开信纸`);
+      btn.innerHTML = `<svg class="envelope-art" viewBox="0 0 360 220" aria-hidden="true">
+        <rect class="env-outline" x="4" y="4" width="352" height="212" rx="18"></rect>
+        <path class="env-flap" d="M7 6 L180 111 L353 6"></path>
+        <circle class="env-seal" cx="180" cy="111" r="22"></circle>
+      </svg>`;
+      const cap = document.createElement('span');
+      cap.className = 'envelope-caption';
+      const t = document.createElement('span');
+      t.className = 'envelope-title'; t.textContent = titleOf(letter);
+      const m = document.createElement('span');
+      m.className = 'envelope-date';
+      m.textContent = `${letter.to ? '给 ' + letter.to : '未写收信人'} · ${dateLabel(letter.createdAt)}`;
+      cap.append(t, m);
+      btn.append(cap);
+      btn.addEventListener('click', () => openReader(letter.id));
+      return btn;
+    }
+
+    function renderList() {
+      listEl.textContent = '';
+      letters.forEach(letter => listEl.appendChild(makeEnvelope(letter)));
+      emptyEl.classList.toggle('is-hidden', letters.length > 0);
+    }
+
+    function openReader(id) {
+      const letter = letters.find(l => l.id === id);
+      if (!letter) return;
+      readingId = id;
+      lastFocus = document.activeElement;
+      const tone = toneOf(letter);
+      const reader = $('.letter-reader', readerMask);
+      reader.style.setProperty('--letter-paper', tone.paper);
+      reader.style.setProperty('--letter-accent', tone.line);
+      readerTo.textContent = letter.to ? `给 ${letter.to}` : '未写收信人';
+      readerDate.textContent = dateLabel(letter.createdAt);
+      readerTitle.textContent = titleOf(letter);
+      readerBody.textContent = letter.content;
+      readerMask.classList.add('show');
+      readerMask.setAttribute('aria-hidden', 'false');
+      readerClose.focus({ preventScroll: true });
+    }
+
+    function closeReader(restoreFocus = true) {
+      readerMask.classList.remove('show');
+      readerMask.setAttribute('aria-hidden', 'true');
+      readingId = null;
+      if (restoreFocus && lastFocus && document.contains(lastFocus)) lastFocus.focus({ preventScroll: true });
+    }
+
+    function openCompose(existing = null) {
+      editingId = existing ? existing.id : null;
+      lastFocus = document.activeElement;
+      composeHeading.textContent = existing ? '改这封信' : '写一封信';
+      fieldTo.value = existing ? existing.to : '';
+      fieldTitle.value = existing ? existing.title : '';
+      fieldContent.value = existing ? existing.content : '';
+      composeMask.classList.add('show');
+      composeMask.setAttribute('aria-hidden', 'false');
+      setTimeout(() => { fieldContent.focus({ preventScroll: true }); }, 120);
+    }
+
+    function closeCompose(restoreFocus = true) {
+      composeMask.classList.remove('show');
+      composeMask.setAttribute('aria-hidden', 'true');
+      editingId = null;
+      if (restoreFocus && lastFocus && document.contains(lastFocus)) lastFocus.focus({ preventScroll: true });
+    }
+
+    addBtn.addEventListener('click', () => openCompose());
+    emptyAddBtn.addEventListener('click', () => openCompose());
+    composeClose.addEventListener('click', () => closeCompose());
+    composeCancel.addEventListener('click', () => closeCompose());
+    composeMask.addEventListener('click', (e) => { if (e.target === composeMask) closeCompose(); });
+    readerClose.addEventListener('click', () => closeReader());
+    readerMask.addEventListener('click', (e) => { if (e.target === readerMask) closeReader(); });
+
+    readerEdit.addEventListener('click', () => {
+      const letter = letters.find(l => l.id === readingId);
+      if (!letter) return;
+      closeReader(false);
+      openCompose(letter);
+    });
+
+    composer.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const content = fieldContent.value.trim();
+      if (!content) {
+        showToast('还没写内容');
+        fieldContent.focus({ preventScroll: true });
+        return;
+      }
+      const editedId = editingId;
+      const data = { title: fieldTitle.value.trim(), to: fieldTo.value.trim(), content };
+      if (editedId) {
+        const letter = letters.find(l => l.id === editedId);
+        if (letter) Object.assign(letter, data);
+      } else {
+        letters.unshift({
+          id: 'l_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7),
+          ...data,
+          createdAt: Date.now(),
+          tone: letters.length % TONES.length,
+        });
+      }
+      persist();
+      renderList();
+      closeCompose(false);
+      if (editedId) {
+        openReader(editedId);
+        showToast('信已经改好');
+      } else {
+        showToast('信已收好');
+        const first = listEl.querySelector('.envelope-card');
+        if (first) first.focus({ preventScroll: true });
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || !active) return;
+      if (composeMask.classList.contains('show')) closeCompose();
+      else if (readerMask.classList.contains('show')) closeReader();
+    });
+
+    api.enter = () => {
+      active = true; api.active = true;
+      letters = loadLetters();
+      renderList();
+      view.scrollTop = 0;
+    };
+    api.leave = () => {
+      active = false; api.active = false;
+      closeCompose(false);
+      closeReader(false);
+    };
     return api;
   }
 

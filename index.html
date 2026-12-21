@@ -179,6 +179,57 @@
     </main>
   </section>
 
+  <!-- ───────────── 信件（站主草图 1） ───────────── -->
+  <section class="aime-view letter-view scroll-view" id="view-letter" data-view="letter" aria-label="信件">
+    <div class="letter-page">
+      <a class="corner-back" href="#/space" aria-label="返回我的空间">← 返回我的空间</a>
+      <div class="top-label">AIME · 信件</div>
+      <header class="letter-head">
+        <h1>信 件</h1>
+        <p>可上下滑动 · 点开信封 · 右下角 ＋ 写信</p>
+      </header>
+
+      <div class="letter-list" id="letterList" aria-live="polite"></div>
+      <div class="letter-empty" id="letterEmpty">
+        <p>还没有信。</p>
+        <button class="letter-empty-add" id="letterEmptyAdd" type="button">＋ 写第一封信</button>
+      </div>
+      <button class="letter-add" id="letterAdd" type="button" aria-label="添加一封信">
+        <span class="letter-add-plus" aria-hidden="true">＋</span>
+        <span class="letter-add-label">写信</span>
+      </button>
+
+      <section class="letter-sheet-mask" id="letterReaderMask" aria-hidden="true">
+        <article class="letter-reader" role="dialog" aria-modal="true" aria-labelledby="letterReaderTitle">
+          <button class="letter-sheet-close" id="letterReaderClose" type="button" aria-label="收起信纸">×</button>
+          <div class="letter-reader-top">
+            <span id="letterReaderTo"></span>
+            <span id="letterReaderDate"></span>
+          </div>
+          <h2 id="letterReaderTitle">未命名的信</h2>
+          <div class="letter-reader-body" id="letterReaderBody"></div>
+          <div class="letter-reader-actions">
+            <button id="letterEdit" type="button">编辑这封信</button>
+          </div>
+        </article>
+      </section>
+
+      <section class="letter-sheet-mask" id="letterComposeMask" aria-hidden="true">
+        <form class="letter-composer" id="letterComposer" role="dialog" aria-modal="true" aria-labelledby="letterComposeTitle">
+          <button class="letter-sheet-close" id="letterComposeClose" type="button" aria-label="收起写信">×</button>
+          <h2 id="letterComposeTitle">写一封信</h2>
+          <label class="letter-field"><span>给</span><input id="letterTo" type="text" maxlength="40" placeholder="写给谁（可不填）" autocomplete="off"></label>
+          <label class="letter-field"><span>信的名字</span><input id="letterTitleInput" type="text" maxlength="40" placeholder="可不填"></label>
+          <label class="letter-field"><span>信的内容</span><textarea id="letterContent" rows="7" maxlength="5000" placeholder="写下想说的话……"></textarea></label>
+          <div class="letter-compose-actions">
+            <button type="button" class="letter-secondary" id="letterComposeCancel">取消</button>
+            <button type="submit" class="letter-primary" id="letterSave">收好信</button>
+          </div>
+        </form>
+      </section>
+    </div>
+  </section>
+
   <!-- ───────────── Zayniy 的公开页 ───────────── -->
   <section class="aime-view zayniy-view" id="view-zayniy" data-view="zayniy" aria-label="Zayniy">
     <main class="stage zayniy-stage" id="zayniyStage">
