@@ -824,9 +824,7 @@
     const fieldTitle = $('#letterTitleInput');
     const fieldContent = $('#letterContent');
     const fieldBowColor = $('#letterBowColor');
-    const fieldHeartColor = $('#letterHeartColor');
     const bowColorName = $('#letterBowColorName');
-    const heartColorName = $('#letterHeartColorName');
     const replyMask = $('#letterReplyPasteMask');
     const replyForm = $('#letterReplyPasteForm');
     const replyClose = $('#letterReplyPasteClose');
@@ -835,7 +833,6 @@
     const replyText = $('#letterReplyText');
     const STORE_KEY = 'aime.letters.v1';
     const DEFAULT_TITLE = '未命名的信';
-    const DEFAULT_HEART = '#F3C8D1';
     const DEFAULT_BOW = '#A9B9BE';
     const BOW_NAMES = {
       '#a9b9be': '雾蓝灰', '#c4abae': '灰粉', '#a7b6a3': '灰绿',
@@ -861,7 +858,6 @@
           to: typeof l.to === 'string' ? l.to : '',
           content: l.content,
           createdAt: Number(l.createdAt) || Date.now(),
-          heartColor: hexOr(l.heartColor, DEFAULT_HEART),
           bowColor: hexOr(l.bowColor, DEFAULT_BOW),
           replies: Array.isArray(l.replies) ? l.replies.filter(r => r && typeof r.content === 'string').map((r, ri) => ({
             id: typeof r.id === 'string' ? r.id : 'r_restored_' + ri,
@@ -897,12 +893,9 @@
       return `<svg class="envelope-art" viewBox="0 0 640 392" aria-hidden="true" focusable="false">
         <g class="env-paper-base">
           <rect class="env-paper" x="4" y="4" width="632" height="384" rx="15"></rect>
-          <rect class="env-inner-line" x="13" y="13" width="614" height="366" rx="10"></rect>
-          <path class="env-fold" d="M17 374 L233 212 M623 374 L407 212"></path>
         </g>
         <g class="env-letter-peek">
           <rect class="env-letter-paper" x="118" y="77" width="404" height="272" rx="8"></rect>
-          <path class="env-letter-lines" d="M151 122 H380 M151 145 H448 M151 168 H350 M151 191 H423"></path>
         </g>
         <g class="env-flap-wrap">
           <path class="env-flap-fill" d="M4 4 L636 4 L320 219 Z"></path>
@@ -916,11 +909,6 @@
             <path class="env-bow-shine" d="M270 188 C280 186 293 191 303 199 M370 188 C360 186 347 191 337 199"></path>
             <circle class="env-bow-knot" cx="320" cy="210" r="8"></circle>
           </g>
-          <g class="env-heart" transform="translate(282 174) rotate(-2 37 35)">
-            <path class="env-heart-shape" d="M37 65 C29 58 3 38 3 22 C3 7 20 1 31 9 C33 11 36 15 37 19 C38 15 41 11 43 9 C54 1 71 7 71 22 C71 38 45 58 37 65 Z"></path>
-            <path class="env-heart-shine" d="M14 25 C16 15 25 12 31 16 C25 14 19 16 17 23 C16 27 14 29 13 28 C12 27 13 26 14 25 Z"></path>
-            <path class="env-heart-line" d="M37 56 C42 51 60 36 64 25 C66 19 64 14 60 11 C63 15 63 22 59 29 C53 41 42 51 37 56 Z"></path>
-          </g>
         </g>
         <text class="env-signature" x="42" y="345" transform="rotate(-4 86 335)">Aime</text>
       </svg>`;
@@ -931,7 +919,6 @@
       btn.type = 'button';
       btn.className = 'envelope-card';
       btn.dataset.id = letter.id;
-      btn.style.setProperty('--env-heart', letter.heartColor);
       btn.style.setProperty('--env-bow', letter.bowColor);
       btn.setAttribute('aria-label', `${titleOf(letter)}，${letter.to ? 'TO ' + letter.to : '未写收信人'}，${dateLabel(letter.createdAt)}${letter.replies.length ? '，回信 ' + letter.replies.length + ' 封' : ''}，点开信封`);
       btn.innerHTML = envelopeSvg();
@@ -1032,7 +1019,6 @@
 
     function syncColorLabels() {
       bowColorName.textContent = BOW_NAMES[fieldBowColor.value.toLowerCase()] || '自定义';
-      heartColorName.textContent = fieldHeartColor.value.toLowerCase() === DEFAULT_HEART.toLowerCase() ? '淡粉' : '自定义';
     }
 
     function openCompose(existing = null) {
@@ -1043,7 +1029,6 @@
       fieldTitle.value = existing ? existing.title : '';
       fieldContent.value = existing ? existing.content : '';
       fieldBowColor.value = existing ? existing.bowColor : DEFAULT_BOW;
-      fieldHeartColor.value = existing ? existing.heartColor : DEFAULT_HEART;
       syncColorLabels();
       composeMask.classList.add('show');
       composeMask.setAttribute('aria-hidden', 'false');
@@ -1097,9 +1082,7 @@
     }
 
     fieldBowColor.addEventListener('input', syncColorLabels);
-    fieldHeartColor.addEventListener('input', syncColorLabels);
     $('#letterBowReset').addEventListener('click', () => { fieldBowColor.value = DEFAULT_BOW; syncColorLabels(); });
-    $('#letterHeartReset').addEventListener('click', () => { fieldHeartColor.value = DEFAULT_HEART; syncColorLabels(); });
 
     addBtn.addEventListener('click', () => openCompose());
     emptyAddBtn.addEventListener('click', () => openCompose());
@@ -1148,7 +1131,7 @@
         return;
       }
       const editedId = editingId;
-      const data = { title: fieldTitle.value.trim(), to: fieldTo.value.trim(), content, heartColor: fieldHeartColor.value, bowColor: fieldBowColor.value };
+      const data = { title: fieldTitle.value.trim(), to: fieldTo.value.trim(), content, bowColor: fieldBowColor.value };
       if (editedId) {
         const letter = letters.find(l => l.id === editedId);
         if (letter) Object.assign(letter, data);
