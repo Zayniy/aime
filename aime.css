@@ -3410,3 +3410,21 @@ html.invite-locked #app { display: none !important; }
   right: max(12px, calc((100% - 760px) / 2 + 12px));
   left: max(12px, calc((100% - 760px) / 2 + 12px));
 }
+
+/* ───────────── 聊天 AI：三种方式 + 可见上下文 ───────────── */
+.chat-settings-sheet .chat-mode-switch { flex-wrap: wrap; width: fit-content; max-width: 100%; }
+.chat-field textarea { display: block; width: 100%; min-height: 154px; padding: 10px 12px; border: 1px solid #E5DACB; border-radius: 13px; background: #FFFDF9; color: #51483F; font: inherit; font-size: 12.5px; line-height: 1.7; outline: none; resize: vertical; -webkit-user-select: text; user-select: text; }
+.chat-field textarea:focus { border-color: #B4C8BA; box-shadow: 0 0 0 3px rgba(183,205,190,.17); }
+.chat-check-row { display: flex; align-items: center; gap: 8px; margin-top: 12px; color: #847667; font-size: 11px; line-height: 1.6; cursor: pointer; }
+.chat-check-row[hidden] { display: none; }
+.chat-check-row input { width: 15px; height: 15px; margin: 0; accent-color: var(--accent); }
+.chat-ai-scenario-field[hidden] { display: none; }
+.chat-ai-see { margin-top: 12px; padding: 10px 12px 11px; border: 1px solid rgba(255,255,255,.62); border-radius: 14px; background: rgba(255,255,255,.32); }
+.chat-ai-see[hidden], .chat-ai-see pre[hidden] { display: none; }
+.chat-ai-see-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.chat-ai-see-head span { color: #665A4D; font-size: 11px; letter-spacing: .04em; }
+.chat-ai-see-head button { padding: 0; border: 0; background: transparent; color: var(--accent-deep); font: inherit; font-size: 10.5px; line-height: 1.5; cursor: pointer; }
+.chat-ai-see p { margin: 6px 0 0; color: #8A7D6E; font-size: 10.5px; line-height: 1.75; }
+.chat-ai-see pre { max-height: 240px; margin: 8px 0 0; padding: 9px 10px; overflow: auto; border-radius: 10px; background: rgba(255,255,255,.5); color: #5D5144; font: 10.5px/1.65 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
+.chat-relay-box { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.chat-relay-box[hidden] { display: none; }

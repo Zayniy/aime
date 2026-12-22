@@ -200,8 +200,10 @@
         otherColor: typeof appearance.otherColor === 'string' ? appearance.otherColor : DEFAULT_APPEARANCE.otherColor,
         shape: appearance.shape === 'square' ? 'square' : 'round',
       },
-      replyMode: c.replyMode === 'api' ? 'api' : 'manual',
+      replyMode: c.replyMode === 'api' ? 'role' : (['manual', 'role', 'direct', 'relay'].includes(c.replyMode) ? c.replyMode : 'manual'),
       aiCharId: typeof c.aiCharId === 'string' ? c.aiCharId : '',
+      aiScenarioId: typeof c.aiScenarioId === 'string' ? c.aiScenarioId : '',
+      aiIncludeHistory: c.aiIncludeHistory !== false,
     };
   }
 
@@ -239,10 +241,29 @@
       const input = $('#chatInput');
       const sendBtn = $('#chatSendBtn');
       const modeManualBtn = $('#chatModeManual');
-      const modeApiBtn = $('#chatModeApi');
+      const modeRoleBtn = $('#chatModeRole');
+      const modeDirectBtn = $('#chatModeDirect');
+      const modeRelayBtn = $('#chatModeRelay');
       const modeNote = $('#chatModeNote');
       const aiReplyField = $('#chatAiReplyField');
       const aiReplyAs = $('#chatAiReplyAs');
+      const aiScenarioField = $('#chatAiScenarioField');
+      const aiScenario = $('#chatAiScenario');
+      const aiHistoryRow = $('#chatAiHistoryRow');
+      const aiIncludeHistory = $('#chatAiIncludeHistory');
+      const aiSeeBox = $('#chatAiSeeBox');
+      const aiSeeSummary = $('#chatAiSeeSummary');
+      const aiSeeToggle = $('#chatAiSeeToggle');
+      const aiSeePreview = $('#chatAiSeePreview');
+      const relayBox = $('#chatRelayBox');
+      const relayCopy = $('#chatRelayCopy');
+      const relayPaste = $('#chatRelayPaste');
+      const relayPasteMask = $('#chatRelayPasteMask');
+      const relayPasteForm = $('#chatRelayPasteForm');
+      const relayPasteClose = $('#chatRelayPasteClose');
+      const relayPasteCancel = $('#chatRelayPasteCancel');
+      const relayPasteText = $('#chatRelayPasteText');
+      const relayPasteNote = $('#chatRelayPasteNote');
       const senderPrefix = $('#chatSenderPrefix');
       const senderSuffix = $('#chatSenderSuffix');
       const stickerBtn = $('#chatStickerBtn');
@@ -331,6 +352,7 @@
       let currentConv = null;
       let currentMessages = [];
       let currentSender = 'me';
+      let replyMode = 'manual';
       let aiMode = false;
       let aiBusy = false;
       let aiRequestSeq = 0;
@@ -440,6 +462,7 @@
         if (!conv.lastPreview) return '还没有消息，点进去写第一条';
         let who = '';
         if (conv.lastSender === 'me') who = '我：';
+        else if (conv.lastSender === 'ai') who = 'AI：';
         else if (conv.lastSender === 'system') who = '';
         else who = charName(conv.lastSender, '角色') + '：';
         return who + conv.lastPreview;
@@ -578,10 +601,12 @@
       function messageSenderName(msg) {
         if (msg.sender === 'me') return me.name;
         if (msg.sender === 'char') return charName(msg.charId, msg.senderName || '角色');
+        if (msg.sender === 'ai') return msg.senderName || 'AI';
         return '系统';
       }
       function messageSenderAvatar(msg) {
         if (msg.sender === 'me') return me.avatar;
+        if (msg.sender === 'ai') return msg.senderAvatar || '';
         return charAvatar(msg.charId, msg.senderAvatar || '');
       }
       function buildMessageElement(msg) {
@@ -599,7 +624,7 @@
         const displayName = messageSenderName(msg);
         const displayAvatar = messageSenderAvatar(msg);
         const avBtn = document.createElement('button'); avBtn.type = 'button'; avBtn.className = 'chat-msg-avatar';
-        avBtn.setAttribute('aria-label', mine ? '查看我的朋友圈' : `查看${displayName}的朋友圈`);
+        avBtn.setAttribute('aria-label', mine ? '查看我的朋友圈' : (msg.charId ? `查看${displayName}的朋友圈` : displayName));
         paintAvatar(avBtn, displayName, displayAvatar, mine ? 'me' : (msg.charId || displayName));
         let clickTimer = null;
         avBtn.addEventListener('click', (e) => {
@@ -612,7 +637,8 @@
         });
         avBtn.addEventListener('dblclick', () => {
           clearTimeout(clickTimer);
-          peek(msg.charId || 'me');
+          if (msg.sender === 'char' && msg.charId) peek(msg.charId);
+          else if (msg.sender === 'me') peek('me');
         });
         const body = document.createElement('div'); body.className = 'chat-msg-body';
         if (currentConv.kind === 'group' && !mine) {
@@ -655,7 +681,7 @@
           const pending = document.createElement('div');
           pending.className = 'chat-ai-pending';
           pending.setAttribute('role', 'status');
-          pending.textContent = `正在请 ${charName(aiPending.charId, '角色')} 用 API 回复`;
+          pending.textContent = `正在请 ${aiPending.name || charName(aiPending.charId, '角色')} 用 API 回复`;
           messagesEl.append(pending);
         }
         scrollToBottom();
@@ -668,45 +694,72 @@
       function renderSenderOptions() {
         if (!currentConv) return;
         senderSelect.textContent = '';
-        if (aiMode) {
-          currentConv.charIds.forEach(id => {
-            const c = charById(id); if (!c) return;
-            const o = document.createElement('option'); o.value = id; o.textContent = c.name; senderSelect.append(o);
-          });
-          if (!currentConv.charIds.includes(currentSender)) currentSender = currentConv.charIds[0] || '';
-        } else {
-          const optMe = document.createElement('option'); optMe.value = 'me'; optMe.textContent = '我 · ' + me.name; senderSelect.append(optMe);
-          currentConv.charIds.forEach(id => {
-            const c = charById(id); if (!c) return;
-            const o = document.createElement('option'); o.value = id; o.textContent = c.name; senderSelect.append(o);
-          });
-          if (currentSender !== 'me' && !currentConv.charIds.includes(currentSender)) currentSender = 'me';
-        }
+        const optMe = document.createElement('option'); optMe.value = 'me'; optMe.textContent = '我 · ' + me.name; senderSelect.append(optMe);
+        currentConv.charIds.forEach(id => {
+          const c = charById(id); if (!c) return;
+          const o = document.createElement('option'); o.value = id; o.textContent = c.name; senderSelect.append(o);
+        });
+        if (currentSender !== 'me' && !currentConv.charIds.includes(currentSender)) currentSender = 'me';
         senderSelect.value = currentSender;
         aiReplyAs.textContent = '';
         currentConv.charIds.forEach(id => {
           const c = charById(id); if (!c) return;
           const o = document.createElement('option'); o.value = id; o.textContent = c.name; aiReplyAs.append(o);
         });
-        if (aiMode && currentConv.charIds.includes(currentSender)) aiReplyAs.value = currentSender;
+        if ((replyMode === 'role' || replyMode === 'relay') && currentConv.charIds.includes(currentSender)) aiReplyAs.value = currentSender;
+        renderAiScenarioOptions();
         syncModeUi();
+      }
+      function renderAiScenarioOptions() {
+        if (!currentConv) return;
+        aiScenario.textContent = '';
+        const c = currentConv.charIds.includes(currentSender) ? charById(currentSender) : null;
+        const ifs = c && Array.isArray(c.ifLines) ? c.ifLines : [];
+        const original = document.createElement('option'); original.value = ''; original.textContent = ifs.length ? '原设定' : '原设定（没有 IF 线）';
+        aiScenario.append(original);
+        ifs.forEach((line, index) => {
+          const option = document.createElement('option');
+          option.value = line.id || ('if_restored_' + index);
+          option.textContent = 'IF 线 · ' + (line.title || ('IF 线 ' + (index + 1)));
+          aiScenario.append(option);
+        });
+        if (!currentConv.charIds.includes(currentSender)) { aiScenario.value = ''; return; }
+        let scenarioId = currentConv.aiScenarioId || '';
+        if (scenarioId && !ifs.some(line => line.id === scenarioId)) scenarioId = '';
+        currentConv.aiScenarioId = scenarioId;
+        aiScenario.value = scenarioId;
       }
       function updateComposerText() {
         if (codeMode) input.placeholder = '粘贴代码…';
-        else if (aiMode) input.placeholder = '说点什么…（API 回复）';
+        else if (replyMode === 'role') input.placeholder = '说点什么…（按设定回复）';
+        else if (replyMode === 'direct') input.placeholder = '说点什么…（直聊 AI）';
+        else if (replyMode === 'relay') input.placeholder = '说点什么…（之后复制给外部 AI）';
         else input.placeholder = currentSender === 'me' ? `以${me.name}的身份说点什么…` : `以${senderNameChoice()}的身份说点什么…`;
       }
       function syncModeUi() {
-        modeManualBtn.setAttribute('aria-pressed', aiMode ? 'false' : 'true');
-        modeApiBtn.setAttribute('aria-pressed', aiMode ? 'true' : 'false');
-        senderPrefix.textContent = aiMode ? 'AI 以' : '以';
-        senderSuffix.textContent = aiMode ? '的身份回复' : '的身份发送';
-        senderSelect.setAttribute('aria-label', aiMode ? '选择 AI 回复的角色' : '选择这条消息的发送身份');
-        modeNote.textContent = aiMode
-          ? '你发文字后，TA 的 API 才会回。会发送当前角色资料和最近 30 条聊天；别的聊天、朋友圈和其他页面不会被读取。'
-          : '自己写你和我，不调用 AI。想看 AI 回复时再切到 API 代答。';
-        aiReplyField.hidden = !aiMode;
-        composer.classList.toggle('api-mode', aiMode);
+        modeManualBtn.setAttribute('aria-pressed', replyMode === 'manual' ? 'true' : 'false');
+        modeRoleBtn.setAttribute('aria-pressed', replyMode === 'role' ? 'true' : 'false');
+        modeDirectBtn.setAttribute('aria-pressed', replyMode === 'direct' ? 'true' : 'false');
+        modeRelayBtn.setAttribute('aria-pressed', replyMode === 'relay' ? 'true' : 'false');
+        senderPrefix.textContent = '以';
+        senderSuffix.textContent = '的身份发送';
+        senderSelect.setAttribute('aria-label', '选择这条消息的发送身份');
+        const notes = {
+          manual: '手写：你自己写你和我，不调用 AI。',
+          role: '按设定演：会把这个角色的资料、当前选中的设定和聊天记录发给 API；没选中的 IF 线和故事回顾不会发送。',
+          direct: '直聊 AI：不套角色资料，直接和 AI 聊天。会发送最近聊天记录和你的名字。',
+          relay: '外部接力：不自动调用 API。复制接力指令到别的 AI，再把回答贴回来；它会作为所选角色的新消息。',
+        };
+        modeNote.textContent = notes[replyMode] || notes.manual;
+        const needsRole = replyMode === 'role' || replyMode === 'relay';
+        aiReplyField.hidden = !needsRole;
+        aiScenarioField.hidden = !needsRole;
+        aiHistoryRow.hidden = replyMode === 'manual';
+        aiSeeBox.hidden = replyMode === 'manual';
+        relayBox.hidden = replyMode !== 'relay';
+        if (currentConv) aiIncludeHistory.checked = currentConv.aiIncludeHistory !== false;
+        composer.classList.toggle('api-mode', replyMode !== 'manual');
+        if (replyMode !== 'manual') updateAiSeeSummary();
         updateComposerText();
         updateSendBtn();
       }
@@ -722,29 +775,37 @@
         sendBtn.disabled = aiBusy || !input.value.trim();
         sendBtn.textContent = aiBusy ? '等回复…' : '发送';
         modeManualBtn.disabled = aiBusy;
-        modeApiBtn.disabled = aiBusy;
+        modeRoleBtn.disabled = aiBusy;
+        modeDirectBtn.disabled = aiBusy;
+        modeRelayBtn.disabled = aiBusy;
         senderSelect.disabled = aiBusy;
         aiReplyAs.disabled = aiBusy;
+        aiScenario.disabled = aiBusy;
+        aiIncludeHistory.disabled = aiBusy;
       }
-      async function setAiMode(on) {
-        if (!currentConv || aiBusy || on === aiMode) return;
-        if (on) {
-          if (!window.AIMEAI || !window.AIMEAI.isConfigured()) {
-            showToast('还没有配置 API 通道。先去 设置 → AI 填好地址、Key 和模型名。');
-            return;
-          }
-          if (!currentConv.charIds.length) { showToast('这段聊天里还没有角色。'); return; }
-          if (!currentConv.charIds.includes(currentSender)) currentSender = currentConv.charIds[0];
+      async function setReplyMode(nextMode) {
+        if (!currentConv || aiBusy || nextMode === replyMode) return;
+        if (!['manual', 'role', 'direct', 'relay'].includes(nextMode)) return;
+        if ((nextMode === 'role' || nextMode === 'direct') && (!window.AIMEAI || !window.AIMEAI.isConfigured())) {
+          showToast('还没有配置 API 通道。先去 设置 → AI 填好地址、Key 和模型名。');
+          return;
         }
-        aiMode = !!on;
-        if (aiMode) setCodeMode(false); else currentSender = 'me';
-        currentConv.replyMode = aiMode ? 'api' : 'manual';
-        currentConv.aiCharId = aiMode ? currentSender : '';
+        if ((nextMode === 'role' || nextMode === 'relay') && !currentConv.charIds.length) { showToast('这段聊天里还没有角色。'); return; }
+        replyMode = nextMode;
+        aiMode = replyMode === 'role' || replyMode === 'direct';
+        if (replyMode === 'role' || replyMode === 'relay') {
+          if (!currentConv.charIds.includes(currentSender)) currentSender = currentConv.charIds[0];
+          renderAiScenarioOptions();
+        } else currentSender = 'me';
+        if (replyMode !== 'manual') setCodeMode(false);
+        currentConv.replyMode = replyMode;
+        currentConv.aiCharId = (replyMode === 'role' || replyMode === 'relay') ? currentSender : '';
         try { await dbPut('conversations', currentConv); }
         catch (err) { console.error(err); }
         renderSenderOptions();
         syncModeUi();
-        showToast(aiMode ? '已切到 API 代答' : '已切回手写');
+        const labels = { manual: '手写', role: '按设定', direct: '直聊 AI', relay: '外部接力' };
+        showToast('已切到「' + labels[replyMode] + '」');
         input.focus({ preventScroll: true });
       }
       function autoGrowInput() {
@@ -766,7 +827,7 @@
         closePanels();
       }
       function snapshotSender() {
-        const isMe = currentSender === 'me' || aiMode;
+        const isMe = currentSender === 'me' || replyMode !== 'manual';
         const c = isMe ? null : charById(currentSender);
         return { sender: isMe ? 'me' : 'char', charId: isMe ? '' : currentSender, senderName: isMe ? me.name : (c ? c.name : '角色'), senderAvatar: isMe ? me.avatar : (c ? c.avatar : '') };
       }
@@ -776,39 +837,78 @@
         currentMessages.push(msg);
         currentConv.updatedAt = msg.createdAt;
         currentConv.lastPreview = previewOf(msg);
-        currentConv.lastSender = msg.sender === 'me' ? 'me' : (msg.sender === 'char' ? (msg.charId || 'char') : 'system');
+        currentConv.lastSender = msg.sender === 'me' ? 'me' : (msg.sender === 'char' ? (msg.charId || 'char') : (msg.sender === 'ai' ? 'ai' : 'system'));
         await dbPut('conversations', currentConv);
         renderMessages();
       }
+      function companionDays(c) {
+        if (c && c.daysOverride !== null && c.daysOverride !== undefined && c.daysOverride !== '') {
+          const n = Number(c.daysOverride);
+          if (Number.isFinite(n)) return Math.max(0, Math.trunc(n));
+        }
+        const m = c && typeof c.metDate === 'string' ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(c.metDate) : null;
+        if (!m) return null;
+        const start = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+        if (start.getFullYear() !== Number(m[1]) || start.getMonth() !== Number(m[2]) - 1 || start.getDate() !== Number(m[3])) return null;
+        const now = new Date();
+        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        return Math.max(1, Math.floor((today - start) / 86400000) + 1);
+      }
+      function currentScenario(c) {
+        const ifLines = c && Array.isArray(c.ifLines) ? c.ifLines : [];
+        const scenarioId = currentConv && currentConv.aiScenarioId ? currentConv.aiScenarioId : '';
+        if (scenarioId) {
+          const line = ifLines.find(x => x.id === scenarioId);
+          if (line) return { kind: 'if', title: line.title || '未命名 IF 线', body: line.body || '' };
+        }
+        return { kind: 'original', title: '原设定', body: c && typeof c.original === 'string' ? c.original : '' };
+      }
       function buildCharacterSystemPrompt(replyCharId) {
         const c = charById(replyCharId) || { name: '角色' };
+        const scenario = currentScenario(c);
         const facts = [];
         const add = (label, value) => {
-          if (typeof value === 'string' && value.trim()) facts.push(label + '：' + value.trim().slice(0, 5000));
+          if (typeof value === 'string' && value.trim()) facts.push(label + '：' + value.trim());
         };
         add('姓名', c.name); add('英文名', c.englishName); add('星座', c.zodiac); add('生日', c.birthday);
-        add('身高', c.height); add('年龄', c.age); add('身份／关系', c.identity); add('性格', c.personality);
-        add('原设定', c.original);
-        if (Array.isArray(c.ifLines) && c.ifLines.length) {
-          add('IF 线', c.ifLines.slice(0, 4).map(line => [line.title, line.body].filter(x => typeof x === 'string' && x.trim()).join('：')).filter(Boolean).join('\n').slice(0, 3500));
+        add('身高', c.height); add('年龄', c.age); add('性格', c.personality);
+        add('相识日', c.metDate);
+        const days = companionDays(c);
+        if (days !== null) add('相伴天数', '第 ' + days + ' 天');
+        if (scenario.kind === 'if') {
+          add('当前采用的 IF 线「' + scenario.title + '」', scenario.body);
+        } else {
+          add('身份／关系', c.identity);
+          add('原设定', c.original);
         }
+        const profileBudget = 14000;
+        const fullProfile = facts.join('\n');
+        const profile = fullProfile.length > profileBudget ? fullProfile.slice(0, profileBudget) + '\n（角色资料较长，后面没有放入的部分已截断）' : fullProfile;
         const inGroup = currentConv.kind === 'group';
         const groupNote = inGroup
           ? `这是群聊，成员有：${currentConv.charIds.map(id => charName(id, '角色')).join('、')}。你这次只以「${c.name}」的身份发言，其他角色的消息只作为上下文，不要替他们回复。`
           : `这是你和「${me.name}」的私聊。`;
         return [
-          `你正在 AIME 的聊天里扮演「${c.name}」。请始终以「${c.name}」的第一人称、自然口吻回复最后一条消息。`,
-          '只输出你要发送的聊天正文；不要写姓名前缀，不要写分析、规则复述或“以下是回复”之类的说明，不要替对方说话。',
+          `你正在进行沉浸式的角色扮演，扮演「${c.name}」。你就是这个角色，不要自称 AI、助手或模型。`,
+          `请始终保持角色的年龄、身份、性格、经历、说话习惯和与人相处的方式，用第一人称直接回复对方的最后一条消息。当前采用的世界线是「${scenario.kind === 'if' ? 'IF线 · ' + scenario.title : '原设定'}」，只按这一条来演，不要带入别的 IF 线。把角色资料当作已经成立的设定，不要逐条复述，也不要凭空添加矛盾的新设定；若有冲突，以最近对话里明确发生的事为准。`,
+          '只输出角色发出的聊天正文；不要写姓名前缀、分析过程、规则复述或“以下是回复”之类的说明，不要替对方说话。',
           groupNote,
-          facts.length ? '\n【角色资料】\n' + facts.join('\n') : '',
+          facts.length ? '\n【角色与当前设定】\n' + profile : '',
         ].join('\n');
       }
-      function buildAiMessages(replyCharId) {
-        const system = buildCharacterSystemPrompt(replyCharId);
+      function buildDirectSystemPrompt() {
+        return [
+          `你正在和「${me.name}」直接聊天。这段对话不扮演任何角色，也不使用角色设定。`,
+          '像自然的聊天对象一样回应，保持真诚和平等；可以有自己的想法和情绪，不必反复强调自己是 AI，被直接问到时坦诚回答即可。',
+          '只输出你要发送的聊天正文；不要写分析过程、规则复述或“以下是回复”。',
+        ].join('\n');
+      }
+      function buildHistoryMessages(includeHistory = true, group = false) {
         const history = [];
+        const source = includeHistory ? currentMessages : currentMessages.slice(-1);
         let total = 0;
-        for (let i = currentMessages.length - 1; i >= 0 && history.length < 30; i--) {
-          const m = currentMessages[i];
+        for (let i = source.length - 1; i >= 0 && history.length < 30; i--) {
+          const m = source[i];
           if (!m || m.type === 'system' || m.sender === 'system') continue;
           let content = '';
           if (m.type === 'image') content = m.sender === 'me' ? '[我发了一张图片]' : `[${messageSenderName(m)}发了一张图片]`;
@@ -817,14 +917,73 @@
           if (!content.trim()) continue;
           if (m.sender === 'me') {
             if (m.replyTo && m.replyTo.name) content = `（回复${m.replyTo.name}：${m.replyTo.preview}）\n${content}`;
-          } else if (currentConv.kind === 'group') {
+          } else if (group) {
             content = `【${messageSenderName(m)}】${content}`;
           }
           if (history.length && total + content.length > 16000) break;
           history.unshift({ role: m.sender === 'me' ? 'user' : 'assistant', content });
           total += content.length;
         }
-        return [{ role: 'system', content: system }, ...history];
+        return history;
+      }
+      function buildAiMessages(replyCharId, mode = replyMode, includeHistory = currentConv ? currentConv.aiIncludeHistory !== false : true) {
+        const system = mode === 'direct' ? buildDirectSystemPrompt() : buildCharacterSystemPrompt(replyCharId);
+        return [{ role: 'system', content: system }, ...buildHistoryMessages(includeHistory, currentConv && currentConv.kind === 'group')];
+      }
+      function buildRelayPrompt() {
+        if (!currentConv) return '';
+        const c = charById(currentSender) || { name: '角色' };
+        const context = buildAiMessages(currentSender, 'role', currentConv.aiIncludeHistory !== false);
+        const system = context[0].content;
+        const transcript = context.slice(1).map(m => (m.role === 'user' ? '【' + me.name + '】' : '【' + c.name + '】') + '\n' + m.content).join('\n\n');
+        return [
+          '我想请你接手这段角色聊天，继续扮演「' + c.name + '」。请先读完下面的角色设定和最近聊天，再只输出「' + c.name + '」接下来要发的一条聊天消息。不要解释这段指令，也不要替对方说话。',
+          '',
+          '【角色与当前设定】',
+          system,
+          '',
+          '【最近聊天】',
+          transcript || '（还没有之前的聊天）',
+          '',
+          '请以「' + c.name + '」的身份直接回复最后一条消息，只输出回复正文。',
+        ].join('\n');
+      }
+      function updateAiSeeSummary() {
+        if (!currentConv || replyMode === 'manual') return;
+        aiSeeBox.hidden = false;
+        const includeHistory = currentConv.aiIncludeHistory !== false;
+        const historyCountText = context => {
+          const history = context.slice(1);
+          const chars = history.reduce((sum, m) => sum + String(m.content || '').length, 0);
+          return includeHistory ? `最近 ${history.length} 条聊天（约 ${chars} 字）` : '只发送你下一条消息';
+        };
+        if (replyMode === 'role') {
+          const c = charById(currentSender) || {};
+          const scenario = currentScenario(c);
+          const scenarioLabel = scenario.kind === 'if' ? 'IF 线「' + scenario.title + '」' : '原设定';
+          const context = buildAiMessages(currentSender, 'role', includeHistory);
+          aiSeeSummary.textContent = '将发送：' + (c.name || '角色') + ' 的基础资料 + ' + scenarioLabel + ' + ' + historyCountText(context) + '。其它 IF 线、故事回顾、别的聊天都不会发送。';
+        } else if (replyMode === 'direct') {
+          const context = buildAiMessages('', 'direct', includeHistory);
+          aiSeeSummary.textContent = '将发送：直聊 AI（不套角色设定）+ ' + historyCountText(context) + ' + 你的名字。别的聊天、朋友圈和页面不会发送。';
+        } else if (replyMode === 'relay') {
+          aiSeeSummary.textContent = '外部接力：复制的指令里有角色设定、当前选择的 ' + (currentScenario(charById(currentSender) || {}).title || '原设定') + ' 和' + (includeHistory ? '最近的聊天' : '你下一条消息') + '；不会自动调用 API。';
+        }
+        if (!aiSeePreview.hidden) updateAiSeePreview();
+      }
+      function updateAiSeePreview() {
+        if (!currentConv || replyMode === 'manual') return;
+        let text = '';
+        if (replyMode === 'relay') text = buildRelayPrompt();
+        else {
+          const context = buildAiMessages(replyMode === 'role' ? currentSender : '', replyMode, currentConv.aiIncludeHistory !== false);
+          const assistantName = replyMode === 'direct' ? 'AI' : charName(currentSender, '角色');
+          text = context.map((m, i) => {
+            if (i === 0) return '【系统说明 / 角色设定】\n' + m.content;
+            return '【' + (m.role === 'user' ? '你' : assistantName) + '】\n' + m.content;
+          }).join('\n\n');
+        }
+        aiSeePreview.textContent = text;
       }
       async function generateAiReply() {
         if (!currentConv || !aiMode || aiBusy) return;
@@ -832,26 +991,34 @@
           showToast('API 通道还没有配置好。到 设置 → AI 填好地址、Key 和模型名。');
           return;
         }
-        const replyCharId = currentConv.charIds.includes(currentSender) ? currentSender : currentConv.charIds[0];
-        const c = charById(replyCharId);
-        if (!c) { showToast('先选一个要回复的角色。'); return; }
+        const isDirect = replyMode === 'direct';
+        const replyCharId = isDirect ? '' : (currentConv.charIds.includes(currentSender) ? currentSender : currentConv.charIds[0]);
+        const c = isDirect ? null : charById(replyCharId);
+        if (!isDirect && !c) { showToast('先选一个要回复的角色。'); return; }
         const convId = currentConv.id;
         const seq = ++aiRequestSeq;
-        aiBusy = true; aiPending = { charId: replyCharId };
+        aiBusy = true; aiPending = { charId: replyCharId, name: isDirect ? 'AI' : c.name };
         renderMessages(); updateSendBtn();
         try {
-          const messages = buildAiMessages(replyCharId);
+          const messages = buildAiMessages(replyCharId, replyMode, currentConv.aiIncludeHistory !== false);
           const raw = await window.AIMEAI.requestReply({ messages, temperature: 0.88, maxTokens: 900 });
           if (seq !== aiRequestSeq || !active || mode !== 'room' || !currentConv || currentConv.id !== convId) return;
           let text = raw.trim();
-          const namePrefix = new RegExp('^' + c.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*[：:]\\s*');
-          text = text.replace(namePrefix, '');
-          if (!text) text = raw.trim();
-          await appendMessage({
-            id: newId('msg'), conversationId: convId, sender: 'char', charId: replyCharId,
-            senderName: c.name, senderAvatar: c.avatar || '', type: 'text', text,
-            replyTo: null, createdAt: Date.now(), via: 'ai',
-          });
+          if (isDirect) {
+            await appendMessage({
+              id: newId('msg'), conversationId: convId, sender: 'ai', charId: '', senderName: 'AI', senderAvatar: '',
+              type: 'text', text, replyTo: null, createdAt: Date.now(), via: 'ai',
+            });
+          } else {
+            const namePrefix = new RegExp('^' + c.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*[：:]\\s*');
+            text = text.replace(namePrefix, '');
+            if (!text) text = raw.trim();
+            await appendMessage({
+              id: newId('msg'), conversationId: convId, sender: 'char', charId: replyCharId,
+              senderName: c.name, senderAvatar: c.avatar || '', type: 'text', text,
+              replyTo: null, createdAt: Date.now(), via: 'ai',
+            });
+          }
         } catch (err) {
           console.error('AIME AI reply failed', err);
           if (seq === aiRequestSeq) showToast(window.AIMEAI ? window.AIMEAI.describeError(err) : 'AI 没有成功回复');
@@ -868,8 +1035,8 @@
         if (aiBusy) { showToast('等这条 API 回复完再发。'); return; }
         const raw = input.value;
         if (!raw.trim()) { showToast(codeMode ? '还没粘贴代码' : '还没写内容'); return; }
-        if (aiMode && codeMode) { showToast('API 代答只接文字消息；要发代码气泡，先切回手写。'); return; }
-        if (aiMode && (!window.AIMEAI || !window.AIMEAI.isConfigured())) {
+        if (replyMode !== 'manual' && codeMode) { showToast('AI 模式只接文字消息；要发代码气泡，先切回手写。'); return; }
+        if ((replyMode === 'role' || replyMode === 'direct') && (!window.AIMEAI || !window.AIMEAI.isConfigured())) {
           showToast('API 通道还没有配置好。到 设置 → AI 填好地址、Key 和模型名。');
           return;
         }
@@ -881,7 +1048,8 @@
         try {
           await appendMessage(msg);
           input.value = ''; autoGrowInput(); setCodeMode(false); clearQuote(); updateSendBtn(); closePanels();
-          if (aiMode) await generateAiReply();
+          if (replyMode === 'role' || replyMode === 'direct') await generateAiReply();
+          else if (replyMode === 'relay') showToast('已发出。到 聊天设置 → 复制接力指令，再把外部回复贴回来。');
         } catch (err) { console.error(err); showToast('消息没有存下，再试一次'); }
       }
       async function sendImageFile(file) {
@@ -941,8 +1109,13 @@
           if (!raw) { showToast('这段聊天找不到了'); navigate('chat', { replace: true }); return; }
           currentConv = normalizeConversation(raw);
           currentMessages = (await dbMessagesFor(id)).sort((a, b) => (a.createdAt - b.createdAt) || String(a.id).localeCompare(String(b.id)));
-          aiMode = currentConv.replyMode === 'api' && !!window.AIMEAI && window.AIMEAI.isConfigured();
-          currentSender = aiMode && currentConv.charIds.includes(currentConv.aiCharId) ? currentConv.aiCharId : 'me';
+          const storedMode = currentConv.replyMode || 'manual';
+          const canApi = !!(window.AIMEAI && window.AIMEAI.isConfigured());
+          replyMode = (storedMode === 'role' || storedMode === 'direct') && !canApi ? 'manual' : storedMode;
+          aiMode = replyMode === 'role' || replyMode === 'direct';
+          currentSender = (replyMode === 'role' || replyMode === 'relay')
+            ? (currentConv.charIds.includes(currentConv.aiCharId) ? currentConv.aiCharId : (currentConv.charIds[0] || 'me'))
+            : 'me';
           listPane.hidden = true; room.hidden = false;
           applyRoomAppearance(); renderRoomHeader(); renderMessages(); renderSenderOptions(); resetComposer();
           document.title = 'AIME · ' + conversationTitle(currentConv);
@@ -1001,7 +1174,7 @@
           const last = currentMessages[currentMessages.length - 1];
           currentConv.updatedAt = last ? last.createdAt : currentConv.createdAt;
           currentConv.lastPreview = last ? previewOf(last) : '';
-          currentConv.lastSender = last ? (last.sender === 'me' ? 'me' : (last.sender === 'char' ? (last.charId || 'char') : 'system')) : '';
+          currentConv.lastSender = last ? (last.sender === 'me' ? 'me' : (last.sender === 'char' ? (last.charId || 'char') : (last.sender === 'ai' ? 'ai' : 'system'))) : '';
           await dbPut('conversations', currentConv);
           renderMessages(); showToast('消息已删除');
         } catch (err) { console.error(err); showToast('删除失败，再试一次'); }
@@ -1052,24 +1225,84 @@
         if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); sendTextMessage(); }
       });
       sendBtn.addEventListener('click', sendTextMessage);
-      modeManualBtn.addEventListener('click', () => { if (aiMode) setAiMode(false); });
-      modeApiBtn.addEventListener('click', () => { if (!aiMode) setAiMode(true); });
+      modeManualBtn.addEventListener('click', () => setReplyMode('manual'));
+      modeRoleBtn.addEventListener('click', () => setReplyMode('role'));
+      modeDirectBtn.addEventListener('click', () => setReplyMode('direct'));
+      modeRelayBtn.addEventListener('click', () => setReplyMode('relay'));
       senderSelect.addEventListener('change', () => {
         currentSender = senderSelect.value;
-        if (aiMode && currentConv) {
-          currentConv.aiCharId = currentSender;
-          dbPut('conversations', currentConv).catch(err => console.error(err));
-        }
         updateComposerText();
         input.focus({ preventScroll: true });
       });
       aiReplyAs.addEventListener('change', () => {
-        if (!aiMode || !currentConv) return;
+        if ((replyMode !== 'role' && replyMode !== 'relay') || !currentConv) return;
         currentSender = aiReplyAs.value;
         currentConv.aiCharId = currentSender;
+        currentConv.aiScenarioId = '';
+        renderAiScenarioOptions();
         senderSelect.value = currentSender;
         dbPut('conversations', currentConv).catch(err => console.error(err));
         updateComposerText();
+        updateAiSeeSummary();
+      });
+      aiScenario.addEventListener('change', () => {
+        if (!currentConv) return;
+        currentConv.aiScenarioId = aiScenario.value;
+        dbPut('conversations', currentConv).catch(err => console.error(err));
+        updateAiSeeSummary();
+      });
+      aiIncludeHistory.addEventListener('change', () => {
+        if (!currentConv) return;
+        currentConv.aiIncludeHistory = aiIncludeHistory.checked;
+        dbPut('conversations', currentConv).catch(err => console.error(err));
+        updateAiSeeSummary();
+        showToast(aiIncludeHistory.checked ? '之后的回复会带上之前的聊天' : '之后的回复只发送你新发的内容');
+      });
+      aiSeeToggle.addEventListener('click', () => {
+        const willOpen = aiSeePreview.hidden;
+        aiSeePreview.hidden = !willOpen;
+        aiSeeToggle.textContent = willOpen ? '收起' : '查看';
+        if (willOpen) updateAiSeePreview();
+      });
+      relayCopy.addEventListener('click', async () => {
+        if (!currentConv || replyMode !== 'relay') return;
+        const ok = await copyText(buildRelayPrompt());
+        showToast(ok ? '接力指令已复制，去别的 AI 软件粘贴吧' : '复制失败，再试一次');
+      });
+      relayPaste.addEventListener('click', () => {
+        if (!currentConv || replyMode !== 'relay') return;
+        const c = charById(currentSender);
+        if (!c) { showToast('先选一个要回复的角色'); return; }
+        relayPasteNote.textContent = '贴回来会以「' + c.name + '」的身份发进这段聊天。';
+        relayPasteText.value = '';
+        relayPasteMask.classList.add('show');
+        relayPasteMask.setAttribute('aria-hidden', 'false');
+        setTimeout(() => relayPasteText.focus({ preventScroll: true }), 80);
+      });
+      function closeRelayPaste() {
+        relayPasteMask.classList.remove('show');
+        relayPasteMask.setAttribute('aria-hidden', 'true');
+        relayPasteText.value = '';
+      }
+      relayPasteClose.addEventListener('click', closeRelayPaste);
+      relayPasteCancel.addEventListener('click', closeRelayPaste);
+      relayPasteMask.addEventListener('click', (e) => { if (e.target === relayPasteMask) closeRelayPaste(); });
+      relayPasteForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!currentConv || replyMode !== 'relay') return;
+        const text = relayPasteText.value.trim();
+        if (!text) { showToast('先贴回外部 AI 的回复'); relayPasteText.focus(); return; }
+        const c = charById(currentSender);
+        if (!c) { showToast('先选一个要回复的角色'); return; }
+        try {
+          await appendMessage({
+            id: newId('msg'), conversationId: currentConv.id, sender: 'char', charId: c.id,
+            senderName: c.name, senderAvatar: c.avatar || '', type: 'text', text,
+            replyTo: null, createdAt: Date.now(), via: 'relay',
+          });
+          closeRelayPaste();
+          showToast('已以 ' + c.name + ' 的身份贴回聊天');
+        } catch (err) { console.error(err); showToast('没贴上，再试一次'); }
       });
       quoteCancel.addEventListener('click', clearQuote);
       codeOff.addEventListener('click', () => { setCodeMode(false); input.focus({ preventScroll: true }); });
@@ -1443,7 +1676,7 @@
       api.enterCharacter = enterCharacter;
       api.leave = () => {
         active = false; api.active = false; mode = 'list';
-        aiRequestSeq++; aiBusy = false; aiPending = null; aiMode = false;
+        aiRequestSeq++; aiBusy = false; aiPending = null; aiMode = false; replyMode = 'manual';
         hideAllSheets(); closePanels();
         quote = null; quoteBar.hidden = true;
         currentConv = null; currentMessages = []; currentSender = 'me';

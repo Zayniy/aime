@@ -846,10 +846,23 @@
           <div class="chat-settings-label">回复方式</div>
           <div class="chat-segment chat-segment-small chat-mode-switch" role="group" aria-label="回复方式">
             <button id="chatModeManual" type="button" aria-pressed="true">手写</button>
-            <button id="chatModeApi" type="button" aria-pressed="false">API 代答</button>
+            <button id="chatModeRole" type="button" aria-pressed="false">按设定</button>
+            <button id="chatModeDirect" type="button" aria-pressed="false">直聊 AI</button>
+            <button id="chatModeRelay" type="button" aria-pressed="false">外部接力</button>
           </div>
           <label class="chat-field chat-ai-reply-field" id="chatAiReplyField" hidden><span>AI 以谁的身份回复</span><select id="chatAiReplyAs"></select></label>
-          <p class="chat-sheet-note" id="chatModeNote">手写：你自己写你和我。API 代答：角色资料和最近 30 条聊天会发给接口，由 TA 回复。</p>
+          <label class="chat-field chat-ai-scenario-field" id="chatAiScenarioField" hidden><span>当前采用的设定</span><select id="chatAiScenario"></select></label>
+          <label class="chat-check-row" id="chatAiHistoryRow" hidden><input id="chatAiIncludeHistory" type="checkbox" checked><span>带上之前的聊天（最近 30 条）</span></label>
+          <p class="chat-sheet-note" id="chatModeNote">手写：你自己写你和我，不调用 AI。</p>
+          <div class="chat-ai-see" id="chatAiSeeBox" hidden>
+            <div class="chat-ai-see-head"><span>AI 会看到什么</span><button id="chatAiSeeToggle" type="button">查看</button></div>
+            <p id="chatAiSeeSummary"></p>
+            <pre id="chatAiSeePreview" hidden></pre>
+          </div>
+          <div class="chat-relay-box" id="chatRelayBox" hidden>
+            <button class="letter-secondary" id="chatRelayCopy" type="button">复制接力指令</button>
+            <button class="letter-primary" id="chatRelayPaste" type="button">贴回外部回复</button>
+          </div>
 
           <div class="chat-settings-label">聊天外观</div>
           <div class="chat-settings-bg-row">
@@ -875,6 +888,20 @@
           <div class="chat-settings-actions">
             <button class="chat-danger-btn" id="chatSettingsDelete" type="button">删除这段聊天</button>
             <button class="letter-primary" id="chatSettingsSave" type="submit">保存设置</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- 外部 AI 回复贴回 -->
+      <section class="chat-sheet-mask" id="chatRelayPasteMask" aria-hidden="true">
+        <form class="chat-sheet" id="chatRelayPasteForm" role="dialog" aria-modal="true" aria-labelledby="chatRelayPasteTitle">
+          <button class="letter-sheet-close" id="chatRelayPasteClose" type="button" aria-label="收起贴回窗口">×</button>
+          <h2 id="chatRelayPasteTitle">贴回外部 AI 的回复</h2>
+          <p class="chat-sheet-note" id="chatRelayPasteNote">把外部 AI 的回答贴回来，会以角色身份发进这段聊天。</p>
+          <label class="chat-field"><span>外部 AI 的回复</span><textarea id="chatRelayPasteText" rows="9" maxlength="12000" placeholder="把外部 AI 回复的正文粘贴到这里…"></textarea></label>
+          <div class="chat-sheet-actions">
+            <button class="letter-secondary" id="chatRelayPasteCancel" type="button">取消</button>
+            <button class="letter-primary" id="chatRelayPasteSave" type="submit">贴回聊天</button>
           </div>
         </form>
       </section>
