@@ -22,6 +22,7 @@
   --ink-faint: color-mix(in srgb, var(--ink) 44%, transparent);
   --ink-line: color-mix(in srgb, var(--ink) 12%, transparent);
   --glass-base: #FFFFFF;
+  --role-badge-rim: #FFFFFF;
   --glass-bg: color-mix(in srgb, var(--glass-base) 52%, transparent);
   --glass-bg-soft: color-mix(in srgb, var(--glass-base) 34%, transparent);
   --glass-line: color-mix(in srgb, var(--glass-base) 62%, transparent);
@@ -2479,7 +2480,7 @@ a { color: inherit; }
   aspect-ratio: 1;
   padding: 6px;
   border-radius: 50%;
-  background: var(--glass-base);
+  background: var(--role-badge-rim);
   box-shadow: 0 0 0 1px #E5DACB, 0 18px 24px -21px rgba(92,73,50,.55), inset 0 0 0 1px color-mix(in srgb, var(--glass-base) 90%, transparent);
   transition: transform .22s ease, box-shadow .22s ease;
 }
@@ -2521,7 +2522,7 @@ a { color: inherit; }
   width: 106px;
   height: 106px;
   overflow: hidden;
-  border: 5px solid #FFFDF8;
+  border: 5px solid var(--role-badge-rim);
   border-radius: 50%;
   background-color: #E1E8E4;
   background-position: center;
@@ -3456,3 +3457,73 @@ html.invite-locked #app { display: none !important; }
   color: var(--avatar-ink);
 }
 .zayniy-view .center-ball .center-name { color: #4B6980; }
+
+/* 页面内的独立背景编辑：朋友圈 / 角色页 */
+.moments-cover-tools { position: absolute; z-index: 5; right: 14px; bottom: 13px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; max-width: calc(100% - 28px); }
+.moments-cover-tools .moments-edit-profile { position: static; right: auto; bottom: auto; }
+.roles-head-actions { display: flex; flex: none; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 7px; }
+.page-bg-mask { z-index: 80; }
+.page-bg-sheet { width: min(100%, 430px); }
+.page-bg-kicker { margin: 0 0 4px; color: var(--ink-soft); font-size: 10px; letter-spacing: .12em; }
+.page-bg-note { margin: 8px 0 0; color: var(--ink-soft); font-size: 10.5px; line-height: 1.7; }
+.page-bg-preview { display: flex; align-items: center; justify-content: center; height: 118px; margin-top: 15px; overflow: hidden; border: 1px solid var(--glass-line); border-radius: 15px; background-color: #FFFFFF; background-position: center; background-size: cover; color: var(--ink-soft); }
+.page-bg-preview span { padding: 5px 10px; border-radius: 999px; background: color-mix(in srgb, var(--glass-base) 70%, transparent); font-size: 10px; letter-spacing: .08em; }
+.page-bg-row, .page-bg-rim-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 14px; color: var(--ink); font-size: 11.5px; line-height: 1.5; }
+.page-bg-row label, .page-bg-rim-row label { font-weight: 500; letter-spacing: .04em; }
+.page-bg-row small, .page-bg-rim-row small { display: block; margin-top: 3px; color: var(--ink-soft); font-size: 10px; font-weight: 400; line-height: 1.5; }
+.page-bg-row input[type="color"], .page-bg-rim-row input[type="color"] { flex: none; width: 45px; height: 35px; padding: 0; border: 0; border-radius: 10px; background: transparent; cursor: pointer; }
+.page-bg-file-actions { display: flex; flex: none; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 7px; }
+.page-bg-file, .page-bg-link { padding: 5px 10px; border: 1px solid color-mix(in srgb, var(--glass-base) 62%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--glass-base) 40%, transparent); color: var(--ink-soft); font: inherit; font-size: 10.5px; line-height: 1.4; cursor: pointer; }
+.page-bg-link { border-color: transparent; background: transparent; padding-left: 3px; padding-right: 3px; }
+.page-bg-link:disabled { opacity: .35; cursor: default; }
+.page-bg-rim-row { padding-top: 13px; border-top: 1px dashed color-mix(in srgb, var(--ink) 16%, transparent); }
+.page-bg-rim-row[hidden] { display: none; }
+.page-bg-actions { display: flex; align-items: center; gap: 9px; margin-top: 18px; padding-top: 13px; border-top: 1px solid color-mix(in srgb, var(--ink) 10%, transparent); }
+.page-bg-actions > span { flex: 1; }
+.page-bg-actions .letter-secondary, .page-bg-actions .letter-primary { padding: 7px 14px; font-size: 11px; }
+.page-bg-actions .letter-secondary { background: transparent; }
+.page-bg-actions .page-bg-link { padding-left: 0; font-size: 10px; }
+@media (max-width: 420px) {
+  .roles-head-actions { gap: 5px; }
+  .roles-head-actions .roles-create-btn { padding-left: 10px; padding-right: 10px; font-size: 11px; }
+  .moments-cover-tools { gap: 5px; right: 10px; }
+  .moments-cover-tools .moments-edit-profile { padding: 7px 10px; font-size: 10px; }
+}
+
+/* 信件 · 纯白信纸与白信封（爱心贴纸 + 丝带蝴蝶结 + 手写 Aime） */
+.letter-reader { --letter-paper: #FFFFFF; --letter-ink: #463D32; --letter-muted: #8E8275; --letter-rule: rgba(80,65,45,.13); --letter-paper-image: none; background-color: #FFFFFF; background-image: none; }
+.letter-reader::before { display: none; }
+.letter-reader-actions { border-top-color: rgba(80,65,45,.13); }
+.envelope-card { --env-heart: #F3C8D1; --env-bow: #A9B9BE; position: relative; width: min(78vw, 318px); filter: drop-shadow(0 17px 15px rgba(72,58,44,.11)) drop-shadow(0 2px 2px rgba(72,58,44,.04)); transition: transform .25s ease, filter .25s ease; }
+.envelope-card:hover, .envelope-card:focus-visible { filter: drop-shadow(0 20px 17px rgba(72,58,44,.13)) drop-shadow(0 2px 2px rgba(72,58,44,.04)); }
+.envelope-card.is-opening { z-index: 2; }
+.envelope-art { overflow: visible; }
+.envelope-card .env-paper { fill: #FFFFFF; stroke: #D1C6B8; stroke-width: 1.35; }
+.envelope-card .env-inner-line { fill: none; stroke: #F0EAE1; stroke-width: 1.1; }
+.envelope-card .env-fold { fill: none; stroke: #D0C5B8; stroke-width: 1; opacity: .72; }
+.envelope-card .env-flap-fill { fill: #FFFFFF; }
+.envelope-card .env-flap-line { fill: none; stroke: #C2B4A4; stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round; }
+.envelope-card .env-bow-loop, .envelope-card .env-bow-tail { fill: var(--env-bow); stroke: color-mix(in srgb, var(--env-bow) 68%, #66757A); stroke-width: .8; stroke-opacity: .55; }
+.envelope-card .env-bow-fold { fill: none; stroke: color-mix(in srgb, var(--env-bow) 68%, #526268); stroke-width: 1.25; stroke-linecap: round; opacity: .45; }
+.envelope-card .env-bow-shine { fill: none; stroke: #FFFFFF; stroke-width: 1.2; stroke-linecap: round; opacity: .3; }
+.envelope-card .env-bow-knot { fill: var(--env-bow); }
+.envelope-card .env-heart-shape { fill: var(--env-heart); stroke: #FFFFFF; stroke-width: 4; filter: drop-shadow(0 2px 1.8px rgba(108,77,82,.26)); }
+.envelope-card .env-heart-shine { fill: #FFFFFF; opacity: .28; }
+.envelope-card .env-heart-line { fill: none; stroke: #FFFFFF; stroke-width: 1.2; opacity: .28; }
+.envelope-card .env-signature { fill: #8D7D6C; font-family: "Segoe Script", "Snell Roundhand", "Lucida Handwriting", "Apple Chancery", cursive; font-size: 29px; letter-spacing: -.015em; }
+.envelope-card .env-letter-peek { opacity: 0; pointer-events: none; transform: translateY(24px); transform-box: fill-box; transition: opacity .18s ease .13s, transform .48s cubic-bezier(.2,.8,.2,1) .13s; }
+.envelope-card .env-letter-paper { fill: #FFFFFF; stroke: #D8CFC2; stroke-width: 1.15; filter: drop-shadow(0 3px 4px rgba(72,58,44,.14)); }
+.envelope-card .env-letter-lines { fill: none; stroke: #D9D0C4; stroke-width: 1; opacity: .58; }
+.envelope-card .env-flap-wrap { transform-box: fill-box; transform-origin: 50% 3%; transition: transform .56s cubic-bezier(.38,.02,.28,1), opacity .3s ease .18s; }
+.envelope-card.is-opening .env-letter-peek { opacity: 1; transform: translateY(-25px); }
+.envelope-card.is-opening .env-flap-wrap { transform: perspective(900px) rotateX(-158deg); opacity: .16; }
+.envelope-card.is-opening .envelope-art { overflow: hidden; }
+@media (prefers-reduced-motion: reduce) {
+  .envelope-card .env-flap-wrap, .envelope-card .env-letter-peek { transition: none; }
+}
+.letter-color-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin-top: 5px; color: var(--ink-soft); font-size: 10px; }
+.letter-color-row input[type="color"] { flex: none; width: 34px; height: 29px; padding: 0; border: 0; border-radius: 8px; background: transparent; cursor: pointer; }
+.letter-color-row span { min-width: 34px; color: var(--ink); font-size: 10px; letter-spacing: .02em; }
+.letter-color-reset { padding: 2px 0; border: 0; border-bottom: 1px solid transparent; border-radius: 0; background: transparent; color: var(--ink-soft); font: inherit; font-size: 9.5px; cursor: pointer; }
+.letter-color-reset:hover { border-bottom-color: currentColor; color: var(--ink); }
+.letter-fixed-note { margin: 10px 1px 0; color: var(--ink-soft); font-size: 10px; line-height: 1.75; }

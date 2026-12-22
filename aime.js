@@ -88,14 +88,18 @@
     return null;
   }
 
+  function routeUrl(route) {
+    return route === 'home' ? location.pathname : '#/' + route;
+  }
+
   function navigate(route, { replace = false } = {}) {
     if (route === currentRoute) return;
-    const hash = '#/' + route;
+    const url = routeUrl(route);
     if (replace) {
       const previous = history.state && typeof history.state === 'object' ? history.state : {};
-      history.replaceState({ ...previous, aime: true, aimeRoute: route }, '', hash);
+      history.replaceState({ ...previous, aime: true, aimeRoute: route }, '', url);
     } else {
-      history.pushState({ aime: true, aimeRoute: route, aimeFrom: currentRoute }, '', hash);
+      history.pushState({ aime: true, aimeRoute: route, aimeFrom: currentRoute }, '', url);
     }
     showRoute(route);
   }
@@ -108,7 +112,7 @@
     const from = history.state && history.state.aimeFrom;
     if (from === target) { history.back(); return; }
     const state = history.state && typeof history.state === 'object' ? history.state : {};
-    history.replaceState({ aime: true, aimeRoute: target }, '', '#/' + target);
+    history.replaceState({ aime: true, aimeRoute: target }, '', routeUrl(target));
     showRoute(target);
   }
   let leavingSite = false;
@@ -262,14 +266,12 @@
 
   function syncFromLocation() {
     const route = readRouteFromLocation();
-    if (route === null) {
-      if (currentRoute !== 'splash') {
-        history.replaceState({ aime: true, aimeRoute: 'home' }, '', '#/home');
-        showRoute('home');
-      }
-      return;
+    const target = route === null ? 'home' : route;
+    showRoute(target);
+    if (target === 'home' && (location.hash || location.search)) {
+      const previous = history.state && typeof history.state === 'object' ? history.state : {};
+      history.replaceState({ ...previous, aime: true, aimeRoute: 'home' }, '', routeUrl('home'));
     }
-    showRoute(route);
   }
 
   window.addEventListener('popstate', syncFromLocation);
@@ -808,13 +810,6 @@
     const readerBody = $('#letterReaderBody');
     const readerFrom = $('#letterReaderFrom');
     const readerEdit = $('#letterEdit');
-    const readerPaperToggle = $('#letterPaperToggle');
-    const readerPaperTools = $('#letterPaperTools');
-    const readerPaperPresets = $('#letterPaperPresets');
-    const readerPaperColor = $('#letterPaperColor');
-    const readerPaperPatterns = $('#letterPaperPatterns');
-    const readerPaperImageInput = $('#letterPaperImageInput');
-    const readerPaperImageClear = $('#letterPaperImageClear');
     const readerCopyReply = $('#letterCopyReply');
     const readerPasteReply = $('#letterPasteReply');
     const readerReplies = $('#letterReplies');
@@ -828,8 +823,10 @@
     const fieldTo = $('#letterTo');
     const fieldTitle = $('#letterTitleInput');
     const fieldContent = $('#letterContent');
-    const toneChoices = $('#letterToneChoices');
-    const envStyles = $('#letterEnvStyles');
+    const fieldBowColor = $('#letterBowColor');
+    const fieldHeartColor = $('#letterHeartColor');
+    const bowColorName = $('#letterBowColorName');
+    const heartColorName = $('#letterHeartColorName');
     const replyMask = $('#letterReplyPasteMask');
     const replyForm = $('#letterReplyPasteForm');
     const replyClose = $('#letterReplyPasteClose');
@@ -838,54 +835,40 @@
     const replyText = $('#letterReplyText');
     const STORE_KEY = 'aime.letters.v1';
     const DEFAULT_TITLE = '未命名的信';
-    const TONES = [
-      { label: '燕麦', line: '#B7A584', seal: '#D4C4A4', paper: '#FBF7EC' },
-      { label: '雾蓝', line: '#95B0BC', seal: '#BFD1D8', paper: '#F5FAFA' },
-      { label: '灰粉', line: '#C79EA1', seal: '#E2C8C5', paper: '#FCF5F2' },
-      { label: '紫藤', line: '#A99BC0', seal: '#D0C4DF', paper: '#F9F6FB' },
-      { label: '鼠尾草', line: '#9CB3A3', seal: '#C7D6CA', paper: '#F5F9F4' },
-    ];
-    const PAPER_PRESETS = ['#FBF7EC', '#FFFDF8', '#F4F8FA', '#FBF4F1', '#F5F8F1'];
-    const PATTERNS = ['plain', 'lines', 'grid'];
-    const ENVELOPE_STYLES = ['fold', 'seal', 'plain'];
+    const DEFAULT_HEART = '#F3C8D1';
+    const DEFAULT_BOW = '#A9B9BE';
+    const BOW_NAMES = {
+      '#a9b9be': '雾蓝灰', '#c4abae': '灰粉', '#a7b6a3': '灰绿',
+      '#b8aa9c': '燕麦', '#b0a6bd': '灰紫',
+    };
     const api = { active: false, enter() {}, leave() {} };
     let active = false;
     let letters = loadLetters();
     let readingId = null;
     let editingId = null;
     let lastFocus = null;
-    let paperToolsOpen = false;
-    let composeTone = 0;
-    let composeEnvStyle = 'fold';
-    let toneButtons = [];
-    let envStyleButtons = [];
-    let paperPresetButtons = [];
-    let patternButtons = [];
+    let openingTimer = 0;
+    let openingId = '';
 
     function loadLetters() {
       try {
         const raw = JSON.parse(localStorage.getItem(STORE_KEY) || '[]');
         if (!Array.isArray(raw)) return [];
-        return raw.filter(l => l && typeof l.id === 'string' && typeof l.content === 'string').map((l, i) => {
-          const tone = Number.isInteger(l.tone) ? ((l.tone % TONES.length) + TONES.length) % TONES.length : i % TONES.length;
-          return {
-            id: l.id,
-            title: typeof l.title === 'string' ? l.title : '',
-            to: typeof l.to === 'string' ? l.to : '',
-            content: l.content,
-            createdAt: Number(l.createdAt) || Date.now(),
-            tone,
-            envStyle: ENVELOPE_STYLES.includes(l.envStyle) ? l.envStyle : 'fold',
-            paperColor: /^#[0-9a-f]{6}$/i.test(l.paperColor || '') ? l.paperColor.toLowerCase() : TONES[tone].paper,
-            paperImage: typeof l.paperImage === 'string' && l.paperImage.startsWith('data:image/') ? l.paperImage : '',
-            paperPattern: PATTERNS.includes(l.paperPattern) ? l.paperPattern : 'plain',
-            replies: Array.isArray(l.replies) ? l.replies.filter(r => r && typeof r.content === 'string').map((r, ri) => ({
-              id: typeof r.id === 'string' ? r.id : 'r_restored_' + ri,
-              content: r.content,
-              createdAt: Number(r.createdAt) || Date.now(),
-            })) : [],
-          };
-        });
+        const hexOr = (value, fallback) => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : fallback;
+        return raw.filter(l => l && typeof l.id === 'string' && typeof l.content === 'string').map((l, i) => ({
+          id: l.id,
+          title: typeof l.title === 'string' ? l.title : '',
+          to: typeof l.to === 'string' ? l.to : '',
+          content: l.content,
+          createdAt: Number(l.createdAt) || Date.now(),
+          heartColor: hexOr(l.heartColor, DEFAULT_HEART),
+          bowColor: hexOr(l.bowColor, DEFAULT_BOW),
+          replies: Array.isArray(l.replies) ? l.replies.filter(r => r && typeof r.content === 'string').map((r, ri) => ({
+            id: typeof r.id === 'string' ? r.id : 'r_restored_' + ri,
+            content: r.content,
+            createdAt: Number(r.createdAt) || Date.now(),
+          })) : [],
+        }));
       } catch (_) { return []; }
     }
 
@@ -902,8 +885,6 @@
 
     function titleOf(letter) { return letter.title.trim() || DEFAULT_TITLE; }
 
-    function toneOf(letter) { return TONES[((letter.tone % TONES.length) + TONES.length) % TONES.length]; }
-
     function newId(prefix) { return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7); }
     function myName() {
       try {
@@ -912,46 +893,48 @@
         return name || '我';
       } catch (_) { return '我'; }
     }
-    function inkForPaper(value) {
-      const m = /^#([0-9a-f]{6})$/i.exec(value || '');
-      let average = 245;
-      if (m) {
-        const n = parseInt(m[1], 16);
-        average = (((n >> 16) & 255) + ((n >> 8) & 255) + (n & 255)) / 3;
-      }
-      if (average < 112) return { ink: '#F6F0E4', muted: 'rgba(246,240,228,.7)', rule: 'rgba(246,240,228,.22)' };
-      return { ink: '#463D32', muted: '#8D7F70', rule: 'rgba(80,65,45,.16)' };
-    }
-
-    function envelopeSvg(style) {
-      const seal = style === 'seal'
-        ? '<circle class="env-seal" cx="180" cy="110" r="20"></circle><circle class="env-seal-core" cx="180" cy="110" r="4.5"></circle>'
-        : style === 'fold'
-          ? '<circle class="env-seal" cx="180" cy="110" r="10"></circle>'
-          : '';
-      const flap = style === 'plain'
-        ? '<path class="env-flap" d="M30 20 L180 113 L330 20"></path>'
-        : '<path class="env-flap" d="M24 16 L180 110 L336 16"></path>';
-      return `<svg class="envelope-art" viewBox="0 0 360 220" aria-hidden="true">
-        <rect class="env-outline" x="4" y="4" width="352" height="212" rx="7"></rect>
-        ${flap}
-        ${seal}
-        <path class="env-address" d="M30 170 H145 M30 183 H112"></path>
+    function envelopeSvg() {
+      return `<svg class="envelope-art" viewBox="0 0 640 392" aria-hidden="true" focusable="false">
+        <g class="env-paper-base">
+          <rect class="env-paper" x="4" y="4" width="632" height="384" rx="15"></rect>
+          <rect class="env-inner-line" x="13" y="13" width="614" height="366" rx="10"></rect>
+          <path class="env-fold" d="M17 374 L233 212 M623 374 L407 212"></path>
+        </g>
+        <g class="env-letter-peek">
+          <rect class="env-letter-paper" x="118" y="77" width="404" height="272" rx="8"></rect>
+          <path class="env-letter-lines" d="M151 122 H380 M151 145 H448 M151 168 H350 M151 191 H423"></path>
+        </g>
+        <g class="env-flap-wrap">
+          <path class="env-flap-fill" d="M4 4 L636 4 L320 219 Z"></path>
+          <path class="env-flap-line" d="M4 4 L320 219 L636 4"></path>
+          <g class="env-bow">
+            <path class="env-bow-tail" d="M313 214 C301 239 289 264 276 286 L290 284 L296 300 C310 276 319 252 326 226 Z"></path>
+            <path class="env-bow-tail" d="M327 214 C339 239 351 264 364 286 L350 284 L344 300 C330 276 321 252 314 226 Z"></path>
+            <path class="env-bow-loop" d="M320 210 C300 186 266 168 250 180 C237 191 241 216 255 229 C272 244 300 229 321 216 Z"></path>
+            <path class="env-bow-loop" d="M320 210 C340 186 374 168 390 180 C403 191 399 216 385 229 C368 244 340 229 319 216 Z"></path>
+            <path class="env-bow-fold" d="M319 210 C300 203 280 191 263 183 M321 210 C340 203 360 191 377 183"></path>
+            <path class="env-bow-shine" d="M270 188 C280 186 293 191 303 199 M370 188 C360 186 347 191 337 199"></path>
+            <circle class="env-bow-knot" cx="320" cy="210" r="8"></circle>
+          </g>
+          <g class="env-heart" transform="translate(282 174) rotate(-2 37 35)">
+            <path class="env-heart-shape" d="M37 65 C29 58 3 38 3 22 C3 7 20 1 31 9 C33 11 36 15 37 19 C38 15 41 11 43 9 C54 1 71 7 71 22 C71 38 45 58 37 65 Z"></path>
+            <path class="env-heart-shine" d="M14 25 C16 15 25 12 31 16 C25 14 19 16 17 23 C16 27 14 29 13 28 C12 27 13 26 14 25 Z"></path>
+            <path class="env-heart-line" d="M37 56 C42 51 60 36 64 25 C66 19 64 14 60 11 C63 15 63 22 59 29 C53 41 42 51 37 56 Z"></path>
+          </g>
+        </g>
+        <text class="env-signature" x="42" y="345" transform="rotate(-4 86 335)">Aime</text>
       </svg>`;
     }
 
     function makeEnvelope(letter) {
-      const tone = toneOf(letter);
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'envelope-card';
       btn.dataset.id = letter.id;
-      btn.dataset.envStyle = letter.envStyle;
-      btn.style.setProperty('--env-line', tone.line);
-      btn.style.setProperty('--env-seal', tone.seal);
-      btn.style.setProperty('--env-paper', tone.paper);
-      btn.setAttribute('aria-label', `${titleOf(letter)}，${letter.to ? 'TO ' + letter.to : '未写收信人'}，${dateLabel(letter.createdAt)}${letter.replies.length ? '，回信 ' + letter.replies.length + ' 封' : ''}，点开信纸`);
-      btn.innerHTML = envelopeSvg(letter.envStyle);
+      btn.style.setProperty('--env-heart', letter.heartColor);
+      btn.style.setProperty('--env-bow', letter.bowColor);
+      btn.setAttribute('aria-label', `${titleOf(letter)}，${letter.to ? 'TO ' + letter.to : '未写收信人'}，${dateLabel(letter.createdAt)}${letter.replies.length ? '，回信 ' + letter.replies.length + ' 封' : ''}，点开信封`);
+      btn.innerHTML = envelopeSvg();
       const cap = document.createElement('span');
       cap.className = 'envelope-caption';
       const t = document.createElement('span');
@@ -961,7 +944,7 @@
       m.textContent = `${letter.to ? 'TO ' + letter.to : '未写收信人'} · ${dateLabel(letter.createdAt)}${letter.replies.length ? ' · 回信 ' + letter.replies.length : ''}`;
       cap.append(t, m);
       btn.append(cap);
-      btn.addEventListener('click', () => openReader(letter.id));
+      btn.addEventListener('click', () => beginEnvelopeOpen(btn, letter.id));
       return btn;
     }
 
@@ -971,27 +954,27 @@
       emptyEl.classList.toggle('is-hidden', letters.length > 0);
     }
 
-    function applyPaper(letter) {
-      const ink = inkForPaper(letter.paperColor);
-      reader.style.setProperty('--letter-paper', letter.paperColor);
-      reader.style.setProperty('--letter-ink', ink.ink);
-      reader.style.setProperty('--letter-muted', ink.muted);
-      reader.style.setProperty('--letter-rule', ink.rule);
-      reader.style.setProperty('--letter-paper-image', letter.paperImage ? `url("${letter.paperImage}")` : 'none');
-      reader.dataset.pattern = letter.paperPattern;
+    function cancelEnvelopeOpen() {
+      clearTimeout(openingTimer);
+      openingTimer = 0;
+      openingId = '';
+      $$('.envelope-card.is-opening', listEl).forEach(btn => btn.classList.remove('is-opening'));
     }
 
-    function syncPaperTools(letter) {
-      readerPaperColor.value = letter.paperColor;
-      paperPresetButtons.forEach(btn => btn.setAttribute('aria-pressed', btn.dataset.paperPreset.toLowerCase() === letter.paperColor.toLowerCase() ? 'true' : 'false'));
-      patternButtons.forEach(btn => btn.setAttribute('aria-pressed', btn.dataset.pattern === letter.paperPattern ? 'true' : 'false'));
-      readerPaperImageClear.disabled = !letter.paperImage;
-    }
-
-    function setPaperTools(open) {
-      paperToolsOpen = !!open;
-      readerPaperTools.hidden = !paperToolsOpen;
-      readerPaperToggle.setAttribute('aria-expanded', String(paperToolsOpen));
+    function beginEnvelopeOpen(button, id) {
+      if (openingTimer || readerMask.classList.contains('show')) return;
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        openReader(id, button);
+        return;
+      }
+      openingId = id;
+      button.classList.add('is-opening');
+      openingTimer = setTimeout(() => {
+        openingTimer = 0;
+        openingId = '';
+        openReader(id, button);
+        setTimeout(() => button.classList.remove('is-opening'), 360);
+      }, 700);
     }
 
     function renderReplies(letter) {
@@ -1018,23 +1001,20 @@
     }
 
     function renderReader(letter) {
-      applyPaper(letter);
       readerTitle.textContent = titleOf(letter);
       readerTo.textContent = letter.to.trim() || '未写收信人';
       readerBody.textContent = letter.content;
       readerFrom.textContent = myName();
       readerDate.textContent = dateLabel(letter.createdAt);
-      syncPaperTools(letter);
       renderReplies(letter);
     }
 
-    function openReader(id) {
+    function openReader(id, opener = null) {
       const letter = letters.find(l => l.id === id);
       if (!letter) return;
       readingId = id;
-      lastFocus = document.activeElement;
+      lastFocus = opener || document.activeElement;
       renderReader(letter);
-      setPaperTools(false);
       reader.scrollTop = 0;
       readerMask.classList.add('show');
       readerMask.setAttribute('aria-hidden', 'false');
@@ -1045,27 +1025,26 @@
       readerMask.classList.remove('show');
       readerMask.setAttribute('aria-hidden', 'true');
       readingId = null;
-      setPaperTools(false);
       replyMask.classList.remove('show');
       replyMask.setAttribute('aria-hidden', 'true');
       if (restoreFocus && lastFocus && document.contains(lastFocus)) lastFocus.focus({ preventScroll: true });
     }
 
-    function syncComposeChoices() {
-      toneButtons.forEach(btn => btn.setAttribute('aria-pressed', Number(btn.dataset.tone) === composeTone ? 'true' : 'false'));
-      envStyleButtons.forEach(btn => btn.setAttribute('aria-pressed', btn.dataset.envStyle === composeEnvStyle ? 'true' : 'false'));
+    function syncColorLabels() {
+      bowColorName.textContent = BOW_NAMES[fieldBowColor.value.toLowerCase()] || '自定义';
+      heartColorName.textContent = fieldHeartColor.value.toLowerCase() === DEFAULT_HEART.toLowerCase() ? '淡粉' : '自定义';
     }
 
     function openCompose(existing = null) {
       editingId = existing ? existing.id : null;
       lastFocus = document.activeElement;
       composeHeading.textContent = existing ? '改这封信' : '写一封信';
-      composeTone = existing ? existing.tone : letters.length % TONES.length;
-      composeEnvStyle = existing ? existing.envStyle : 'fold';
       fieldTo.value = existing ? existing.to : '';
       fieldTitle.value = existing ? existing.title : '';
       fieldContent.value = existing ? existing.content : '';
-      syncComposeChoices();
+      fieldBowColor.value = existing ? existing.bowColor : DEFAULT_BOW;
+      fieldHeartColor.value = existing ? existing.heartColor : DEFAULT_HEART;
+      syncColorLabels();
       composeMask.classList.add('show');
       composeMask.setAttribute('aria-hidden', 'false');
       setTimeout(() => { fieldTitle.focus({ preventScroll: true }); }, 120);
@@ -1117,64 +1096,10 @@
       if (restoreFocus && document.contains(readerPasteReply)) readerPasteReply.focus({ preventScroll: true });
     }
 
-    function readFileAsDataURL(file) {
-      return new Promise((resolve, reject) => {
-        const r = new FileReader();
-        r.onload = () => resolve(r.result);
-        r.onerror = () => reject(new Error('file-read'));
-        r.readAsDataURL(file);
-      });
-    }
-    function loadImageFile(src) {
-      return new Promise((resolve, reject) => {
-        const img = new Image();
-        img.onload = () => resolve(img);
-        img.onerror = () => reject(new Error('image-decode'));
-        img.src = src;
-      });
-    }
-    async function preparePaperImage(file) {
-      if (!file || !file.type || !file.type.startsWith('image/')) throw new Error('not-image');
-      if (file.size > 16 * 1024 * 1024) throw new Error('too-big');
-      const img = await loadImageFile(await readFileAsDataURL(file));
-      const scale = Math.min(1, 1200 / Math.max(img.naturalWidth, img.naturalHeight));
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
-      canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
-      const ctx = canvas.getContext('2d');
-      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      return canvas.toDataURL('image/jpeg', 0.8);
-    }
-
-    function setPaperProperty(key, value) {
-      const letter = letters.find(l => l.id === readingId);
-      if (!letter) return;
-      letter[key] = value;
-      persist();
-      applyPaper(letter);
-      syncPaperTools(letter);
-    }
-
-    TONES.forEach((tone, index) => {
-      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'letter-tone-choice';
-      btn.dataset.tone = String(index); btn.title = tone.label; btn.setAttribute('aria-label', tone.label + '信封');
-      btn.style.setProperty('--tone-line', tone.line); btn.style.setProperty('--tone-seal', tone.seal); btn.style.setProperty('--tone-paper', tone.paper);
-      btn.addEventListener('click', () => { composeTone = index; syncComposeChoices(); });
-      toneChoices.append(btn); toneButtons.push(btn);
-    });
-    envStyleButtons = [...envStyles.querySelectorAll('button[data-env-style]')];
-    envStyleButtons.forEach(btn => btn.addEventListener('click', () => { composeEnvStyle = btn.dataset.envStyle; syncComposeChoices(); }));
-    syncComposeChoices();
-
-    PAPER_PRESETS.forEach(color => {
-      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'letter-paper-preset';
-      btn.dataset.paperPreset = color; btn.style.setProperty('--swatch', color); btn.setAttribute('aria-label', '信纸颜色 ' + color);
-      btn.addEventListener('click', () => setPaperProperty('paperColor', color));
-      readerPaperPresets.append(btn); paperPresetButtons.push(btn);
-    });
-    patternButtons = [...readerPaperPatterns.querySelectorAll('button[data-pattern]')];
-    patternButtons.forEach(btn => btn.addEventListener('click', () => setPaperProperty('paperPattern', btn.dataset.pattern)));
+    fieldBowColor.addEventListener('input', syncColorLabels);
+    fieldHeartColor.addEventListener('input', syncColorLabels);
+    $('#letterBowReset').addEventListener('click', () => { fieldBowColor.value = DEFAULT_BOW; syncColorLabels(); });
+    $('#letterHeartReset').addEventListener('click', () => { fieldHeartColor.value = DEFAULT_HEART; syncColorLabels(); });
 
     addBtn.addEventListener('click', () => openCompose());
     emptyAddBtn.addEventListener('click', () => openCompose());
@@ -1183,23 +1108,6 @@
     composeMask.addEventListener('click', (e) => { if (e.target === composeMask) closeCompose(); });
     readerClose.addEventListener('click', () => closeReader());
     readerMask.addEventListener('click', (e) => { if (e.target === readerMask) closeReader(); });
-    readerPaperToggle.addEventListener('click', () => setPaperTools(!paperToolsOpen));
-    readerPaperColor.addEventListener('input', () => setPaperProperty('paperColor', readerPaperColor.value));
-    readerPaperImageClear.addEventListener('click', () => {
-      const letter = letters.find(l => l.id === readingId); if (!letter) return;
-      letter.paperImage = '';
-      persist(); applyPaper(letter); syncPaperTools(letter);
-    });
-    readerPaperImageInput.addEventListener('change', async (e) => {
-      const f = e.target.files && e.target.files[0]; e.target.value = '';
-      if (!f) return;
-      try {
-        const src = await preparePaperImage(f);
-        const letter = letters.find(l => l.id === readingId); if (!letter) return;
-        letter.paperImage = src;
-        persist(); applyPaper(letter); syncPaperTools(letter);
-      } catch (err) { showToast(err && err.message === 'too-big' ? '图片太大了，换一张小一点的吧' : '这张图片读不出来，换一张试试'); }
-    });
     readerCopyReply.addEventListener('click', async () => {
       const letter = letters.find(l => l.id === readingId); if (!letter) return;
       const ok = await copyText(replyPrompt(letter));
@@ -1240,7 +1148,7 @@
         return;
       }
       const editedId = editingId;
-      const data = { title: fieldTitle.value.trim(), to: fieldTo.value.trim(), content, tone: composeTone, envStyle: composeEnvStyle };
+      const data = { title: fieldTitle.value.trim(), to: fieldTo.value.trim(), content, heartColor: fieldHeartColor.value, bowColor: fieldBowColor.value };
       if (editedId) {
         const letter = letters.find(l => l.id === editedId);
         if (letter) Object.assign(letter, data);
@@ -1249,10 +1157,6 @@
           id: newId('l'),
           ...data,
           createdAt: Date.now(),
-          tone: composeTone,
-          paperColor: TONES[composeTone].paper,
-          paperImage: '',
-          paperPattern: 'plain',
           replies: [],
         });
       }
@@ -1278,6 +1182,7 @@
 
     api.enter = () => {
       active = true; api.active = true;
+      cancelEnvelopeOpen();
       closeReplyPaste(false);
       closeCompose(false);
       closeReader(false);
@@ -1287,6 +1192,7 @@
     };
     api.leave = () => {
       active = false; api.active = false;
+      cancelEnvelopeOpen();
       closeReplyPaste(false);
       closeCompose(false);
       closeReader(false);
@@ -2265,5 +2171,9 @@
     splashTimer = setTimeout(enterFromSplash, 2500);
   } else {
     showRoute(initialRoute);
+    if (initialRoute === 'home' && (location.hash || location.search)) {
+      const previous = history.state && typeof history.state === 'object' ? history.state : {};
+      history.replaceState({ ...previous, aime: true, aimeRoute: 'home' }, '', routeUrl('home'));
+    }
   }
 })();

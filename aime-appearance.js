@@ -61,6 +61,8 @@
       home: { bg: { follow: true, color: '#FFFFFF', image: '' }, center: { follow: true, color: '#D6EDFF', image: '' }, small },
       space: { bg: { follow: true, color: '#FFFFFF', image: '' }, center: { follow: true, color: '#D6EDFF', image: '' }, orbs },
       settings: { bg: { follow: true, color: '#F6F3ED', image: '' } },
+      moments: { bg: { color: '#FFFFFF', image: '' } },
+      roles: { bg: { color: '#FFFFFF', image: '' }, badgeRim: '#FFFFFF' },
     };
   }
 
@@ -124,6 +126,11 @@
     SPACE_ORB_KEYS.forEach(key => { out.space.orbs[key] = normalizeLook(spaceOrbs[key], fallback.space.orbs[key]); });
     const settings = raw.settings && typeof raw.settings === 'object' ? raw.settings : {};
     out.settings.bg = normalizeScreenBg(settings.bg, fallback.settings.bg);
+    const moments = raw.moments && typeof raw.moments === 'object' ? raw.moments : {};
+    out.moments.bg = normalizeLook(moments.bg, fallback.moments.bg);
+    const roles = raw.roles && typeof raw.roles === 'object' ? raw.roles : {};
+    out.roles.bg = normalizeLook(roles.bg, fallback.roles.bg);
+    out.roles.badgeRim = color(roles.badgeRim, fallback.roles.badgeRim);
     return out;
   }
 
@@ -236,14 +243,22 @@
     const settingsView = $('#view-settings');
     setScreenBackground(settingsView, resolveBg(model, 'settings'));
     if (settingsView) settingsView.classList.toggle('has-bg-image', !!resolveBg(model, 'settings').image);
-    // All the other inner pages share the same room light;爱宇宙 keeps its own room.
-    ['view-chat', 'view-letter', 'view-mood', 'view-moments', 'view-roles', 'view-role-detail',
-      'view-character', 'view-zayniy', 'view-zayniy-settings', 'view-skeleton'].forEach(id => {
+    // Generic inner pages share the room light; moments and the role pages own their backgrounds.
+    ['view-chat', 'view-letter', 'view-mood', 'view-character', 'view-zayniy',
+      'view-zayniy-settings', 'view-skeleton'].forEach(id => {
       const el = document.getElementById(id);
       if (!el) return;
       setScreenBackground(el, model.commonBg);
       el.classList.toggle('has-bg-image', !!model.commonBg.image);
     });
+    const momentsView = $('#view-moments');
+    setScreenBackground(momentsView, model.moments.bg);
+    if (momentsView) momentsView.classList.toggle('has-bg-image', !!model.moments.bg.image);
+    const rolesView = $('#view-roles'), roleDetailView = $('#view-role-detail');
+    setScreenBackground(rolesView, model.roles.bg);
+    setScreenBackground(roleDetailView, model.roles.bg);
+    if (rolesView) rolesView.classList.toggle('has-bg-image', !!model.roles.bg.image);
+    if (roleDetailView) roleDetailView.classList.toggle('has-bg-image', !!model.roles.bg.image);
     const root = document.documentElement;
     root.style.setProperty('--center', model.meBall.color);
     root.style.setProperty('--center-s', shade(model.meBall.color));
@@ -254,6 +269,7 @@
     root.style.setProperty('--accent-deep', accent.deep);
     root.style.setProperty('--ink', model.theme.text);
     root.style.setProperty('--glass-base', model.theme.glass);
+    root.style.setProperty('--role-badge-rim', model.roles.badgeRim);
     setBallLook($('#homeCenterBall'), resolveCenter(model, 'home'));
     HOME_SMALL_KEYS.forEach(key => {
       const node = $(`#homeStage .ball-node[data-key="${key}"]`);

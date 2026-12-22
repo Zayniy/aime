@@ -470,25 +470,8 @@
           </div>
           <div class="letter-reader-actions">
             <button id="letterEdit" type="button">编辑信</button>
-            <button id="letterPaperToggle" type="button" aria-expanded="false" aria-controls="letterPaperTools">信纸</button>
             <button id="letterCopyReply" type="button">复制回信指令</button>
             <button id="letterPasteReply" type="button">贴回回信</button>
-          </div>
-          <div class="letter-paper-tools" id="letterPaperTools" hidden>
-            <div class="letter-paper-tools-title">信纸</div>
-            <div class="letter-paper-colors">
-              <div class="letter-paper-presets" id="letterPaperPresets" role="group" aria-label="信纸颜色"></div>
-              <label class="letter-paper-color-label">自定义<input id="letterPaperColor" type="color" value="#fbf7ec" aria-label="自定义信纸颜色"></label>
-            </div>
-            <div class="letter-paper-patterns" id="letterPaperPatterns" role="group" aria-label="信纸纹路">
-              <button type="button" data-pattern="plain" aria-pressed="true">素纸</button>
-              <button type="button" data-pattern="lines" aria-pressed="false">横线</button>
-              <button type="button" data-pattern="grid" aria-pressed="false">方格</button>
-            </div>
-            <div class="letter-paper-image-row">
-              <label class="letter-paper-file">换背景图<input id="letterPaperImageInput" type="file" accept="image/*" hidden></label>
-              <button type="button" class="letter-paper-image-clear" id="letterPaperImageClear">去掉背景图</button>
-            </div>
           </div>
           <section class="letter-replies" id="letterReplies" hidden>
             <div class="letter-replies-head"><span>回信</span><span id="letterReplyCount"></span></div>
@@ -506,9 +489,16 @@
           <label class="letter-field letter-field-to"><span>TO</span><input id="letterTo" type="text" maxlength="40" placeholder="写给谁" autocomplete="off"></label>
           <label class="letter-field letter-field-content"><span>内容</span><textarea id="letterContent" rows="7" maxlength="5000" placeholder="写下想说的话……"></textarea></label>
           <div class="letter-envelope-pick">
-            <div class="letter-envelope-pick-col"><span class="letter-pick-label">信封颜色</span><div class="letter-tone-choices" id="letterToneChoices" role="group" aria-label="信封颜色"></div></div>
-            <div class="letter-envelope-pick-col"><span class="letter-pick-label">信封样式</span><div class="letter-env-styles" id="letterEnvStyles" role="group" aria-label="信封样式"><button type="button" data-env-style="fold" aria-pressed="true">折口</button><button type="button" data-env-style="seal" aria-pressed="false">封蜡</button><button type="button" data-env-style="plain" aria-pressed="false">素函</button></div></div>
+            <div class="letter-envelope-pick-col">
+              <label class="letter-pick-label" for="letterBowColor">蝴蝶结颜色</label>
+              <div class="letter-color-row"><input type="color" id="letterBowColor" value="#a9b9be" aria-label="蝴蝶结颜色"><span id="letterBowColorName">雾蓝灰</span><button class="letter-color-reset" id="letterBowReset" type="button">默认</button></div>
+            </div>
+            <div class="letter-envelope-pick-col">
+              <label class="letter-pick-label" for="letterHeartColor">爱心贴纸颜色</label>
+              <div class="letter-color-row"><input type="color" id="letterHeartColor" value="#f3c8d1" aria-label="爱心贴纸颜色"><span id="letterHeartColorName">淡粉</span><button class="letter-color-reset" id="letterHeartReset" type="button">默认</button></div>
+            </div>
           </div>
+          <p class="letter-fixed-note">信纸和信封固定纯白。蝴蝶结默认雾蓝灰，爱心贴纸默认淡粉，都可以换色。</p>
           <div class="letter-compose-actions">
             <button type="button" class="letter-secondary" id="letterComposeCancel">取消</button>
             <button type="submit" class="letter-primary" id="letterSave">收好信</button>
@@ -573,7 +563,10 @@
       <div class="top-label">AIME · 朋友圈</div>
 
       <header class="moments-cover" id="momentsCover">
-        <button class="moments-edit-profile" id="momentsEditProfile" type="button">编辑资料</button>
+        <div class="moments-cover-tools">
+          <button class="moments-edit-profile" id="momentsBgBtn" type="button">页面背景</button>
+          <button class="moments-edit-profile" id="momentsEditProfile" type="button">编辑资料</button>
+        </div>
       </header>
 
       <div class="moments-profile">
@@ -1111,7 +1104,10 @@
           <div class="roles-kicker">MY CHARACTERS</div>
           <h1>角色</h1>
         </div>
-        <button class="roles-create-btn" id="rolesCreateBtn" type="button">＋ 新角色</button>
+        <div class="roles-head-actions">
+          <button class="roles-create-btn" id="rolesBgBtn" type="button">页面背景</button>
+          <button class="roles-create-btn" id="rolesCreateBtn" type="button">＋ 新角色</button>
+        </div>
       </header>
       <p class="roles-lead">点开一颗吧唧，回到你们的故事。</p>
       <div class="roles-grid" id="rolesGrid"></div>
@@ -1320,6 +1316,37 @@
   </div>
 </section>
 
+<section class="chat-sheet-mask page-bg-mask" id="pageBgMask" aria-hidden="true">
+  <form class="chat-sheet page-bg-sheet" id="pageBgForm" role="dialog" aria-modal="true" aria-labelledby="pageBgTitle">
+    <button class="letter-sheet-close" id="pageBgClose" type="button" aria-label="收起页面背景设置">×</button>
+    <p class="page-bg-kicker" id="pageBgKicker">朋友圈</p>
+    <h2 id="pageBgTitle">页面背景</h2>
+    <p class="page-bg-note" id="pageBgNote">这一页的背景是独立的，默认纯白，不跟统一背景走。</p>
+    <div class="page-bg-preview" id="pageBgPreview" aria-hidden="true"><span>页面背景预览</span></div>
+    <div class="page-bg-row">
+      <label for="pageBgColor">背景颜色</label>
+      <input type="color" id="pageBgColor" value="#ffffff" aria-label="页面背景颜色">
+    </div>
+    <div class="page-bg-row">
+      <div><span class="page-bg-row-label">背景图片</span><small id="pageBgImageNote">还没有选图片</small></div>
+      <div class="page-bg-file-actions">
+        <label class="page-bg-file">选择图片<input id="pageBgFile" type="file" accept="image/*" hidden></label>
+        <button class="page-bg-link" id="pageBgClear" type="button">去掉图片</button>
+      </div>
+    </div>
+    <div class="page-bg-rim-row" id="pageBgRimRow" hidden>
+      <div><label for="pageBgRim">吧唧外圈颜色</label><small>默认纯白；角色列表和角色详情共用这个颜色。</small></div>
+      <input type="color" id="pageBgRim" value="#ffffff" aria-label="角色吧唧外圈颜色">
+    </div>
+    <div class="page-bg-actions">
+      <button class="page-bg-link" id="pageBgReset" type="button">恢复默认白色</button>
+      <span aria-hidden="true"></span>
+      <button class="letter-secondary" id="pageBgCancel" type="button">取消</button>
+      <button class="letter-primary" id="pageBgSave" type="submit">保存背景</button>
+    </div>
+  </form>
+</section>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <noscript><p class="noscript">这个页面需要启用 JavaScript 才能显示。</p></noscript>
@@ -1331,6 +1358,7 @@
 <script src="./aime-ai.js" defer></script>
 <script src="./aime-invite.js" defer></script>
 <script src="./aime-settings.js" defer></script>
+<script src="./aime-page-bg.js" defer></script>
 <script src="./aime.js" defer></script>
 </body>
 </html>
