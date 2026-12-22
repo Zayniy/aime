@@ -6,7 +6,6 @@
 (() => {
   'use strict';
 
-  window.AIME_DEFAULT_AVATAR = window.AIME_DEFAULT_AVATAR || './me-avatar.jpg';
   const KEY = 'aime.appearance.v1';
   const OLD_THEME_KEY = 'aime.theme.v1';
   const HOME_SMALL_KEYS = ['zayniy', 'role', 'settings', 'game', 'more'];
@@ -34,7 +33,6 @@
     '愿你和你的爱人幸福美满呢！',
     'love you ♡︎',
   ];
-  const ZAYNIY_IMAGE = './me-avatar.jpg';
   const LEGACY_HOME_SMALL = {
     warm: { zayniy: '#FFF5C7', role: '#FFE0EA', settings: '#DCF8EE', game: '#EFE7FF', more: '#F7F2EB' },
     peach: { zayniy: '#FFF6D6', role: '#FFE4E8', settings: '#E0F6EA', game: '#EFEAFF', more: '#F7F3ED' },
@@ -57,7 +55,7 @@
       v: 1,
       splash: { bg: '#FDFBF8', image: '', letters: ['#FFFFFF', '#FFFFFF', '#FFFFFF', '#FFFFFF'], subColor: '#988D83' },
       commonBg: { color: '#FFFFFF', image: '' },
-      theme: { font: 'system', accent: DEFAULT_ACCENT },
+      theme: { font: 'system', accent: DEFAULT_ACCENT, text: '#3A3530', glass: '#FFFFFF' },
       meBall: { color: '#D6EDFF', image: '' },
       zayniy: { ball: { color: '#FFF5C7', image: '' }, phrases: [...DEFAULT_ZAYNIY_PHRASES] },
       home: { bg: { follow: true, color: '#FFFFFF', image: '' }, center: { follow: true, color: '#D6EDFF', image: '' }, small },
@@ -106,6 +104,8 @@
     const rawTheme = raw.theme && typeof raw.theme === 'object' ? raw.theme : {};
     out.theme.font = FONT_KEYS.includes(rawTheme.font) ? rawTheme.font : fallback.theme.font;
     out.theme.accent = color(rawTheme.accent, fallback.theme.accent);
+    out.theme.text = color(rawTheme.text, fallback.theme.text);
+    out.theme.glass = color(rawTheme.glass, fallback.theme.glass);
     out.meBall = normalizeLook(raw.meBall, fallback.meBall);
     const zayniy = raw.zayniy && typeof raw.zayniy === 'object' ? raw.zayniy : {};
     out.zayniy.ball = normalizeLook(zayniy.ball, fallback.zayniy.ball);
@@ -252,6 +252,8 @@
     const accent = accentInfo(model.theme.accent);
     root.style.setProperty('--accent-ink', accent.ink);
     root.style.setProperty('--accent-deep', accent.deep);
+    root.style.setProperty('--ink', model.theme.text);
+    root.style.setProperty('--glass-base', model.theme.glass);
     setBallLook($('#homeCenterBall'), resolveCenter(model, 'home'));
     HOME_SMALL_KEYS.forEach(key => {
       const node = $(`#homeStage .ball-node[data-key="${key}"]`);
@@ -260,8 +262,8 @@
       if (note) note.style.color = model.home.small[key].label;
     });
     setBallLook($('#spaceCenterBall'), resolveCenter(model, 'space'));
-    // Zayniy 的公开页由站长固定展示；用户仍可改的是主界面上的 zayniy 小球。
-    setBallLook($('#zayniyCenterBall'), { color: '#E9DFD4', image: ZAYNIY_IMAGE });
+    // Zayniy 的公开页由站长固定展示；中心只留浅蓝纯色 + 文字，不用照片。
+    setBallLook($('#zayniyCenterBall'), { color: '#D7E8F7', image: '' });
     SPACE_ORB_KEYS.forEach(key => {
       const node = $(`#spaceStage .orbit-node[data-key="${key}"]`);
       setBallLook(node && node.querySelector('.ball'), model.space.orbs[key]);
@@ -294,7 +296,6 @@
     resolveBg,
     accentInfo,
     shade,
-    zayniyImage() { return ZAYNIY_IMAGE; },
     zayniyPhrases() { return [...DEFAULT_ZAYNIY_PHRASES]; },
   };
 })();

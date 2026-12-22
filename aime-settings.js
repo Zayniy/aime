@@ -87,6 +87,9 @@
       const settingsBgEditor = $('#apeSettingsBgEditor');
       const fontOptions = $$('#apeFontOptions .ape-font-option', view);
       const accentColor = $('#apeAccentColor');
+      const textColor = $('#apeTextColor');
+      const glassColor = $('#apeGlassColor');
+      const contrastNote = $('#apeContrastNote');
       const accentDemoBtn = $('#apeAccentDemoBtn');
       const accentDemoTab = $('#apeAccentDemoTab');
       const resetGlobal = $('#apeResetGlobal');
@@ -198,6 +201,14 @@
         accentDemoBtn.style.color = info.ink;
         accentDemoTab.style.backgroundColor = draft.theme.accent;
         accentDemoTab.style.color = info.ink;
+        textColor.value = draft.theme.text;
+        glassColor.value = draft.theme.glass;
+        const lum = value => {
+          const parts = [1, 3, 5].map(i => parseInt(value.slice(i, i + 2), 16) / 255).map(c => c <= .03928 ? c / 12.92 : Math.pow((c + .055) / 1.055, 2.4));
+          return parts[0] * .2126 + parts[1] * .7152 + parts[2] * .0722;
+        };
+        const la = lum(draft.theme.text), lb = lum(draft.theme.glass);
+        contrastNote.hidden = (Math.max(la, lb) + .05) / (Math.min(la, lb) + .05) >= 3;
         fontOptions.forEach(btn => btn.setAttribute('aria-pressed', btn.dataset.font === draft.theme.font ? 'true' : 'false'));
       }
       function updateBackgroundSummary() {
@@ -261,7 +272,7 @@
         aiModelSelect.textContent = '';
         syncAiProviderFromInput();
         aiDirty = false;
-        if (window.AIMEAI.isConfigured(cfg)) setAiStatus('已配置 · 聊天里切到「API 代答」才会使用', 'ok');
+        if (window.AIMEAI.isConfigured(cfg)) setAiStatus('已配置 · 聊天里切到「按设定」或「直聊 AI」才会使用', 'ok');
         else setAiStatus('还没有配置');
       }
       function readAiFields() {
@@ -282,7 +293,7 @@
           window.AIMEAI.saveConfig(cfg);
           aiDirty = false;
           updateStatus();
-          setAiStatus('已保存在这个浏览器 · 去聊天里切到「API 代答」就可以用', 'ok');
+          setAiStatus('已保存在这个浏览器 · 去聊天里切到「按设定」或「直聊 AI」就可以用', 'ok');
           return true;
         } catch (err) {
           console.error(err);
@@ -503,6 +514,18 @@
       accentColor.addEventListener('input', () => {
         if (!draft) return;
         draft.theme.accent = accentColor.value;
+        updateThemeControls();
+        markDirty();
+      });
+      textColor.addEventListener('input', () => {
+        if (!draft) return;
+        draft.theme.text = textColor.value;
+        updateThemeControls();
+        markDirty();
+      });
+      glassColor.addEventListener('input', () => {
+        if (!draft) return;
+        draft.theme.glass = glassColor.value;
         updateThemeControls();
         markDirty();
       });

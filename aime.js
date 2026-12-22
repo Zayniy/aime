@@ -1491,8 +1491,7 @@
     }
 
     function loadState() {
-      const meAvatar = window.AIME_DEFAULT_AVATAR || './me-avatar.jpg';
-      const fallback = { profile: { name: '我', avatar: meAvatar, cover: '' }, posts: [] };
+      const fallback = { profile: { name: '我', avatar: '', cover: '' }, posts: [] };
       try {
         const raw = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
         if (!raw || typeof raw !== 'object') return fallback;
@@ -1500,7 +1499,7 @@
         return {
           profile: {
             name: typeof p.name === 'string' ? p.name : '我',
-            avatar: typeof p.avatar === 'string' && p.avatar.trim() ? p.avatar : meAvatar,
+            avatar: typeof p.avatar === 'string' && !/(?:^|\/)(?:images\/)?me-avatar\.jpg(?:[?#].*)?$/i.test(p.avatar) ? p.avatar : '',
             cover: typeof p.cover === 'string' ? p.cover : '',
           },
           posts: Array.isArray(raw.posts) ? raw.posts.slice(0, 200).map(normalizePost).filter(Boolean) : [],
@@ -1737,7 +1736,7 @@
       try { profileDraft.cover = await prepareImage(file, 1100, false, .76); renderProfileDraft(); }
       catch (err) { showToast(imageErrorText(err)); }
     });
-    avatarClear.addEventListener('click', () => { if (profileDraft) { profileDraft.avatar = window.AIME_DEFAULT_AVATAR || './me-avatar.jpg'; renderProfileDraft(); } });
+    avatarClear.addEventListener('click', () => { if (profileDraft) { profileDraft.avatar = ''; renderProfileDraft(); } });
     coverClear.addEventListener('click', () => { if (profileDraft) { profileDraft.cover = ''; renderProfileDraft(); } });
     profileForm.addEventListener('submit', (e) => {
       e.preventDefault();
