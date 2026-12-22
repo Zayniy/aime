@@ -134,6 +134,7 @@
       const aiTestBtn = $('#apeAiTestBtn');
       const aiSaveBtn = $('#apeAiSaveBtn');
       const aiClearBtn = $('#apeAiClearBtn');
+      const aiFillDeepSeek = $('#apeAiFillDeepSeek');
       const aiStatus = $('#apeAiStatus');
       const saveBtn = $('#apeSaveBtn');
       const saveStatus = $('#apeSaveStatus');
@@ -547,6 +548,13 @@
         updateStatus();
       }
       [aiEndpointInput, aiKeyInput, aiModelInput].forEach(el => el.addEventListener('input', aiFieldChanged));
+      aiFillDeepSeek.addEventListener('click', () => {
+        aiEndpointInput.value = 'https://api.deepseek.com/chat/completions';
+        aiModelInput.value = 'deepseek-flash';
+        aiFieldChanged();
+        setAiStatus('已填入地址和模型。接着粘贴自己的 API Key，再点「测试连接」。');
+        aiKeyInput.focus({ preventScroll: true });
+      });
       aiKeyToggle.addEventListener('click', () => {
         const show = aiKeyInput.type === 'password';
         aiKeyInput.type = show ? 'text' : 'password';

@@ -3318,6 +3318,21 @@ a { color: inherit; }
 .ape-ai-status { margin: 10px 2px 0; color: #9C8D7D; font-size: 10.5px; line-height: 1.75; overflow-wrap: anywhere; }
 .ape-ai-status.is-ok { color: var(--accent-deep); }
 .ape-ai-status.is-error { color: #AE746C; }
+.ape-ai-help { margin-top: 10px; overflow: hidden; border: 1px solid rgba(255,255,255,.62); border-radius: 16px; background: rgba(255,255,255,.3); }
+.ape-ai-help summary { display: block; padding: 12px 14px; color: var(--accent-deep); font-size: 11px; line-height: 1.5; letter-spacing: .02em; cursor: pointer; list-style: none; }
+.ape-ai-help summary::-webkit-details-marker { display: none; }
+.ape-ai-help summary::after { content: "＋"; float: right; margin-left: 10px; color: #A49686; }
+.ape-ai-help[open] summary::after { content: "－"; }
+.ape-ai-help-body { padding: 0 14px 14px; border-top: 1px solid rgba(230,221,209,.66); color: #7F7263; font-size: 10.5px; line-height: 1.8; }
+.ape-ai-help ol { margin: 12px 0 10px; padding-left: 18px; }
+.ape-ai-help li { margin-bottom: 4px; }
+.ape-ai-example { display: flex; flex-direction: column; gap: 4px; margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.46); }
+.ape-ai-example span { margin-top: 4px; color: #A19485; font-size: 9.5px; letter-spacing: .06em; }
+.ape-ai-example code { color: #584E42; font-family: var(--font-mono); font-size: 10.5px; line-height: 1.6; overflow-wrap: anywhere; }
+.ape-ai-help-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 11px; }
+.ape-ai-help-actions button { font-size: 11px; }
+.ape-ai-key-link { color: var(--accent-deep); font-size: 10.5px; line-height: 1.5; text-decoration: underline; text-underline-offset: 3px; }
+.ape-ai-help-fine { margin: 12px 0 0; color: #9D9080; font-size: 9.5px; line-height: 1.75; }
 
 /* ───────────── 聊天：手写 / API 代答切换 ───────────── */
 .chat-mode-row { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin: 0 1px 6px; }
