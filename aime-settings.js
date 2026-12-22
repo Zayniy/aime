@@ -127,6 +127,14 @@
       const zayniyPhrases = $('#apeZayniyPhrases');
       const zayniyUseAvatar = $('#apeZayniyUseAvatar');
       const resetZayniy = $('#apeResetZayniy');
+      const aiEndpointInput = $('#apeAiEndpoint');
+      const aiKeyInput = $('#apeAiKey');
+      const aiKeyToggle = $('#apeAiKeyToggle');
+      const aiModelInput = $('#apeAiModel');
+      const aiTestBtn = $('#apeAiTestBtn');
+      const aiSaveBtn = $('#apeAiSaveBtn');
+      const aiClearBtn = $('#apeAiClearBtn');
+      const aiStatus = $('#apeAiStatus');
       const saveBtn = $('#apeSaveBtn');
       const saveStatus = $('#apeSaveStatus');
       const exitBtn = $('#apeExitBtn');
@@ -135,6 +143,7 @@
       let active = false;
       let draft = null;
       let dirty = false;
+      let aiDirty = false;
       let activeTab = 'splash';
       const updaters = [];
 
@@ -143,9 +152,9 @@
         updateStatus();
       }
       function updateStatus() {
-        saveStatus.textContent = dirty ? '有改动，还没有保存' : '已保存';
-        saveStatus.classList.toggle('is-dirty', dirty);
-        saveBtn.disabled = !dirty;
+        saveStatus.textContent = (dirty || aiDirty) ? '有改动，还没有保存' : '已保存';
+        saveStatus.classList.toggle('is-dirty', dirty || aiDirty);
+        saveBtn.disabled = !dirty && !aiDirty;
       }
       function backTarget() {
         const from = history.state && history.state.aimeFrom;
@@ -204,6 +213,49 @@
         commonBgSummary.textContent = followers.length
           ? `${followers.join('、')}正在跟随统一背景。`
           : '现在没有页面跟随统一背景。到「主界面」或「我的空间」里打开跟随，这里选的背景才会用上。';
+      }
+      function setAiStatus(text, tone = '') {
+        aiStatus.textContent = text;
+        aiStatus.classList.toggle('is-ok', tone === 'ok');
+        aiStatus.classList.toggle('is-error', tone === 'error');
+      }
+      function loadAiFields() {
+        if (!window.AIMEAI) return;
+        const cfg = window.AIMEAI.getConfig();
+        aiEndpointInput.value = cfg.endpoint;
+        aiKeyInput.value = cfg.apiKey;
+        aiModelInput.value = cfg.model;
+        aiKeyInput.type = 'password';
+        aiKeyToggle.textContent = '显示';
+        aiDirty = false;
+        if (window.AIMEAI.isConfigured(cfg)) setAiStatus('已配置 · 聊天里切到「API 代答」才会使用', 'ok');
+        else setAiStatus('还没有配置');
+      }
+      function readAiFields() {
+        return { endpoint: aiEndpointInput.value.trim(), apiKey: aiKeyInput.value.trim(), model: aiModelInput.value.trim() };
+      }
+      function aiValidationMessage(cfg) {
+        if (!cfg.endpoint) return 'API 地址要填。';
+        if (!/^https?:\/\//i.test(cfg.endpoint)) return 'API 地址要以 http:// 或 https:// 开头。';
+        if (!cfg.model) return '模型名要填。';
+        return '';
+      }
+      function saveAiFromUi() {
+        if (!window.AIMEAI) return false;
+        const cfg = readAiFields();
+        const bad = aiValidationMessage(cfg);
+        if (bad) { setAiStatus(bad, 'error'); showToast(bad); return false; }
+        try {
+          window.AIMEAI.saveConfig(cfg);
+          aiDirty = false;
+          updateStatus();
+          setAiStatus('已保存在这个浏览器 · 去聊天里切到「API 代答」就可以用', 'ok');
+          return true;
+        } catch (err) {
+          console.error(err);
+          setAiStatus('没有保存下来：浏览器存储空间可能满了。', 'error');
+          return false;
+        }
       }
 
       /*
@@ -489,6 +541,50 @@
         draft.zayniy = window.AIMEAppearance.getDefaults().zayniy;
         syncUiFromDraft(); markDirty();
       });
+      function aiFieldChanged() {
+        aiDirty = true;
+        setAiStatus('有改动，还没有保存');
+        updateStatus();
+      }
+      [aiEndpointInput, aiKeyInput, aiModelInput].forEach(el => el.addEventListener('input', aiFieldChanged));
+      aiKeyToggle.addEventListener('click', () => {
+        const show = aiKeyInput.type === 'password';
+        aiKeyInput.type = show ? 'text' : 'password';
+        aiKeyToggle.textContent = show ? '隐藏' : '显示';
+      });
+      aiSaveBtn.addEventListener('click', () => {
+        if (!saveAiFromUi()) return;
+        showToast('AI 通道已保存');
+      });
+      aiClearBtn.addEventListener('click', () => {
+        if (!window.confirm('清空这个浏览器里的 AI 地址、Key 和模型名？')) return;
+        try { window.AIMEAI.saveConfig({}); }
+        catch (_) { showToast('没有清空成功，再试一次'); return; }
+        loadAiFields();
+        updateStatus();
+        showToast('AI 通道已清空');
+      });
+      aiTestBtn.addEventListener('click', async () => {
+        if (aiTestBtn.disabled) return;
+        if (!window.AIMEAI) { setAiStatus('AI 通道脚本没有加载。', 'error'); return; }
+        const cfg = readAiFields();
+        const bad = aiValidationMessage(cfg);
+        if (bad) { setAiStatus(bad, 'error'); showToast(bad); return; }
+        aiTestBtn.disabled = true; aiTestBtn.textContent = '测试中…';
+        setAiStatus('正在连接 API…');
+        try {
+          const reply = await window.AIMEAI.testConnection(cfg);
+          setAiStatus('连接成功 · ' + reply.slice(0, 24), 'ok');
+          showToast('AI 通道连通了');
+        } catch (err) {
+          console.error(err);
+          const message = window.AIMEAI.describeError(err);
+          setAiStatus(message, 'error');
+          showToast('没连上：' + message);
+        } finally {
+          aiTestBtn.disabled = false; aiTestBtn.textContent = '测试连接';
+        }
+      });
 
       /* backgrounds: colour or a full-screen picture */
       function bindBackgroundControls(getBg, colorInput, fileInput, clearBtn) {
@@ -544,19 +640,23 @@
       /* tabs / back / save */
       tabs.forEach(btn => btn.addEventListener('click', () => showTab(btn.dataset.tab)));
       backBtn.addEventListener('click', () => {
-        if (dirty && !window.confirm('外观还有改动没有保存，确定离开吗？')) return;
+        if ((dirty || aiDirty) && !window.confirm('设置有改动没有保存，确定离开吗？')) return;
         const target = backTarget();
         if (goBack) goBack(target); else navigate(target);
       });
       exitBtn.addEventListener('click', () => { if (exitSite) exitSite(); });
       saveBtn.addEventListener('click', () => {
         if (!draft) return;
-        const result = window.AIMEAppearance.saveModel(draft);
-        if (!result.ok) { showToast('外观没保存成功，浏览器空间可能满了，换张小一点的图试试'); return; }
-        draft = result.model;
-        dirty = false;
-        syncUiFromDraft();
-        showToast('外观设置已保存');
+        if (aiDirty && !saveAiFromUi()) return;
+        if (dirty) {
+          const result = window.AIMEAppearance.saveModel(draft);
+          if (!result.ok) { showToast('外观没保存成功，浏览器空间可能满了，换张小一点的图试试'); return; }
+          draft = result.model;
+          dirty = false;
+          syncUiFromDraft();
+        }
+        updateStatus();
+        if (dirty === false) showToast('设置已保存');
       });
       document.addEventListener('keydown', (e) => {
         if (e.key !== 'Escape' || !active) return;
@@ -567,8 +667,11 @@
         active = true; api.active = true;
         draft = window.AIMEAppearance.getModel();
         dirty = false;
+        aiDirty = false;
         showTab('splash');
         syncUiFromDraft();
+        loadAiFields();
+        updateStatus();
         view.scrollTop = 0;
         const target = backTarget();
         backBtn.textContent = target === 'zayniy' ? '← Zayniy' : '← 主界面';
@@ -577,7 +680,7 @@
       };
       api.leave = () => {
         active = false; api.active = false;
-        draft = null; dirty = false;
+        draft = null; dirty = false; aiDirty = false;
       };
       api.openTab = (tab) => {
         if (tabs.some(btn => btn.dataset.tab === tab)) showTab(tab);

@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#FDFBF8">
+<meta name="robots" content="noindex, nofollow">
 <title>AIME</title>
 <link rel="stylesheet" href="./aime.css">
 </head>
@@ -114,6 +115,7 @@
         <button id="apeTabHome" type="button" role="tab" aria-selected="false" aria-controls="apePanelHome" data-tab="home">主界面</button>
         <button id="apeTabSpace" type="button" role="tab" aria-selected="false" aria-controls="apePanelSpace" data-tab="space">我的空间</button>
         <button id="apeTabZayniy" type="button" role="tab" aria-selected="false" aria-controls="apePanelZayniy" data-tab="zayniy">Zayniy</button>
+        <button id="apeTabAi" type="button" role="tab" aria-selected="false" aria-controls="apePanelAi" data-tab="ai">AI</button>
       </nav>
 
       <div class="ape-panels">
@@ -311,9 +313,34 @@
           <p class="ape-follow-note">按或捏 Zayniy 的球时，磨砂气泡里会随机冒出一句。</p>
           <div class="ape-panel-actions"><button class="ape-text-button" id="apeResetZayniy" type="button">恢复 Zayniy 页默认</button></div>
         </section>
+
+        <section class="ape-panel" id="apePanelAi" data-panel="ai" role="tabpanel" aria-labelledby="apeTabAi" hidden>
+          <div class="ape-panel-head"><h2>AI 通道</h2><p>接入你自己的 AI：在聊天里切到「API 代答」，你发一句，TA 才用这里的接口回一句。不配置也能一直手写。</p></div>
+          <div class="ape-ai-note">支持兼容 OpenAI 的 <code>/chat/completions</code> 接口，并且需要该服务允许浏览器直连（CORS）。<strong>Key 只保存在当前浏览器</strong>；聊天内容会直接发送到你填写的那家 API 服务。</div>
+          <div class="ape-card ape-ai-card">
+            <div class="ape-ai-field">
+              <label for="apeAiEndpoint">API 地址</label>
+              <input id="apeAiEndpoint" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://…/v1/chat/completions">
+            </div>
+            <div class="ape-ai-field">
+              <div class="ape-ai-key-head"><label for="apeAiKey">API Key</label><button class="ape-ai-key-toggle" id="apeAiKeyToggle" type="button">显示</button></div>
+              <input id="apeAiKey" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" placeholder="粘贴你自己的 API Key">
+            </div>
+            <div class="ape-ai-field">
+              <label for="apeAiModel">模型名</label>
+              <input id="apeAiModel" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="例如 deepseek-chat / gpt-4o-mini">
+            </div>
+          </div>
+          <div class="ape-ai-actions">
+            <button class="letter-secondary" id="apeAiTestBtn" type="button">测试连接</button>
+            <button class="letter-primary" id="apeAiSaveBtn" type="button">保存 AI 通道</button>
+          </div>
+          <p class="ape-ai-status" id="apeAiStatus" role="status">还没有配置</p>
+          <div class="ape-panel-actions"><button class="ape-text-button" id="apeAiClearBtn" type="button">清空 AI 通道</button></div>
+        </section>
       </div>
 
-      <p class="ape-footnote">聊天、爱宇宙、朋友圈和角色的专属设置，仍留在各自页面里。这里只管开屏、整体、我的球、主界面和我的空间的外观；设置只保存在这个浏览器。</p>
+      <p class="ape-footnote">聊天、爱宇宙、朋友圈和角色的专属设置，仍留在各自页面里。这里管外观与 AI 通道；所有设置都只保存在这个浏览器。AI 通道有单独的保存按钮。</p>
       <div class="ape-exit-line"><button class="ape-text-button" id="apeExitBtn" type="button">离开 AIME</button></div>
       <div class="ape-savebar">
         <span id="apeSaveStatus" role="status">还没有改动</span>
@@ -641,7 +668,7 @@
             <p class="chat-empty-sub">新建单聊，或拉几个角色一起建群。</p>
             <button class="chat-new-btn" id="chatEmptyNewBtn" type="button">＋ 开始第一次聊天</button>
           </div>
-          <p class="chat-local-note">聊天记录和表情只保存在这个浏览器里 · 不接在线 AI</p>
+          <p class="chat-local-note">聊天记录和表情只保存在这个浏览器里 · 可手写，也可自带 API 代答</p>
         </div>
       </div>
 
@@ -671,10 +698,17 @@
             <span>代码气泡模式 · 等宽字体</span>
             <button id="chatCodeOff" type="button">退出代码模式</button>
           </div>
+          <div class="chat-mode-row">
+            <div class="chat-segment chat-mode-switch" role="group" aria-label="回复方式">
+              <button id="chatModeManual" type="button" aria-pressed="true">手写</button>
+              <button id="chatModeApi" type="button" aria-pressed="false">API 代答</button>
+            </div>
+            <span class="chat-mode-note" id="chatModeNote">自己写你和我；API 代答由 TA 的接口回复</span>
+          </div>
           <div class="chat-sender-row">
-            <label for="chatSenderSelect">以</label>
+            <label for="chatSenderSelect" id="chatSenderPrefix">以</label>
             <select id="chatSenderSelect" aria-label="选择这条消息的发送身份"></select>
-            <span>的身份发送</span>
+            <span id="chatSenderSuffix">的身份发送</span>
           </div>
           <div class="chat-input-row">
             <button class="chat-round-btn" id="chatStickerBtn" type="button" aria-label="打开表情包" title="表情包">☺</button>
@@ -1188,6 +1222,24 @@
   </section>
 </div>
 
+<!-- 邀请码门（静态页面的前端门禁，不输入有效邀请码不会启动主界面） -->
+<section class="invite-gate" id="inviteGate" hidden aria-labelledby="inviteGateTitle">
+  <div class="invite-gate-glow g1"></div>
+  <div class="invite-gate-glow g2"></div>
+  <div class="invite-gate-card">
+    <div class="invite-kicker">AIME · INVITATION</div>
+    <h1 id="inviteGateTitle">AIME 还在等一封<br>写明名字的邀请。</h1>
+    <p class="invite-lead">现在是邀请测试。输入你收到的邀请码就可以进去。</p>
+    <form class="invite-form" id="inviteGateForm" novalidate>
+      <label for="inviteCodeInput">邀请码</label>
+      <input id="inviteCodeInput" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="AIME-XXXX-XXXX" maxlength="40" aria-describedby="inviteGateError">
+      <p class="invite-error" id="inviteGateError" role="alert"></p>
+      <button class="invite-submit" id="inviteGateSubmit" type="submit">进入 AIME</button>
+    </form>
+    <p class="invite-foot">邀请码只在一小时有效期内接受。<br>进入后这台设备会记住，下次不用再填。</p>
+  </div>
+</section>
+
 <!-- 球图片裁剪 -->
 <section class="crop-mask" id="cropMask" aria-hidden="true">
   <div class="crop-panel" role="dialog" aria-modal="true" aria-labelledby="cropTitle">
@@ -1212,6 +1264,8 @@
 <script src="./aime-role.js" defer></script>
 <script src="./aime-crop.js" defer></script>
 <script src="./aime-appearance.js" defer></script>
+<script src="./aime-ai.js" defer></script>
+<script src="./aime-invite.js" defer></script>
 <script src="./aime-settings.js" defer></script>
 <script src="./aime.js" defer></script>
 </body>

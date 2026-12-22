@@ -2262,6 +2262,7 @@
 
   /* ───────────────────────── boot ───────────────────────── */
 
+  if (window.AIMEInviteGate && window.AIMEInviteGate.isLocked()) return;
   const initialRoute = readRouteFromLocation();
   if (initialRoute === null) {
     currentRoute = 'splash';
