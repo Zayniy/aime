@@ -1956,7 +1956,6 @@
     const centerNode = $('#zayniyCenterNode');
     const centerBall = $('#zayniyCenterBall');
     const speech = $('#zayniySpeech');
-    const editBtn = $('#zayniyEditBtn');
     const panelMask = $('#zayniyPanelMask');
     const panelTitle = $('#zayniyPanelTitle');
     const panelBody = $('#zayniyPanelBody');
@@ -1979,8 +1978,9 @@
 
     let speechTimer = null, lastSpeechIndex = -1;
     function zayniyPhrases() {
-      const model = window.AIMEAppearance ? window.AIMEAppearance.getModel() : null;
-      const list = model && model.zayniy ? model.zayniy.phrases : null;
+      const list = window.AIMEAppearance && typeof window.AIMEAppearance.zayniyPhrases === 'function'
+        ? window.AIMEAppearance.zayniyPhrases()
+        : null;
       return Array.isArray(list) && list.length ? list : ['天天开心呀！'];
     }
     function showZayniySpeech() {
@@ -2057,10 +2057,6 @@
     centerBall.addEventListener('pointerup', endCenterPull);
     centerBall.addEventListener('pointercancel', endCenterPull);
     onActivate(centerNode, showZayniySpeech);
-    editBtn.addEventListener('click', () => {
-      navigate('settings');
-      if (settingsAPI && typeof settingsAPI.openTab === 'function') settingsAPI.openTab('zayniy');
-    });
     function springCenterBack() {
       if (centerRaf) cancelAnimationFrame(centerRaf);
       let dx = centerPull.dx, dy = centerPull.dy, vx = 0, vy = 0;

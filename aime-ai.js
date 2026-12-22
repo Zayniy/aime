@@ -7,6 +7,14 @@
   'use strict';
 
   const KEY = 'aime.ai.v1';
+  const PROVIDERS = {
+    custom: { name: '自定义', endpoint: '', models: [] },
+    deepseek: { name: 'DeepSeek', endpoint: 'https://api.deepseek.com/chat/completions', models: ['deepseek-flash', 'deepseek-v4-pro'] },
+    openrouter: { name: 'OpenRouter', endpoint: 'https://openrouter.ai/api/v1/chat/completions', models: [] },
+    moonshot: { name: 'Moonshot Kimi', endpoint: 'https://api.moonshot.cn/v1/chat/completions', models: [] },
+    qwen: { name: '通义千问', endpoint: 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions', models: [] },
+    siliconflow: { name: '硅基流动', endpoint: 'https://api.siliconflow.cn/v1/chat/completions', models: [] },
+  };
 
   function normalize(raw) {
     const c = raw && typeof raw === 'object' ? raw : {};
@@ -104,5 +112,48 @@
     });
   }
 
-  window.AIMEAI = { getConfig, saveConfig, isConfigured, requestReply, describeError, testConnection };
+  function modelsUrl(endpoint) {
+    try {
+      const url = new URL(String(endpoint || '').trim());
+      let p = url.pathname.replace(/\/+$/, '');
+      if (/\/chat\/completions$/i.test(p)) p = p.replace(/\/chat\/completions$/i, '/models');
+      else if (/\/completions$/i.test(p)) p = p.replace(/\/completions$/i, '/models');
+      else p += '/models';
+      url.pathname = p; url.search = ''; url.hash = '';
+      return url.toString();
+    } catch (_) { return ''; }
+  }
+
+  async function listModels(config) {
+    const cfg = normalize(config || getConfig());
+    if (!cfg.endpoint) throw makeError('missing-endpoint', '先填 API 地址。');
+    const url = modelsUrl(cfg.endpoint);
+    if (!url) throw makeError('bad-endpoint', 'API 地址需要以 http:// 或 https:// 开头。');
+    const headers = { Accept: 'application/json' };
+    if (cfg.apiKey) headers.Authorization = 'Bearer ' + cfg.apiKey;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 25000);
+    let resp, text;
+    try {
+      resp = await fetch(url, { method: 'GET', headers, signal: controller.signal });
+      text = await resp.text();
+    } catch (err) {
+      if (err && err.name === 'AbortError') throw makeError('models-timeout', '读取模型列表等太久了，稍后再试，或直接手填模型名。');
+      throw makeError('models-network', '读不到模型列表。可能是这个服务不允许浏览器直连，或者地址不对；也可以直接手填模型名。');
+    } finally { clearTimeout(timer); }
+    let data = null;
+    try { data = JSON.parse(text); } catch (_) {}
+    if (!resp.ok) {
+      if (resp.status === 401 || resp.status === 403) throw makeError('models-auth', '读取模型列表需要有效的 API Key，先把 Key 填上再试。');
+      if (resp.status === 404) throw makeError('models-404', '这个地址没有模型列表接口，直接手填模型名吧。');
+      throw makeError('models-http', '模型列表返回 ' + resp.status + '，可以直接手填模型名。');
+    }
+    const items = Array.isArray(data) ? data : (Array.isArray(data && data.data) ? data.data : (Array.isArray(data && data.models) ? data.models : []));
+    const ids = items.map(item => typeof item === 'string' ? item : (item && (item.id || item.name || item.model))).filter(x => typeof x === 'string' && x.trim());
+    const unique = [...new Set(ids.map(x => x.trim()))].sort((a, b) => a.localeCompare(b)).slice(0, 500);
+    if (!unique.length) throw makeError('models-empty', '这个接口没有返回可选模型，直接手填模型名吧。');
+    return unique;
+  }
+
+  window.AIMEAI = { PROVIDERS, getConfig, saveConfig, isConfigured, requestReply, describeError, testConnection, listModels, modelsUrl };
 })();

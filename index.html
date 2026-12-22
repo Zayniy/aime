@@ -114,7 +114,6 @@
         <button id="apeTabMe" type="button" role="tab" aria-selected="false" aria-controls="apePanelMe" data-tab="me">我的球</button>
         <button id="apeTabHome" type="button" role="tab" aria-selected="false" aria-controls="apePanelHome" data-tab="home">主界面</button>
         <button id="apeTabSpace" type="button" role="tab" aria-selected="false" aria-controls="apePanelSpace" data-tab="space">我的空间</button>
-        <button id="apeTabZayniy" type="button" role="tab" aria-selected="false" aria-controls="apePanelZayniy" data-tab="zayniy">Zayniy</button>
         <button id="apeTabAi" type="button" role="tab" aria-selected="false" aria-controls="apePanelAi" data-tab="ai">AI</button>
       </nav>
 
@@ -302,18 +301,6 @@
           <div class="ape-panel-actions"><button class="ape-text-button" id="apeResetSpace" type="button">恢复我的空间默认</button></div>
         </section>
 
-        <section class="ape-panel" id="apePanelZayniy" data-panel="zayniy" role="tabpanel" aria-labelledby="apeTabZayniy" hidden>
-          <div class="ape-panel-head"><h2>Zayniy 页</h2><p>公开页上的那颗 Zayniy 球，以及捏它时会冒出来的话，都由你来编辑。</p></div>
-          <div class="ape-subhead"><span>Zayniy 的球</span><small>颜色或图片，图片会裁成圆</small></div>
-          <div class="ape-me-preview"><div class="ape-me-preview-ball" id="apeZayniyPreview" aria-hidden="true"></div><span>Zayniy 的球</span></div>
-          <div class="ape-card" id="apeZayniyBallEditor"></div>
-          <div class="ape-panel-actions"><button class="ape-text-button" id="apeZayniyUseAvatar" type="button">用我的头像</button></div>
-          <div class="ape-subhead"><span>捏球时冒出的话</span><small>每行一句 · 随机出现</small></div>
-          <div class="ape-card"><textarea class="ape-phrases-input" id="apeZayniyPhrases" rows="9" maxlength="2000" placeholder="每行写一句…"></textarea></div>
-          <p class="ape-follow-note">按或捏 Zayniy 的球时，磨砂气泡里会随机冒出一句。</p>
-          <div class="ape-panel-actions"><button class="ape-text-button" id="apeResetZayniy" type="button">恢复 Zayniy 页默认</button></div>
-        </section>
-
         <section class="ape-panel" id="apePanelAi" data-panel="ai" role="tabpanel" aria-labelledby="apeTabAi" hidden>
           <div class="ape-panel-head"><h2>AI 通道</h2><p>接入你自己的 AI：在聊天里切到「API 代答」，你发一句，TA 才用这里的接口回一句。不配置也能一直手写。</p></div>
           <div class="ape-ai-note">支持兼容 OpenAI 的 <code>/chat/completions</code> 接口，并且需要该服务允许浏览器直连（CORS）。<strong>Key 只保存在当前浏览器</strong>；聊天内容会直接发送到你填写的那家 API 服务。</div>
@@ -338,6 +325,18 @@
           </details>
           <div class="ape-card ape-ai-card">
             <div class="ape-ai-field">
+              <label for="apeAiProvider">常用服务商</label>
+              <select id="apeAiProvider">
+                <option value="custom">自定义</option>
+                <option value="deepseek">DeepSeek</option>
+                <option value="openrouter">OpenRouter</option>
+                <option value="moonshot">Moonshot Kimi</option>
+                <option value="qwen">通义千问</option>
+                <option value="siliconflow">硅基流动</option>
+              </select>
+              <small class="ape-ai-field-hint">选一个会自动填 API 地址和常用模型</small>
+            </div>
+            <div class="ape-ai-field">
               <label for="apeAiEndpoint">API 地址</label>
               <input id="apeAiEndpoint" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://…/v1/chat/completions">
             </div>
@@ -346,8 +345,10 @@
               <input id="apeAiKey" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" placeholder="粘贴你自己的 API Key">
             </div>
             <div class="ape-ai-field">
-              <label for="apeAiModel">模型名</label>
-              <input id="apeAiModel" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="例如 deepseek-flash">
+              <div class="ape-ai-key-head"><label for="apeAiModel">模型名</label><button class="ape-ai-key-toggle" id="apeAiFetchModels" type="button">从接口获取模型</button></div>
+              <input id="apeAiModel" type="text" list="apeAiModelList" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="例如 deepseek-flash">
+              <datalist id="apeAiModelList"></datalist>
+              <select id="apeAiModelSelect" class="ape-ai-model-select" hidden aria-label="从接口返回的模型中选择"></select>
             </div>
           </div>
           <div class="ape-ai-actions">
@@ -717,13 +718,6 @@
             <span>代码气泡模式 · 等宽字体</span>
             <button id="chatCodeOff" type="button">退出代码模式</button>
           </div>
-          <div class="chat-mode-row">
-            <div class="chat-segment chat-mode-switch" role="group" aria-label="回复方式">
-              <button id="chatModeManual" type="button" aria-pressed="true">手写</button>
-              <button id="chatModeApi" type="button" aria-pressed="false">API 代答</button>
-            </div>
-            <span class="chat-mode-note" id="chatModeNote">自己写你和我；API 代答由 TA 的接口回复</span>
-          </div>
           <div class="chat-sender-row">
             <label for="chatSenderSelect" id="chatSenderPrefix">以</label>
             <select id="chatSenderSelect" aria-label="选择这条消息的发送身份"></select>
@@ -836,7 +830,6 @@
 
           <div id="chatSettingsGroupSection" hidden>
             <div class="chat-settings-label">群聊资料</div>
-            <label class="chat-field"><span>群名</span><input id="chatSettingsGroupTitle" type="text" maxlength="30" autocomplete="off"></label>
             <div class="chat-settings-cover-row">
               <div class="chat-group-preview" id="chatSettingsGroupAvatarPreview" aria-hidden="true"></div>
               <div>
@@ -845,6 +838,18 @@
               </div>
             </div>
           </div>
+
+          <div class="chat-settings-label">聊天名称</div>
+          <label class="chat-field"><span id="chatSettingsTitleLabel">聊天名称</span><input id="chatSettingsGroupTitle" type="text" maxlength="40" autocomplete="off"></label>
+          <label class="chat-field"><span>标题下面那行小字</span><input id="chatSettingsSubtitle" type="text" maxlength="60" autocomplete="off" placeholder="想写什么就写什么，留空就不显示"></label>
+
+          <div class="chat-settings-label">回复方式</div>
+          <div class="chat-segment chat-segment-small chat-mode-switch" role="group" aria-label="回复方式">
+            <button id="chatModeManual" type="button" aria-pressed="true">手写</button>
+            <button id="chatModeApi" type="button" aria-pressed="false">API 代答</button>
+          </div>
+          <label class="chat-field chat-ai-reply-field" id="chatAiReplyField" hidden><span>AI 以谁的身份回复</span><select id="chatAiReplyAs"></select></label>
+          <p class="chat-sheet-note" id="chatModeNote">手写：你自己写你和我。API 代答：角色资料和最近 30 条聊天会发给接口，由 TA 回复。</p>
 
           <div class="chat-settings-label">聊天外观</div>
           <div class="chat-settings-bg-row">
@@ -896,23 +901,21 @@
       <a class="corner-back" href="#/home" aria-label="返回主界面">← 主界面</a>
       <div class="top-label">AIME · ZAYNIY</div>
       <div class="sub-line">站长固定展示 · 访客只读</div>
-      <button class="zayniy-edit-btn" id="zayniyEditBtn" type="button">编辑我的球</button>
-
       <div class="center-node" id="zayniyCenterNode" role="button" tabindex="0" aria-label="捏一捏 Zayniy 的球">
         <div class="center-ball" id="zayniyCenterBall"><span class="center-name">zayniy</span></div>
       </div>
       <div class="zayniy-speech" id="zayniySpeech" role="status" aria-live="polite"></div>
 
       <div class="orbit-node b-set" data-key="settings" role="button" tabindex="0" aria-label="设定">
-        <div class="bubble-box"></div>
+        <div class="bubble-box"><span class="bubble-label">设定</span></div>
         <div class="note"><span class="note-text">设定</span><svg class="note-line" viewBox="0 0 40 6" aria-hidden="true"><path d="M2 4 C 10 1, 18 5, 27 3 S 36 3, 38 4" /></svg></div>
       </div>
       <div class="orbit-node b-notice" data-key="notice" role="button" tabindex="0" aria-label="公告">
-        <div class="bubble-box"></div>
+        <div class="bubble-box"><span class="bubble-label">公告</span></div>
         <div class="note"><span class="note-text">公告</span><svg class="note-line" viewBox="0 0 40 6" aria-hidden="true"><path d="M3 4 C 12 1, 20 5, 28 3 S 35 4, 37 3.5" /></svg></div>
       </div>
       <div class="orbit-node b-privacy" data-key="privacy" role="button" tabindex="0" aria-label="隐私">
-        <div class="bubble-box"></div>
+        <div class="bubble-box"><span class="bubble-label">隐私</span></div>
         <div class="note"><span class="note-text">隐私</span><svg class="note-line" viewBox="0 0 40 6" aria-hidden="true"><path d="M2 3.5 C 11 5, 19 1.5, 28 4 S 36 3, 38 4" /></svg></div>
       </div>
 

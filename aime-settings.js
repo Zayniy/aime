@@ -122,15 +122,14 @@
       const spaceBgFollowNote = $('#apeSpaceBgFollowNote');
       const spaceBgEditor = $('#apeSpaceBgEditor');
       const resetSpace = $('#apeResetSpace');
-      const zayniyPreview = $('#apeZayniyPreview');
-      const zayniyBallEditor = $('#apeZayniyBallEditor');
-      const zayniyPhrases = $('#apeZayniyPhrases');
-      const zayniyUseAvatar = $('#apeZayniyUseAvatar');
-      const resetZayniy = $('#apeResetZayniy');
       const aiEndpointInput = $('#apeAiEndpoint');
       const aiKeyInput = $('#apeAiKey');
       const aiKeyToggle = $('#apeAiKeyToggle');
+      const aiProvider = $('#apeAiProvider');
       const aiModelInput = $('#apeAiModel');
+      const aiModelList = $('#apeAiModelList');
+      const aiModelSelect = $('#apeAiModelSelect');
+      const aiFetchModels = $('#apeAiFetchModels');
       const aiTestBtn = $('#apeAiTestBtn');
       const aiSaveBtn = $('#apeAiSaveBtn');
       const aiClearBtn = $('#apeAiClearBtn');
@@ -176,10 +175,6 @@
         if (!draft) return;
         setLookSwatch(mePreview, draft.meBall);
       }
-      function updateZayniyPreview() {
-        if (!draft) return;
-        setLookSwatch(zayniyPreview, draft.zayniy.ball);
-      }
       function updateSplashPreview() {
         if (!draft) return;
         splashPreview.style.backgroundColor = draft.splash.bg;
@@ -220,6 +215,40 @@
         aiStatus.classList.toggle('is-ok', tone === 'ok');
         aiStatus.classList.toggle('is-error', tone === 'error');
       }
+      function setAiModelDatalist(models = []) {
+        aiModelList.textContent = '';
+        [...new Set(models)].forEach(id => {
+          const o = document.createElement('option'); o.value = id; aiModelList.append(o);
+        });
+      }
+      function findAiProviderByEndpoint(endpoint) {
+        const target = String(endpoint || '').trim().replace(/\/+$/, '');
+        const entries = Object.entries((window.AIMEAI && window.AIMEAI.PROVIDERS) || {});
+        const found = entries.find(([key, p]) => key !== 'custom' && p.endpoint.replace(/\/+$/, '') === target);
+        return found ? found[0] : 'custom';
+      }
+      function syncAiProviderFromInput() {
+        if (!window.AIMEAI) return;
+        const key = findAiProviderByEndpoint(aiEndpointInput.value);
+        aiProvider.value = key;
+        const p = window.AIMEAI.PROVIDERS[key];
+        setAiModelDatalist(p ? p.models : []);
+        aiModelInput.placeholder = p && p.models.length ? `例如 ${p.models[0]}` : '例如 deepseek-flash';
+      }
+      function applyAiProvider(key) {
+        if (!window.AIMEAI) return;
+        const p = window.AIMEAI.PROVIDERS[key] || window.AIMEAI.PROVIDERS.custom;
+        aiProvider.value = key in window.AIMEAI.PROVIDERS ? key : 'custom';
+        if (aiProvider.value === 'custom') { setAiModelDatalist([]); return; }
+        aiEndpointInput.value = p.endpoint;
+        aiModelInput.value = p.models.length ? p.models[0] : '';
+        setAiModelDatalist(p.models);
+        aiModelInput.placeholder = p.models.length ? `例如 ${p.models[0]}` : '填这个服务的模型名';
+        aiModelSelect.hidden = true; aiModelSelect.textContent = '';
+        aiFieldChanged();
+        if (p.models.length) setAiStatus(`已填入 ${p.name} 的地址和常用模型。接着粘贴 API Key，再点「测试连接」。`);
+        else setAiStatus(`已填入 ${p.name} 的地址。粘贴 Key 后点「从接口获取模型」，或手动填模型名。`);
+      }
       function loadAiFields() {
         if (!window.AIMEAI) return;
         const cfg = window.AIMEAI.getConfig();
@@ -228,6 +257,9 @@
         aiModelInput.value = cfg.model;
         aiKeyInput.type = 'password';
         aiKeyToggle.textContent = '显示';
+        aiModelSelect.hidden = true;
+        aiModelSelect.textContent = '';
+        syncAiProviderFromInput();
         aiDirty = false;
         if (window.AIMEAI.isConfigured(cfg)) setAiStatus('已配置 · 聊天里切到「API 代答」才会使用', 'ok');
         else setAiStatus('还没有配置');
@@ -327,7 +359,6 @@
 
       function buildEditors() {
         makeBallRow(meEditor, { label: '我的球', sub: '任意颜色，或者上传一张自己的图', getLook: () => draft && draft.meBall, onChange: updateMePreview });
-        makeBallRow(zayniyBallEditor, { label: 'Zayniy 的球', sub: '公开页上那颗球的外观', getLook: () => draft && draft.zayniy.ball, onChange: updateZayniyPreview });
         makeBallRow(homeCenterEditor, { label: '主界面 · 我的球', sub: '只替换这一页的中间球', getLook: () => draft && draft.home.center });
         makeBallRow(spaceCenterEditor, { label: '我的空间 · 我的球', sub: '只替换这一页的中间球', getLook: () => draft && draft.space.center });
         HOME_SMALL.forEach(([key, label, sub]) => {
@@ -379,8 +410,6 @@
         updateThemeControls();
         updaters.forEach(update => update());
         updateMePreview();
-        updateZayniyPreview();
-        if (document.activeElement !== zayniyPhrases) zayniyPhrases.value = draft.zayniy.phrases.join('\n');
         homeBgColor.value = draft.home.bg.color;
         homeBgClear.disabled = !draft.home.bg.image;
         spaceBgColor.value = draft.space.bg.color;
@@ -522,37 +551,27 @@
         draft.space = window.AIMEAppearance.getDefaults().space;
         syncUiFromDraft(); markDirty();
       });
-      zayniyPhrases.addEventListener('input', () => {
-        if (!draft) return;
-        draft.zayniy.phrases = zayniyPhrases.value.split(/\r?\n/).map(line => line.trim()).filter(Boolean).slice(0, 60);
-        markDirty();
-      });
-      zayniyUseAvatar.addEventListener('click', () => {
-        if (!draft) return;
-        let avatar = '';
-        try {
-          const raw = JSON.parse(localStorage.getItem('aime.moments.v1') || 'null');
-          avatar = raw && raw.profile && typeof raw.profile.avatar === 'string' ? raw.profile.avatar.trim() : '';
-        } catch (_) {}
-        draft.zayniy.ball.image = avatar || window.AIME_DEFAULT_AVATAR || './me-avatar.jpg';
-        syncUiFromDraft(); markDirty();
-      });
-      resetZayniy.addEventListener('click', () => {
-        if (!draft) return;
-        draft.zayniy = window.AIMEAppearance.getDefaults().zayniy;
-        syncUiFromDraft(); markDirty();
-      });
       function aiFieldChanged() {
         aiDirty = true;
         setAiStatus('有改动，还没有保存');
         updateStatus();
       }
       [aiEndpointInput, aiKeyInput, aiModelInput].forEach(el => el.addEventListener('input', aiFieldChanged));
-      aiFillDeepSeek.addEventListener('click', () => {
-        aiEndpointInput.value = 'https://api.deepseek.com/chat/completions';
-        aiModelInput.value = 'deepseek-flash';
+      aiEndpointInput.addEventListener('input', () => {
+        syncAiProviderFromInput();
+        aiModelSelect.hidden = true;
+        aiModelSelect.textContent = '';
+      });
+      aiProvider.addEventListener('change', () => applyAiProvider(aiProvider.value));
+      aiModelSelect.addEventListener('change', () => {
+        if (!aiModelSelect.value) return;
+        aiModelInput.value = aiModelSelect.value;
+        aiModelSelect.hidden = true;
         aiFieldChanged();
-        setAiStatus('已填入地址和模型。接着粘贴自己的 API Key，再点「测试连接」。');
+        setAiStatus('模型已选为 ' + aiModelSelect.value + '。');
+      });
+      aiFillDeepSeek.addEventListener('click', () => {
+        applyAiProvider('deepseek');
         aiKeyInput.focus({ preventScroll: true });
       });
       aiKeyToggle.addEventListener('click', () => {
@@ -591,6 +610,32 @@
           showToast('没连上：' + message);
         } finally {
           aiTestBtn.disabled = false; aiTestBtn.textContent = '测试连接';
+        }
+      });
+      aiFetchModels.addEventListener('click', async () => {
+        if (aiFetchModels.disabled) return;
+        if (!window.AIMEAI) { setAiStatus('AI 通道脚本没有加载。', 'error'); return; }
+        const cfg = readAiFields();
+        if (!cfg.endpoint) { setAiStatus('先填 API 地址。', 'error'); showToast('先填 API 地址'); return; }
+        if (!/^https?:\/\//i.test(cfg.endpoint)) { setAiStatus('API 地址要以 http:// 或 https:// 开头。', 'error'); return; }
+        aiFetchModels.disabled = true; aiFetchModels.textContent = '读取中…';
+        setAiStatus('正在从接口读取模型列表…');
+        try {
+          const models = await window.AIMEAI.listModels(cfg);
+          aiModelSelect.textContent = '';
+          const placeholder = document.createElement('option'); placeholder.value = ''; placeholder.textContent = `选择一个模型（共 ${models.length} 个）`;
+          aiModelSelect.append(placeholder);
+          models.forEach(id => { const o = document.createElement('option'); o.value = id; o.textContent = id; aiModelSelect.append(o); });
+          if (models.includes(aiModelInput.value.trim())) aiModelSelect.value = aiModelInput.value.trim();
+          setAiModelDatalist(models);
+          aiModelSelect.hidden = false;
+          setAiStatus(`读取到 ${models.length} 个模型，从下面的下拉里选一个；也可以继续手动输入。`, 'ok');
+        } catch (err) {
+          console.error(err);
+          const message = window.AIMEAI.describeError(err);
+          setAiStatus(message, 'error');
+        } finally {
+          aiFetchModels.disabled = false; aiFetchModels.textContent = '从接口获取模型';
         }
       });
 

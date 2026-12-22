@@ -3333,6 +3333,11 @@ a { color: inherit; }
 .ape-ai-help-actions button { font-size: 11px; }
 .ape-ai-key-link { color: var(--accent-deep); font-size: 10.5px; line-height: 1.5; text-decoration: underline; text-underline-offset: 3px; }
 .ape-ai-help-fine { margin: 12px 0 0; color: #9D9080; font-size: 9.5px; line-height: 1.75; }
+.ape-ai-field select { display: block; width: 100%; padding: 10px 12px; border: 1px solid rgba(255,255,255,.68); border-radius: 12px; background: rgba(255,255,255,.44); color: #4E453C; font: inherit; font-size: 12px; line-height: 1.55; outline: none; }
+.ape-ai-field select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent); }
+.ape-ai-field select[hidden] { display: none; }
+.ape-ai-field-hint { color: #A19485; font-size: 9.5px; line-height: 1.6; }
+.ape-ai-model-select { margin-top: 1px; }
 
 /* ───────────── 聊天：手写 / API 代答切换 ───────────── */
 .chat-mode-row { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin: 0 1px 6px; }
@@ -3365,3 +3370,43 @@ html.invite-locked #app { display: none !important; }
 .invite-submit { margin-top: 1px; padding: 13px 20px; border: 0; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font: inherit; font-size: 13px; line-height: 1.5; letter-spacing: .08em; cursor: pointer; box-shadow: 0 10px 22px -15px rgba(40,60,50,.55); }
 .invite-submit:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; }
 .invite-foot { margin: 21px 0 0; padding-top: 16px; border-top: 1px solid rgba(230,222,210,.7); color: #A39687; font-size: 10px; line-height: 1.9; }
+
+/* ───────────── Zayniy 公开页：固定头像，气泡文字入内、磨砂质感 ───────────── */
+.zayniy-view .orbit-node > .note { display: none; }
+.zayniy-view .bubble-box { display: flex; align-items: center; justify-content: center; border: 1px solid rgba(255,255,255,.68); color: #8F6973; font-size: 13px; line-height: 1.4; letter-spacing: .2em; text-indent: .2em; background: linear-gradient(180deg, rgba(255,250,251,.68) 0%, rgba(252,238,242,.56) 58%, rgba(247,222,230,.58) 100%); backdrop-filter: blur(22px) saturate(1.22); -webkit-backdrop-filter: blur(22px) saturate(1.22); box-shadow: inset 0 1px 0 rgba(255,255,255,.74), 0 10px 24px -20px rgba(120,80,88,.34); }
+.zayniy-view .b-set .bubble-box,
+.zayniy-view .b-notice .bubble-box,
+.zayniy-view .b-privacy .bubble-box { background: linear-gradient(180deg, rgba(255,250,251,.68) 0%, rgba(252,238,242,.56) 58%, rgba(247,222,230,.58) 100%); }
+.zayniy-view .bubble-label { position: relative; z-index: 1; color: inherit; pointer-events: none; }
+
+/* ───────────── 聊天：设置里管理回复方式，输入框更干净；界面通栏到顶 ───────────── */
+.chat-composer.api-mode .chat-sender-row { display: none; }
+.chat-settings-sheet .chat-mode-switch { margin-top: 0; }
+.chat-settings-sheet .chat-mode-note { margin: 9px 2px 1px; color: #8D8072; font-size: 10.5px; line-height: 1.75; }
+.chat-field select { display: block; width: 100%; height: 41px; padding: 9px 12px; border: 1px solid #E5DACB; border-radius: 13px; background: #FFFDF9; color: #5E5348; font: inherit; font-size: 12.5px; line-height: 1.5; outline: none; }
+.chat-ai-reply-field[hidden] { display: none; }
+.chat-room-title-text p:empty { display: none; }
+
+.chat-shell { width: 100%; max-width: none; }
+@media (min-width: 761px) {
+  .chat-shell { border-left: 0; border-right: 0; box-shadow: none; }
+}
+.chat-room-head {
+  min-height: 52px;
+  padding-top: max(5px, env(safe-area-inset-top));
+  padding-right: max(13px, calc((100% - 760px) / 2 + 13px));
+  padding-left: max(13px, calc((100% - 760px) / 2 + 13px));
+}
+.chat-messages {
+  padding-right: max(13px, calc((100% - 760px) / 2 + 13px));
+  padding-left: max(13px, calc((100% - 760px) / 2 + 13px));
+}
+.chat-composer {
+  padding-right: max(12px, calc((100% - 760px) / 2 + 12px));
+  padding-left: max(12px, calc((100% - 760px) / 2 + 12px));
+}
+.chat-plus-menu { left: max(12px, calc((100% - 760px) / 2 + 12px)); }
+.chat-sticker-panel {
+  right: max(12px, calc((100% - 760px) / 2 + 12px));
+  left: max(12px, calc((100% - 760px) / 2 + 12px));
+}

@@ -186,6 +186,7 @@
       id: c.id,
       kind: c.kind === 'group' ? 'group' : 'dm',
       title: typeof c.title === 'string' ? c.title : '',
+      subtitle: typeof c.subtitle === 'string' ? c.subtitle : '',
       charIds: Array.isArray(c.charIds) ? c.charIds.filter(x => typeof x === 'string') : [],
       avatar: typeof c.avatar === 'string' ? c.avatar : '',
       createdAt: Number(c.createdAt) || Date.now(),
@@ -240,6 +241,8 @@
       const modeManualBtn = $('#chatModeManual');
       const modeApiBtn = $('#chatModeApi');
       const modeNote = $('#chatModeNote');
+      const aiReplyField = $('#chatAiReplyField');
+      const aiReplyAs = $('#chatAiReplyAs');
       const senderPrefix = $('#chatSenderPrefix');
       const senderSuffix = $('#chatSenderSuffix');
       const stickerBtn = $('#chatStickerBtn');
@@ -292,6 +295,8 @@
       const settingsRoleName = $('#chatSettingsRoleName');
       const settingsEditRole = $('#chatSettingsEditRole');
       const settingsGroupTitle = $('#chatSettingsGroupTitle');
+      const settingsTitleLabel = $('#chatSettingsTitleLabel');
+      const settingsSubtitle = $('#chatSettingsSubtitle');
       const settingsGroupAvatarPreview = $('#chatSettingsGroupAvatarPreview');
       const settingsGroupAvatarInput = $('#chatSettingsGroupAvatarInput');
       const settingsGroupAvatarClear = $('#chatSettingsGroupAvatarClear');
@@ -368,6 +373,11 @@
       function charById(id) { return characters.find(c => c.id === id) || null; }
       function charName(id, fallback) { const c = charById(id); return c ? c.name : (fallback || '角色'); }
       function charAvatar(id, fallback) { const c = charById(id); return c ? c.avatar : (fallback || ''); }
+      function conversationTitle(conv) {
+        const custom = conv && typeof conv.title === 'string' ? conv.title.trim() : '';
+        if (custom) return custom;
+        return conv && conv.kind === 'group' ? '群聊' : charName(conv && conv.charIds ? conv.charIds[0] : '', '聊天');
+      }
       function refreshSharedPeople() { me = loadMe(); characters = loadCharacters(); }
       function applyMeUI() {
         meNameEl.textContent = me.name;
@@ -458,7 +468,7 @@
           paintConversationAvatar(av, conv);
           const main = document.createElement('span'); main.className = 'chat-conv-main';
           const title = document.createElement('span'); title.className = 'chat-conv-title';
-          title.textContent = conv.kind === 'group' ? (conv.title.trim() || '群聊') : charName(conv.charIds[0], '角色');
+          title.textContent = conversationTitle(conv);
           const preview = document.createElement('span'); preview.className = 'chat-conv-preview'; preview.textContent = previewForList(conv);
           main.append(title, preview);
           const side = document.createElement('span'); side.className = 'chat-conv-side';
@@ -487,14 +497,12 @@
 
       /* room helpers */
       function roomSubtitle() {
-        if (!currentConv) return '';
-        if (currentConv.kind === 'group') return `群聊 · ${currentConv.charIds.length} 位角色 · 只在本机`;
-        return '单聊 · 只在本机 · 双击头像拍一拍';
+        return currentConv && typeof currentConv.subtitle === 'string' ? currentConv.subtitle : '';
       }
       function renderRoomHeader() {
         if (!currentConv) return;
         paintConversationAvatar(roomAvatar, currentConv);
-        roomTitle.textContent = currentConv.kind === 'group' ? (currentConv.title.trim() || '群聊') : charName(currentConv.charIds[0], '角色');
+        roomTitle.textContent = conversationTitle(currentConv);
         roomSub.textContent = roomSubtitle();
       }
       function applyRoomAppearance() {
@@ -675,6 +683,12 @@
           if (currentSender !== 'me' && !currentConv.charIds.includes(currentSender)) currentSender = 'me';
         }
         senderSelect.value = currentSender;
+        aiReplyAs.textContent = '';
+        currentConv.charIds.forEach(id => {
+          const c = charById(id); if (!c) return;
+          const o = document.createElement('option'); o.value = id; o.textContent = c.name; aiReplyAs.append(o);
+        });
+        if (aiMode && currentConv.charIds.includes(currentSender)) aiReplyAs.value = currentSender;
         syncModeUi();
       }
       function updateComposerText() {
@@ -688,7 +702,10 @@
         senderPrefix.textContent = aiMode ? 'AI 以' : '以';
         senderSuffix.textContent = aiMode ? '的身份回复' : '的身份发送';
         senderSelect.setAttribute('aria-label', aiMode ? '选择 AI 回复的角色' : '选择这条消息的发送身份');
-        modeNote.textContent = aiMode ? '你发一句，TA 的 API 才回一句；可以随时切回手写' : '自己写你和我；切到 API 代答才用 AI 通道';
+        modeNote.textContent = aiMode
+          ? '你发文字后，TA 的 API 才会回。会发送当前角色资料和最近 30 条聊天；别的聊天、朋友圈和其他页面不会被读取。'
+          : '自己写你和我，不调用 AI。想看 AI 回复时再切到 API 代答。';
+        aiReplyField.hidden = !aiMode;
         composer.classList.toggle('api-mode', aiMode);
         updateComposerText();
         updateSendBtn();
@@ -707,6 +724,7 @@
         modeManualBtn.disabled = aiBusy;
         modeApiBtn.disabled = aiBusy;
         senderSelect.disabled = aiBusy;
+        aiReplyAs.disabled = aiBusy;
       }
       async function setAiMode(on) {
         if (!currentConv || aiBusy || on === aiMode) return;
@@ -726,6 +744,7 @@
         catch (err) { console.error(err); }
         renderSenderOptions();
         syncModeUi();
+        showToast(aiMode ? '已切到 API 代答' : '已切回手写');
         input.focus({ preventScroll: true });
       }
       function autoGrowInput() {
@@ -926,7 +945,7 @@
           currentSender = aiMode && currentConv.charIds.includes(currentConv.aiCharId) ? currentConv.aiCharId : 'me';
           listPane.hidden = true; room.hidden = false;
           applyRoomAppearance(); renderRoomHeader(); renderMessages(); renderSenderOptions(); resetComposer();
-          document.title = 'AIME · ' + (currentConv.kind === 'group' ? (currentConv.title.trim() || '群聊') : charName(currentConv.charIds[0], '聊天'));
+          document.title = 'AIME · ' + conversationTitle(currentConv);
         } catch (err) { console.error(err); showToast('本地聊天数据打不开'); navigate('chat', { replace: true }); }
       }
 
@@ -1043,6 +1062,14 @@
         }
         updateComposerText();
         input.focus({ preventScroll: true });
+      });
+      aiReplyAs.addEventListener('change', () => {
+        if (!aiMode || !currentConv) return;
+        currentSender = aiReplyAs.value;
+        currentConv.aiCharId = currentSender;
+        senderSelect.value = currentSender;
+        dbPut('conversations', currentConv).catch(err => console.error(err));
+        updateComposerText();
       });
       quoteCancel.addEventListener('click', clearQuote);
       codeOff.addEventListener('click', () => { setCodeMode(false); input.focus({ preventScroll: true }); });
@@ -1281,21 +1308,24 @@
         const a = currentConv.appearance;
         refreshSharedPeople();
         settingsDraft = {
-          groupTitle: currentConv.title || '', groupAvatar: currentConv.avatar || '',
+          groupTitle: currentConv.title || '', subtitle: currentConv.subtitle || '', groupAvatar: currentConv.avatar || '',
           bg: a.bg || '', bgOpacity: a.bgOpacity ?? 100, meColor: a.meColor || DEFAULT_APPEARANCE.meColor, otherColor: a.otherColor || DEFAULT_APPEARANCE.otherColor, shape: a.shape === 'square' ? 'square' : 'round',
         };
         const isGroup = currentConv.kind === 'group';
         settingsRoleSection.hidden = isGroup;
         settingsGroupSection.hidden = !isGroup;
+        settingsTitleLabel.textContent = isGroup ? '群名' : '备注角色名';
+        settingsGroupTitle.placeholder = isGroup ? '给群聊起个名字' : '留空就显示角色名';
+        settingsGroupTitle.value = settingsDraft.groupTitle;
+        settingsSubtitle.value = settingsDraft.subtitle;
         if (isGroup) {
-          settingsGroupTitle.value = settingsDraft.groupTitle;
           paintSettingsGroupPreview();
         } else refreshSettingsRoleCard();
         settingsBgOpacity.value = String(Math.max(0, Math.min(100, Number(settingsDraft.bgOpacity) || 0)));
         settingsBgOpacityOut.textContent = settingsBgOpacity.value + '%';
         settingsMeColor.value = /^#[0-9a-f]{6}$/i.test(settingsDraft.meColor) ? settingsDraft.meColor : DEFAULT_APPEARANCE.meColor;
         settingsOtherColor.value = /^#[0-9a-f]{6}$/i.test(settingsDraft.otherColor) ? settingsDraft.otherColor : DEFAULT_APPEARANCE.otherColor;
-        paintSettingsBgPreview(); syncShapeButtons();
+        paintSettingsBgPreview(); syncShapeButtons(); syncModeUi();
         openSheet(settingsMask); settingsClose.focus({ preventScroll: true });
       }
       function closeSettings() { closeSheet(settingsMask); settingsDraft = null; }
@@ -1333,15 +1363,16 @@
           if (currentConv.kind === 'group') {
             currentConv.title = settingsGroupTitle.value.trim() || '群聊';
             currentConv.avatar = settingsDraft.groupAvatar || '';
-          }
+          } else currentConv.title = settingsGroupTitle.value.trim();
+          currentConv.subtitle = settingsSubtitle.value.trim();
           currentConv.appearance = {
             bg: settingsDraft.bg || '', bgOpacity: Math.max(0, Math.min(100, Number(settingsDraft.bgOpacity) || 0)),
             meColor: settingsDraft.meColor, otherColor: settingsDraft.otherColor, shape: settingsDraft.shape === 'square' ? 'square' : 'round',
           };
           try { await dbPut('conversations', currentConv); }
           catch (err) { console.error(err); currentConv = before; showToast('设置没保存，再试一次'); return; }
-          closeSettings(); applyRoomAppearance(); renderRoomHeader();
-          document.title = 'AIME · ' + (currentConv.kind === 'group' ? (currentConv.title.trim() || '群聊') : charName(currentConv.charIds[0], '聊天'));
+          closeSettings(); applyRoomAppearance(); renderRoomHeader(); renderSenderOptions(); syncModeUi();
+          document.title = 'AIME · ' + conversationTitle(currentConv);
           showToast('聊天设置已保存');
         });
         settingsDelete.addEventListener('click', async () => {

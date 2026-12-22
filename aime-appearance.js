@@ -34,6 +34,7 @@
     '愿你和你的爱人幸福美满呢！',
     'love you ♡︎',
   ];
+  const ZAYNIY_IMAGE = './me-avatar.jpg';
   const LEGACY_HOME_SMALL = {
     warm: { zayniy: '#FFF5C7', role: '#FFE0EA', settings: '#DCF8EE', game: '#EFE7FF', more: '#F7F2EB' },
     peach: { zayniy: '#FFF6D6', role: '#FFE4E8', settings: '#E0F6EA', game: '#EFEAFF', more: '#F7F3ED' },
@@ -259,7 +260,8 @@
       if (note) note.style.color = model.home.small[key].label;
     });
     setBallLook($('#spaceCenterBall'), resolveCenter(model, 'space'));
-    setBallLook($('#zayniyCenterBall'), model.zayniy.ball);
+    // Zayniy 的公开页由站长固定展示；用户仍可改的是主界面上的 zayniy 小球。
+    setBallLook($('#zayniyCenterBall'), { color: '#E9DFD4', image: ZAYNIY_IMAGE });
     SPACE_ORB_KEYS.forEach(key => {
       const node = $(`#spaceStage .orbit-node[data-key="${key}"]`);
       setBallLook(node && node.querySelector('.ball'), model.space.orbs[key]);
@@ -292,5 +294,7 @@
     resolveBg,
     accentInfo,
     shade,
+    zayniyImage() { return ZAYNIY_IMAGE; },
+    zayniyPhrases() { return [...DEFAULT_ZAYNIY_PHRASES]; },
   };
 })();
