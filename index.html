@@ -1125,17 +1125,27 @@
       <header class="role-hero">
         <div class="role-hero-badge" id="roleDetailBadge" aria-hidden="true"></div>
         <div class="role-hero-main">
+          <div class="role-hero-kicker">MY CHARACTER</div>
           <h1 id="roleDetailName"></h1>
-          <p id="roleDetailEnglish" hidden></p>
-          <button class="role-edit-link" id="roleEditBtn" type="button">编辑资料</button>
         </div>
       </header>
 
-      <button class="role-days" id="roleDaysBtn" type="button" aria-label="编辑相识日和相伴天数">
-        <span class="role-days-label">相伴</span>
-        <strong id="roleDaysCount">还没有设置</strong>
-        <span id="roleDaysMeta"></span>
-      </button>
+      <section class="role-overview-grid" aria-label="相伴与基本信息">
+        <div class="role-days-card" id="roleDaysCard" aria-label="相伴天数">
+          <div class="role-days-inner">
+            <span class="role-days-label">相伴</span>
+            <strong id="roleDaysCount">还没有设置</strong>
+            <span id="roleDaysMeta"></span>
+          </div>
+          <button class="role-days-bg-btn" id="roleDaysBgBtn" type="button">换背景</button>
+        </div>
+        <button class="role-info-card" id="roleInfoBtn" type="button">
+          <span class="role-note-kicker">PROFILE</span>
+          <strong>基本信息</strong>
+          <span class="role-info-preview" id="roleInfoPreview"></span>
+          <span class="role-note-foot"><span>资料纸</span><span>点开查看 →</span></span>
+        </button>
+      </section>
 
       <section class="role-block">
         <div class="role-block-head"><h2>原设定</h2></div>
@@ -1194,7 +1204,6 @@
           <label class="role-field"><span>相识日</span><input id="roleEditMetDate" type="date"></label>
           <label class="role-field"><span>相伴天数（可手动改）</span><input id="roleEditDaysOverride" type="number" min="0" max="99999" placeholder="留空按相识日算"></label>
         </div>
-        <label class="role-field"><span>原设定正文</span><textarea id="roleEditOriginal" rows="5" maxlength="6000" placeholder="写下 TA 的原设定、故事背景或你想记住的话……"></textarea></label>
         <p class="role-sheet-hint">只填相识日会自动算相伴第几天；想直接写数字，就填右边那一栏。</p>
         <div class="role-sheet-actions">
           <button class="letter-secondary" id="roleEditCancel" type="button">取消</button>
@@ -1219,6 +1228,48 @@
       </form>
     </section>
 
+    <!-- 相伴天数卡的背景 -->
+    <section class="role-sheet-mask" id="roleDaysBgMask" aria-hidden="true">
+      <form class="role-sheet role-days-bg-sheet" id="roleDaysBgForm" role="dialog" aria-modal="true" aria-labelledby="roleDaysBgTitle">
+        <button class="letter-sheet-close" id="roleDaysBgClose" type="button" aria-label="收起背景设置">×</button>
+        <div class="role-compose-kicker">DAYS CARD</div>
+        <h2 id="roleDaysBgTitle">相伴天数卡 · 背景</h2>
+        <p class="role-sheet-hint">这张方形卡只属于当前角色。可以换颜色或图片，默认纯白。</p>
+        <div class="role-days-bg-preview" id="roleDaysBgPreview" aria-hidden="true"><span>相伴</span><strong id="roleDaysBgPreviewCount">第 21 天</strong></div>
+        <div class="role-bg-row">
+          <label for="roleDaysBgColor">背景颜色</label>
+          <input type="color" id="roleDaysBgColor" value="#ffffff" aria-label="相伴天数卡背景颜色">
+        </div>
+        <div class="role-bg-row">
+          <div><span class="role-bg-row-label">背景图片</span><small id="roleDaysBgImageNote">还没有选图片</small></div>
+          <div class="role-bg-file-actions">
+            <label class="role-file-btn">选择图片<input id="roleDaysBgImage" type="file" accept="image/*" hidden></label>
+            <button class="role-clear-btn" id="roleDaysBgClear" type="button">去掉图片</button>
+          </div>
+        </div>
+        <div class="role-sheet-actions">
+          <button class="role-clear-btn" id="roleDaysBgReset" type="button">恢复默认白色</button>
+          <span class="role-sheet-spacer"></span>
+          <button class="letter-secondary" id="roleDaysBgCancel" type="button">取消</button>
+          <button class="letter-primary" id="roleDaysBgSave" type="submit">保存背景</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- 原设定正文（基本资料之外的故事本设定） -->
+    <section class="role-sheet-mask" id="roleOriginalMask" aria-hidden="true">
+      <form class="role-sheet role-original-edit-sheet" id="roleOriginalForm" role="dialog" aria-modal="true" aria-labelledby="roleOriginalTitle">
+        <button class="letter-sheet-close" id="roleOriginalClose" type="button" aria-label="收起原设定编辑">×</button>
+        <h2 id="roleOriginalTitle">编辑原设定</h2>
+        <p class="role-sheet-hint">这里只改「原设定」这本故事本的设定正文；姓名、年龄等基本信息在「基本信息」资料纸里编辑。</p>
+        <label class="role-field"><span>原设定正文</span><textarea id="roleOriginalText" rows="14" maxlength="6000" placeholder="写下 TA 的原设定、故事背景或你想记住的话……"></textarea></label>
+        <div class="role-sheet-actions">
+          <button class="letter-secondary" id="roleOriginalCancel" type="button">取消</button>
+          <button class="letter-primary" id="roleOriginalSave" type="submit">保存原设定</button>
+        </div>
+      </form>
+    </section>
+
     <!-- 一张纸：原设定 / IF 线 / 故事 -->
     <section class="role-paper-mask" id="rolePaperMask" aria-hidden="true">
       <article class="role-paper" id="rolePaper" role="dialog" aria-modal="true" aria-labelledby="rolePaperHeading" tabindex="-1"></article>
@@ -1230,8 +1281,9 @@
         <button class="letter-sheet-close" id="roleStoryPasteClose" type="button" aria-label="收起贴回故事">×</button>
         <h2 id="roleStoryPasteTitle">贴回故事</h2>
         <p class="role-story-paste-context" id="roleStoryPasteContext"></p>
+        <label class="role-field"><span>这一篇里我是谁（选填）</span><input id="roleStoryPasteIdentity" type="text" maxlength="40" placeholder="比如：学生、富家千金" autocomplete="off"></label>
         <label class="role-field"><span>把 AI 写的故事贴在这里</span><textarea id="roleStoryPasteText" rows="10" maxlength="15000" placeholder="第一行是标题，空一行后是正文……"></textarea></label>
-        <p class="role-sheet-hint">第一行会当作标题，后面都是正文。保存后会收进当前这张纸的「故事回顾」。</p>
+        <p class="role-sheet-hint">第一行会当作标题，后面都是正文。保存后会收进这本故事集；「这一篇里我是谁」是选填的。</p>
         <div class="role-sheet-actions">
           <button class="letter-secondary" id="roleStoryPasteCancel" type="button">取消</button>
           <button class="letter-primary" id="roleStoryPasteSave" type="submit">收进这张纸</button>

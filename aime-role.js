@@ -96,8 +96,17 @@
   function normalizeStories(list) {
     if (!Array.isArray(list)) return [];
     return list.filter(s => s && typeof s === 'object' && typeof s.title === 'string' && typeof s.body === 'string').map(s => ({
-      id: typeof s.id === 'string' ? s.id : newId('story'), title: s.title, body: s.body, createdAt: Number(s.createdAt) || Date.now(),
+      id: typeof s.id === 'string' ? s.id : newId('story'), title: s.title, body: s.body,
+      userIdentity: textOf(s.userIdentity).trim().slice(0, 40),
+      createdAt: Number(s.createdAt) || Date.now(),
     }));
+  }
+  function normalizeDaysBg(raw) {
+    const bg = raw && typeof raw === 'object' ? raw : {};
+    return {
+      color: /^#[0-9a-f]{6}$/i.test(bg.color || '') ? bg.color.toLowerCase() : '#FFFFFF',
+      image: typeof bg.image === 'string' && bg.image.startsWith('data:image/') ? bg.image : '',
+    };
   }
   function normalizeIfLine(line, i) {
     return {
@@ -118,6 +127,7 @@
       englishName: textOf(c.englishName), zodiac: textOf(c.zodiac), birthday: textOf(c.birthday),
       height: textOf(c.height), age: textOf(c.age), identity: textOf(c.identity), personality: textOf(c.personality),
       original: textOf(c.original), metDate: textOf(c.metDate),
+      daysBg: normalizeDaysBg(c.daysBg),
       daysOverride: days === null || days === undefined || days === '' ? null : (Number.isFinite(Number(days)) ? Math.max(0, Math.trunc(Number(days))) : null),
       ifLines: Array.isArray(c.ifLines) ? c.ifLines.filter(l => l && typeof l === 'object').map(normalizeIfLine) : [],
       stories: normalizeStories(c.stories),
@@ -189,11 +199,12 @@
       const emptyCreateBtn = $('#rolesEmptyCreateBtn');
       const detailBadge = $('#roleDetailBadge');
       const detailName = $('#roleDetailName');
-      const detailEnglish = $('#roleDetailEnglish');
-      const editBtn = $('#roleEditBtn');
-      const daysBtn = $('#roleDaysBtn');
+      const daysCard = $('#roleDaysCard');
+      const daysBgBtn = $('#roleDaysBgBtn');
       const daysCount = $('#roleDaysCount');
       const daysMeta = $('#roleDaysMeta');
+      const infoBtn = $('#roleInfoBtn');
+      const infoPreview = $('#roleInfoPreview');
       const originalNote = $('#roleOriginalNote');
       const originalNoteTitle = $('#roleOriginalNoteTitle');
       const originalPreview = $('#roleOriginalPreview');
@@ -223,7 +234,22 @@
       const editPersonality = $('#roleEditPersonality');
       const editMetDate = $('#roleEditMetDate');
       const editDaysOverride = $('#roleEditDaysOverride');
-      const editOriginal = $('#roleEditOriginal');
+      const daysBgMask = $('#roleDaysBgMask');
+      const daysBgForm = $('#roleDaysBgForm');
+      const daysBgClose = $('#roleDaysBgClose');
+      const daysBgCancel = $('#roleDaysBgCancel');
+      const daysBgPreview = $('#roleDaysBgPreview');
+      const daysBgPreviewCount = $('#roleDaysBgPreviewCount');
+      const daysBgColor = $('#roleDaysBgColor');
+      const daysBgImage = $('#roleDaysBgImage');
+      const daysBgImageNote = $('#roleDaysBgImageNote');
+      const daysBgClear = $('#roleDaysBgClear');
+      const daysBgReset = $('#roleDaysBgReset');
+      const originalMask = $('#roleOriginalMask');
+      const originalForm = $('#roleOriginalForm');
+      const originalClose = $('#roleOriginalClose');
+      const originalCancel = $('#roleOriginalCancel');
+      const originalText = $('#roleOriginalText');
       const ifMask = $('#roleIfMask');
       const ifForm = $('#roleIfForm');
       const ifFormTitle = $('#roleIfFormTitle');
@@ -238,6 +264,7 @@
       const pasteForm = $('#roleStoryPasteForm');
       const pasteContext = $('#roleStoryPasteContext');
       const pasteText = $('#roleStoryPasteText');
+      const pasteIdentity = $('#roleStoryPasteIdentity');
       const pasteClose = $('#roleStoryPasteClose');
       const pasteCancel = $('#roleStoryPasteCancel');
       const favoriteViewerMask = $('#roleFavoriteViewerMask');
@@ -266,6 +293,9 @@
       let editDraftAvatar = '';
       let ifEditingId = null;
       let ifOnSaved = null;
+      let daysBgDraft = null;
+      let daysBgImageToken = 0;
+      let originalOnSaved = null;
 
       function charById(id) { return characters.find(c => c.id === id) || null; }
       function closeMask(mask) { mask.classList.remove('show'); mask.setAttribute('aria-hidden', 'true'); }
@@ -329,14 +359,26 @@
         document.title = 'AIME · ' + c.name;
         paintAvatar(detailBadge, c.name, c.avatar, c.id);
         detailName.textContent = c.name;
-        detailEnglish.textContent = c.englishName;
-        detailEnglish.hidden = !c.englishName.trim();
         const n = daysNumber(c);
-        if (n === null) { daysCount.textContent = '还没有设置'; daysMeta.textContent = '点这里填相识日'; }
-        else { daysCount.textContent = `第 ${n} 天`; daysMeta.textContent = c.daysOverride !== null && c.daysOverride !== undefined ? '手动设置' : `${formatDateCN(c.metDate)} 开始`; }
-        originalNoteTitle.textContent = c.englishName.trim() ? `${c.name} · ${c.englishName.trim()}` : c.name;
-        const extras = [c.zodiac, c.birthday, c.height, c.age, c.identity].filter(x => x && x.trim());
-        originalPreview.textContent = c.original.trim() || (extras.length ? extras.join(' · ') : '还没有写下原设定。点开填姓名、英文名、星座、生日……');
+        if (n === null) { daysCount.textContent = '—'; daysMeta.textContent = '还没有填相识日'; }
+        else { daysCount.textContent = `第 ${n} 天`; daysMeta.textContent = c.daysOverride !== null && c.daysOverride !== undefined ? '手动设定天数' : `${formatDateCN(c.metDate)} 开始`; }
+        const daysBg = c.daysBg || { color: '#FFFFFF', image: '' };
+        daysCard.style.backgroundColor = daysBg.color;
+        if (daysBg.image) {
+          daysCard.style.backgroundImage = `url("${daysBg.image}")`;
+          daysCard.style.backgroundSize = 'cover';
+          daysCard.style.backgroundPosition = 'center';
+          daysCard.style.backgroundRepeat = 'no-repeat';
+        } else {
+          daysCard.style.removeProperty('background-image');
+          daysCard.style.removeProperty('background-size');
+          daysCard.style.removeProperty('background-position');
+          daysCard.style.removeProperty('background-repeat');
+        }
+        daysCard.classList.toggle('has-bg-image', !!daysBg.image);
+        infoPreview.textContent = [c.englishName, c.age ? c.age + ' 岁' : '', c.identity].filter(x => x && String(x).trim()).join(' · ') || '点开查看完整资料';
+        originalNoteTitle.textContent = c.name;
+        originalPreview.textContent = c.original.trim() || '还没有写下原设定正文。点开这本故事本补上。';
         originalStoryCount.textContent = c.stories.length ? `有 ${c.stories.length} 篇故事` : '还没有故事';
         ifList.textContent = '';
         ifEmpty.hidden = c.ifLines.length > 0;
@@ -386,7 +428,6 @@
         editPersonality.value = c ? c.personality : '';
         editMetDate.value = c && parseDateOnly(c.metDate) ? c.metDate : '';
         editDaysOverride.value = c && c.daysOverride !== null && c.daysOverride !== undefined ? String(c.daysOverride) : '';
-        editOriginal.value = c ? c.original : '';
         paintAvatar(editAvatarPreview, c ? c.name : '＋', editDraftAvatar, c ? c.id : 'new-role');
       }
       function openEdit(charId = null, onSaved = null) {
@@ -395,7 +436,7 @@
         editCharId = c ? c.id : null;
         editOnSaved = onSaved;
         editDraftAvatar = c ? c.avatar : '';
-        editTitle.textContent = c ? '编辑资料' : '新建角色';
+        editTitle.textContent = c ? '编辑基本信息' : '新建角色';
         fillEditForm(c);
         showMask(editMask);
         setTimeout(() => editName.focus({ preventScroll: true }), 110);
@@ -430,7 +471,7 @@
         const values = {
           name, avatar, englishName: editEnglish.value.trim(), zodiac: editZodiac.value.trim(), birthday: editBirthday.value.trim(),
           height: editHeight.value.trim(), age: editAge.value.trim(), identity: editIdentity.value.trim(), personality: editPersonality.value.trim(),
-          original: editOriginal.value.trim(), metDate: editMetDate.value || '', daysOverride: dOverride,
+          metDate: editMetDate.value || '', daysOverride: dOverride,
         };
         let nextChar, nextList;
         if (editCharId) {
@@ -451,6 +492,114 @@
         renderDetail();
         showToast('资料已保存');
         if (cb) cb(nextChar);
+      });
+
+      /* ---------- original setting text (separate from basic info) ---------- */
+      function openOriginalEdit(onSaved = null) {
+        if (!detailChar) return;
+        hideAllMasks();
+        originalOnSaved = onSaved;
+        originalText.value = detailChar.original || '';
+        showMask(originalMask);
+        setTimeout(() => originalText.focus({ preventScroll: true }), 100);
+      }
+      function closeOriginalEdit() {
+        closeMask(originalMask);
+        originalOnSaved = null;
+      }
+      originalClose.addEventListener('click', closeOriginalEdit);
+      originalCancel.addEventListener('click', closeOriginalEdit);
+      originalMask.addEventListener('click', (e) => { if (e.target === originalMask) closeOriginalEdit(); });
+      originalForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (!detailChar) return;
+        const nextChar = { ...detailChar, original: originalText.value.trim() };
+        const nextList = characters.map(c => c.id === nextChar.id ? nextChar : c);
+        if (!writeCharacters(nextList)) { showToast('原设定没存下，浏览器本地空间可能满了'); return; }
+        characters = nextList;
+        detailChar = nextChar;
+        const cb = originalOnSaved;
+        closeOriginalEdit();
+        renderDetail();
+        showToast('原设定已保存');
+        if (cb) cb(nextChar);
+      });
+
+      /* ---------- days card background ---------- */
+      function syncDaysBgUi() {
+        if (!daysBgDraft) return;
+        daysBgColor.value = daysBgDraft.color;
+        daysBgPreview.style.backgroundColor = daysBgDraft.color;
+        daysBgPreview.style.backgroundImage = daysBgDraft.image ? `url("${daysBgDraft.image}")` : 'none';
+        daysBgImageNote.textContent = daysBgDraft.image ? '已选图片，会铺满方卡' : '还没有选图片';
+        daysBgClear.disabled = !daysBgDraft.image;
+        daysBgPreviewCount.textContent = daysCount.textContent;
+      }
+      function openDaysBgEditor() {
+        if (!detailChar) return;
+        hideAllMasks();
+        const bg = detailChar.daysBg || { color: '#FFFFFF', image: '' };
+        daysBgDraft = { color: bg.color, image: bg.image };
+        syncDaysBgUi();
+        showMask(daysBgMask);
+        setTimeout(() => daysBgColor.focus({ preventScroll: true }), 100);
+      }
+      function closeDaysBgEditor() {
+        daysBgImageToken++;
+        daysBgImage.value = '';
+        daysBgDraft = null;
+        closeMask(daysBgMask);
+      }
+      daysBgBtn.addEventListener('click', openDaysBgEditor);
+      daysBgClose.addEventListener('click', closeDaysBgEditor);
+      daysBgCancel.addEventListener('click', closeDaysBgEditor);
+      daysBgMask.addEventListener('click', (e) => { if (e.target === daysBgMask) closeDaysBgEditor(); });
+      daysBgColor.addEventListener('input', () => {
+        if (!daysBgDraft) return;
+        daysBgDraft.color = daysBgColor.value;
+        syncDaysBgUi();
+      });
+      daysBgImage.addEventListener('change', async () => {
+        const f = daysBgImage.files && daysBgImage.files[0];
+        if (!f || !daysBgDraft) return;
+        const token = ++daysBgImageToken;
+        daysBgImageNote.textContent = '正在处理图片…';
+        try {
+          const src = await compressImage(f, { maxSide: 1600, quality: .8 });
+          if (token !== daysBgImageToken || !daysBgDraft) return;
+          daysBgImage.value = '';
+          daysBgDraft.image = src;
+          syncDaysBgUi();
+        } catch (err) {
+          if (token !== daysBgImageToken) return;
+          daysBgImage.value = '';
+          daysBgImageNote.textContent = '这张图片没读出来，换一张试试';
+          showToast(imageError(err));
+        }
+      });
+      daysBgClear.addEventListener('click', () => {
+        if (!daysBgDraft) return;
+        daysBgImageToken++;
+        daysBgDraft.image = '';
+        syncDaysBgUi();
+      });
+      daysBgReset.addEventListener('click', () => {
+        if (!daysBgDraft) return;
+        daysBgImageToken++;
+        daysBgDraft = { color: '#FFFFFF', image: '' };
+        syncDaysBgUi();
+      });
+      daysBgForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (!daysBgDraft || !detailChar) return;
+        const nextChar = { ...detailChar, daysBg: normalizeDaysBg(daysBgDraft) };
+        const nextList = characters.map(c => c.id === nextChar.id ? nextChar : c);
+        if (!writeCharacters(nextList)) { showToast('背景没存下，浏览器本地空间可能满了，换张小一点的图片试试'); return; }
+        characters = nextList;
+        detailChar = nextChar;
+        closeDaysBgEditor();
+        renderDetail();
+        showToast('相伴天数卡背景已保存');
       });
 
       /* ---------- IF lines ---------- */
@@ -511,27 +660,46 @@
       function closePaper() { closeMask(paperMask); openPaperCtx = null; }
       function openPaper(kind, ifId = null) {
         if (!detailChar) return;
-        const temp = { kind, ifId: kind === 'original' ? null : ifId, view: 'doc', storyId: null };
-        if (!sourceFromCtx(temp)) return;
+        const temp = { kind, ifId: kind === 'original' || kind === 'profile' ? null : ifId, view: 'doc', storyId: null };
+        if (kind !== 'profile' && !sourceFromCtx(temp)) return;
         openPaperCtx = temp;
         renderPaper();
         showMask(paperMask);
         paperEl.focus({ preventScroll: true });
         paperEl.scrollTop = 0;
       }
-      function promptFormatTail() {
+      function storyHeroineName() {
+        try {
+          const raw = JSON.parse(localStorage.getItem('aime.moments.v1') || 'null');
+          const name = raw && raw.profile && typeof raw.profile.name === 'string' ? raw.profile.name.trim() : '';
+          if (name && name !== '我') return name;
+        } catch (_) {}
+        return '用户';
+      }
+      function promptFormatTail(style) {
+        const body = style === 'letter'
+          ? '空一行后写正文。正文必须是一封「角色」写给女主的信，有称呼、正文、落款和日期；不要写成分析、总结或清单，不要把信写成全知视角。'
+          : '空一行后写正文。正文用第三人称、全知视角写成小说：女主是用户，男主是角色；写出场景、动作、神态、对话、心理和环境氛围，细节展开写，不要写成大纲、总结或流水账。不要用“我”来叙述女主，也不要写成女主的回忆。';
         return [
           '请按下面的格式输出：',
           '第一行只写一个标题（不要加“标题：”或 #）。',
-          '空一行后写正文。正文用故事的方式回顾我们一起经历过的剧情和关系变化；不要列清单、不要分析，也不要把没发生过的重要情节写进去。',
+          body,
+          '以我们实际聊过的剧情、关系和细节为准，不要把没发生过的重要情节写成事实。',
         ];
       }
-      function buildStoryPrompt() {
+      function buildStoryPrompt(style = 'novel') {
         const src = sourceFromCtx(openPaperCtx);
         if (!src || !detailChar) return '';
         const c = detailChar;
-        if (openPaperCtx.kind === 'original') {
+        const heroine = storyHeroineName();
+        const bookTitle = src.isOriginal ? '原设定' : `IF 线「${src.title || '未命名 IF 线'}」`;
+        const task = style === 'letter'
+          ? `请以「${c.name}」的第一人称，写一封给${heroine}的信，回忆你们之间发生过的故事。`
+          : `请以第三人称全知视角，把${heroine}（女主）和「${c.name}」（男主）之间发生过的故事写成一篇详细的中文小说。`;
+        const lines = [task, '', '【角色与当前设定】'];
+        if (src.isOriginal) {
           const fields = [];
+          if (c.name) fields.push(`姓名：${c.name}`);
           if (c.englishName) fields.push(`英文名：${c.englishName}`);
           if (c.zodiac) fields.push(`星座：${c.zodiac}`);
           if (c.birthday) fields.push(`生日：${c.birthday}`);
@@ -539,20 +707,13 @@
           if (c.age) fields.push(`年龄：${c.age}`);
           if (c.identity) fields.push(`身份／关系：${c.identity}`);
           if (c.personality) fields.push(`性格：${c.personality}`);
-          const lines = [
-            `请根据我们至今以「${c.name}」原设定进行的角色扮演，为我和 TA 写一篇故事回顾。`,
-            '', '角色的原设定：', fields.join('\n') || '（基本信息还没有填写）',
-          ];
-          if (c.original.trim()) lines.push('', c.original.trim());
-          lines.push('', ...promptFormatTail());
-          return lines.join('\n');
+          if (fields.length) lines.push(fields.join('\n'));
+          lines.push('', '【原设定正文】', c.original.trim() || '（还没有填写原设定正文）');
+        } else {
+          lines.push(`角色名：${c.name}`, '', `【${bookTitle}的设定】`, src.doc.body.trim() || '（还没有填写这条 IF 线的设定）');
         }
-        const line = src.doc;
-        return [
-          `请根据我们至今在「${line.title}」这条 IF 线里的角色扮演，为我和「${c.name}」写一篇故事回顾。`,
-          '', '这条 IF 线的设定是：', line.body.trim() || '（这条 IF 线还没有写内容）',
-          '', ...promptFormatTail(),
-        ].join('\n');
+        lines.push('', `这本故事集：${bookTitle}`, '', ...promptFormatTail(style));
+        return lines.join('\n');
       }
       async function copyText(text) {
         if (navigator.clipboard && window.isSecureContext) {
@@ -570,11 +731,43 @@
         close.addEventListener('click', closePaper);
         top.append(kicker, close); paper.append(top);
       }
+      function renderProfilePaper() {
+        const c = detailChar;
+        if (!c) return;
+        addPaperTopline(paperEl, 'AIME · PROFILE');
+        const h2 = makeEl('h2', '', '基本信息'); h2.id = 'rolePaperHeading'; paperEl.append(h2);
+        paperEl.append(makeEl('p', 'role-paper-sub', c.name + (c.englishName ? ' · ' + c.englishName : '')));
+        const rows = [
+          ['姓名', c.name], ['英文名', c.englishName], ['星座', c.zodiac], ['生日', c.birthday],
+          ['身高', c.height], ['年龄', c.age], ['身份／关系', c.identity], ['性格', c.personality],
+        ].filter(([, value]) => value && String(value).trim());
+        if (rows.length) {
+          const grid = makeEl('div', 'role-paper-fields');
+          rows.forEach(([label, value]) => {
+            const field = makeEl('div', 'role-paper-field');
+            field.append(makeEl('span', '', label), makeEl('strong', '', value));
+            grid.append(field);
+          });
+          paperEl.append(grid);
+        } else {
+          paperEl.append(makeEl('p', 'role-paper-empty', '还没有填写基本信息。点右下角的「编辑基本信息」补上。'));
+        }
+        const corner = makeEl('div', 'role-profile-editrow');
+        const edit = makeEl('button', 'role-profile-edit', '编辑基本信息'); edit.type = 'button';
+        edit.addEventListener('click', () => {
+          const cid = c.id;
+          closePaper();
+          openEdit(cid, () => { if (detailChar && detailChar.id === cid) openPaper('profile'); });
+        });
+        corner.append(edit); paperEl.append(corner);
+        paperEl.append(makeEl('p', 'role-paper-note', '这张资料纸只读；点右下角的编辑才会进入表单。相伴天数在角色页的方形卡里。'));
+      }
       function renderPaper() {
         if (!openPaperCtx || !detailChar) return;
+        paperEl.textContent = '';
+        if (openPaperCtx.kind === 'profile') { renderProfilePaper(); return; }
         const src = sourceFromCtx(openPaperCtx);
         if (!src) { closePaper(); return; }
-        paperEl.textContent = '';
         if (openPaperCtx.view === 'story') { renderStoryPaper(src); return; }
         addPaperTopline(paperEl, src.isOriginal ? 'AIME · ORIGINAL SETTING' : 'AIME · IF LINE');
         const h2 = makeEl('h2', '', src.isOriginal ? '原设定' : src.title); h2.id = 'rolePaperHeading'; paperEl.append(h2);
@@ -583,55 +776,50 @@
           : `${detailChar.name} 的 IF 线`); paperEl.append(sub);
 
         if (src.isOriginal) {
-          const rows = [['姓名', detailChar.name], ['英文名', detailChar.englishName], ['星座', detailChar.zodiac], ['生日', detailChar.birthday], ['身高', detailChar.height], ['年龄', detailChar.age], ['身份／关系', detailChar.identity], ['性格', detailChar.personality]].filter(([, v]) => v && String(v).trim());
-          if (rows.length) {
-            const grid = makeEl('div', 'role-paper-fields');
-            rows.forEach(([label, value]) => {
-              const f = makeEl('div', 'role-paper-field');
-              f.append(makeEl('span', '', label), makeEl('strong', '', value));
-              grid.append(f);
-            });
-            paperEl.append(grid);
-          }
           paperEl.append(makeEl('div', 'role-paper-section-title', '原设定正文'));
           if (detailChar.original.trim()) paperEl.append(makeEl('p', 'role-paper-text', detailChar.original));
-          else paperEl.append(makeEl('p', 'role-paper-empty', '还没有写下原设定正文。点「编辑」可以补充。'));
+          else paperEl.append(makeEl('p', 'role-paper-empty', '还没有写下原设定正文。点「编辑原设定」可以补充。'));
         } else {
           if (src.doc.body.trim()) paperEl.append(makeEl('p', 'role-paper-text', src.doc.body));
           else paperEl.append(makeEl('p', 'role-paper-empty', '还没有写这条 IF 线的内容。点「编辑 IF 线」把它写完。'));
         }
         paperEl.append(document.createElement('hr'));
-        paperEl.append(makeEl('div', 'role-paper-section-title', `故事回顾${src.stories.length ? ' · ' + src.stories.length : ''}`));
+        paperEl.append(makeEl('div', 'role-paper-section-title', `故事集${src.stories.length ? ' · ' + src.stories.length : ''}`));
         if (src.stories.length) {
           const list = makeEl('div', 'role-paper-stories');
           src.stories.forEach(story => {
             const item = makeEl('button', 'role-paper-story-item'); item.type = 'button'; item.dataset.storyId = story.id;
-            item.append(makeEl('strong', '', story.title), makeEl('span', '', formatDateNumeric(story.createdAt)));
+            item.append(makeEl('strong', '', story.title), makeEl('span', '', formatDateNumeric(story.createdAt) + (story.userIdentity ? ' · 我是：' + story.userIdentity : '')));
             if (story.body.trim()) item.append(makeEl('p', '', shortText(story.body, 76)));
             item.addEventListener('click', () => { openPaperCtx.view = 'story'; openPaperCtx.storyId = story.id; renderPaper(); paperEl.scrollTop = 0; });
             list.append(item);
           });
           paperEl.append(list);
         } else {
-          paperEl.append(makeEl('p', 'role-paper-empty', '还没有故事。复制下面的指令去角色扮演里，再把 AI 写好的故事贴回来。'));
+          paperEl.append(makeEl('p', 'role-paper-empty', '这本故事集还没有故事。复制下面的「小说指令」或「来信指令」去聊天，再把 AI 写好的故事贴回来。'));
         }
         const actions = makeEl('div', 'role-paper-actions');
         const edit = makeEl('button', 'role-paper-btn', src.isOriginal ? '编辑原设定' : '编辑 IF 线'); edit.type = 'button';
         edit.addEventListener('click', () => {
           const cid = detailChar.id;
-          if (src.isOriginal) { closePaper(); openEdit(cid, () => { if (detailChar && detailChar.id === cid) openPaper('original'); }); }
+          if (src.isOriginal) { closePaper(); openOriginalEdit(() => { if (detailChar && detailChar.id === cid) openPaper('original'); }); }
           else { const iid = src.doc.id; closePaper(); openIfEdit(iid, (line) => { if (detailChar && detailChar.id === cid && line) openPaper('if', line.id); }); }
         });
-        const copy = makeEl('button', 'role-paper-btn is-primary', '复制故事指令'); copy.type = 'button';
-        copy.addEventListener('click', async () => {
-          const ok = await copyText(buildStoryPrompt());
-          showToast(ok ? '故事指令已复制，去发给正在扮演 TA 的对话吧' : '复制失败，请再点一次试试');
+        const copyNovel = makeEl('button', 'role-paper-btn is-primary', '复制小说指令'); copyNovel.type = 'button';
+        copyNovel.addEventListener('click', async () => {
+          const ok = await copyText(buildStoryPrompt('novel'));
+          showToast(ok ? '小说指令已复制，去发给正在扮演 TA 的对话吧' : '复制失败，请再点一次试试');
+        });
+        const copyLetter = makeEl('button', 'role-paper-btn', '复制来信指令'); copyLetter.type = 'button';
+        copyLetter.addEventListener('click', async () => {
+          const ok = await copyText(buildStoryPrompt('letter'));
+          showToast(ok ? '来信指令已复制，去发给正在扮演 TA 的对话吧' : '复制失败，请再点一次试试');
         });
         const paste = makeEl('button', 'role-paper-btn', '贴回故事'); paste.type = 'button';
         paste.addEventListener('click', openStoryPaste);
-        actions.append(edit, copy, paste);
+        actions.append(edit, copyNovel, copyLetter, paste);
         paperEl.append(actions);
-        paperEl.append(makeEl('p', 'role-paper-note', '故事只保存在这个浏览器里。'));
+        paperEl.append(makeEl('p', 'role-paper-note', '小说指令会要求 AI 用第三人称写；来信指令会以角色第一人称写信。故事只保存在这个浏览器里。'));
       }
       function renderStoryPaper(src) {
         const story = src.stories.find(s => s.id === openPaperCtx.storyId);
@@ -639,6 +827,7 @@
         addPaperTopline(paperEl, 'AIME · STORY');
         const h2 = makeEl('h2', '', story.title); h2.id = 'rolePaperHeading'; paperEl.append(h2);
         paperEl.append(makeEl('p', 'role-paper-sub', `${src.title} · ${formatDateNumeric(story.createdAt)}`));
+        if (story.userIdentity) paperEl.append(makeEl('p', 'role-story-here', `这一篇里我是：${story.userIdentity}`));
         paperEl.append(makeEl('div', 'role-paper-story-text', story.body || '（只写下了标题。）'));
         const actions = makeEl('div', 'role-paper-actions');
         const back = makeEl('button', 'role-paper-btn', '← 回到这张纸'); back.type = 'button';
@@ -665,6 +854,7 @@
         const src = sourceFromCtx(openPaperCtx); if (!src || !detailChar) return;
         pasteCtx = { charId: detailChar.id, kind: openPaperCtx.kind, ifId: openPaperCtx.ifId };
         pasteContext.textContent = `贴到：${detailChar.name} · ${src.title}`;
+        pasteIdentity.value = '';
         pasteText.value = '';
         showMask(pasteMask);
         setTimeout(() => pasteText.focus({ preventScroll: true }), 100);
@@ -680,7 +870,7 @@
         if (!pasteCtx) return;
         const c = charById(pasteCtx.charId); if (!c) { showToast('找不到这个角色'); closeStoryPaste(); return; }
         const parsed = previewStoryText(raw);
-        const story = { id: newId('story'), title: parsed.title, body: parsed.body, createdAt: Date.now() };
+        const story = { id: newId('story'), title: parsed.title, body: parsed.body, userIdentity: pasteIdentity.value.trim().slice(0, 40), createdAt: Date.now() };
         let updated;
         if (pasteCtx.kind === 'original') updated = { ...c, stories: [...c.stories, story] };
         else {
@@ -734,14 +924,15 @@
       });
 
       /* ---------- static actions ---------- */
-      editBtn.addEventListener('click', () => { if (detailChar) openEdit(detailChar.id); });
-      daysBtn.addEventListener('click', () => { if (detailChar) openEdit(detailChar.id); });
+      infoBtn.addEventListener('click', () => openPaper('profile'));
       originalNote.addEventListener('click', () => openPaper('original'));
       document.addEventListener('keydown', (e) => {
         if (e.key !== 'Escape' || !active) return;
         if (favoriteViewerMask.classList.contains('show')) { closeFavoriteViewer(); return; }
         if (pasteMask.classList.contains('show')) { closeStoryPaste(); return; }
         if (paperMask.classList.contains('show')) { closePaper(); return; }
+        if (daysBgMask.classList.contains('show')) { closeDaysBgEditor(); return; }
+        if (originalMask.classList.contains('show')) { closeOriginalEdit(); return; }
         if (editMask.classList.contains('show')) { closeEdit(); return; }
         if (ifMask.classList.contains('show')) { closeIfEdit(); return; }
       });
@@ -751,7 +942,8 @@
       api.leave = () => {
         active = false; api.active = false; mode = 'list';
         hideAllMasks(); openPaperCtx = null; pasteCtx = null; favoriteViewerItem = null;
-        editCharId = null; ifEditingId = null; ifOnSaved = null; editOnSaved = null;
+        editCharId = null; ifEditingId = null; ifOnSaved = null; editOnSaved = null; originalOnSaved = null;
+        daysBgDraft = null; daysBgImageToken++;
       };
       return api;
     },
