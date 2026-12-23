@@ -3526,185 +3526,201 @@ html.invite-locked #app { display: none !important; }
 .letter-color-reset:hover { border-bottom-color: currentColor; color: var(--ink); }
 .letter-fixed-note { margin: 10px 1px 0; color: var(--ink-soft); font-size: 10px; line-height: 1.75; }
 
-/* ───────────── 角色页 · 大档案 / 相伴天数方卡 / 阅读纸 ───────────── */
-.role-hero { align-items: center; gap: 19px; }
-.role-hero-badge { width: 116px; height: 116px; border-width: 5px; font-size: 41px; }
+/* ───────────── 角色页 · 分类 / 故事书 / 全屏阅读 ───────────── */
+.role-detail-page { padding-top: 28px; padding-bottom: 72px; }
+.role-hero { align-items: center; gap: 18px; margin-top: 26px; padding-top: 0; }
+.role-hero-badge { width: 96px; height: 96px; border-width: 5px; font-size: 43px; }
 .role-hero-main { min-width: 0; flex: 1; }
-.role-hero-kicker { margin-bottom: 5px; color: var(--ink-soft); font-family: var(--font-serif); font-size: 9px; line-height: 1.5; letter-spacing: .21em; }
-.role-hero-main h1 { font-size: 30px; line-height: 1.32; letter-spacing: .07em; }
-.role-overview-grid {
-  display: grid;
-  grid-template-columns: minmax(152px, .9fr) minmax(0, 1.1fr);
-  gap: 12px;
-  align-items: stretch;
-  margin-top: 25px;
+.role-hero-main h1 { margin: 0; color: var(--ink); font-family: var(--app-font); font-size: 32px; line-height: 1.35; font-weight: 500; letter-spacing: .07em; overflow-wrap: anywhere; }
+.role-icon-btn {
+  display: grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0 0 4px;
+  border: 1px solid var(--glass-line); border-radius: 50%; background: var(--glass-bg);
+  color: var(--ink-soft); font: inherit; font-size: 22px; line-height: 1; cursor: pointer;
+  backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
 }
-.role-days-column { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.role-icon-btn:active { background: color-mix(in srgb, var(--glass-base) 66%, transparent); }
+.role-more-btn { margin-left: auto; }
+.role-add-btn { font-size: 24px; padding-bottom: 2px; }
+
 .role-days-card {
   --days-ink: var(--ink);
   --days-soft: var(--ink-soft);
   position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  aspect-ratio: 1;
-  min-width: 0;
-  overflow: hidden;
-  padding: 8px;
-  border: 1px solid color-mix(in srgb, var(--ink) 12%, var(--glass-line));
-  border-radius: 24px;
+  display: flex; align-items: center; justify-content: center;
+  width: 100%; height: 118px; margin-top: 26px; padding: 18px 22px;
+  overflow: hidden; border: 1px solid var(--glass-line); border-radius: 24px;
   background: var(--glass-bg);
-  background-position: center;
-  background-size: cover;
-  color: var(--days-ink);
-  text-align: center;
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
-  box-shadow: 0 14px 30px -26px rgba(55,40,25,.35);
+  background-position: center; background-size: cover;
+  color: var(--days-ink); text-align: center;
+  box-shadow: 0 15px 28px -26px rgba(60,48,35,.36);
+  backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
 }
-.role-days-inner { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 100%; padding: 5px; }
-.role-days-label { color: var(--days-soft); font-family: var(--font-serif); font-size: 11px; line-height: 1.5; letter-spacing: .22em; text-indent: .22em; }
-.role-days-card strong { color: var(--days-ink); font-family: var(--font-serif); font-size: clamp(23px, 5.1vw, 37px); line-height: 1.3; font-weight: 500; letter-spacing: .01em; overflow-wrap: anywhere; }
+.role-days-inner { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 100%; }
+.role-days-label { color: var(--days-soft); font-family: var(--app-font); font-size: 11px; line-height: 1.5; letter-spacing: .22em; text-indent: .22em; }
+.role-days-card strong { color: var(--days-ink); font-family: var(--app-font); font-size: 38px; line-height: 1.3; font-weight: 500; letter-spacing: .02em; overflow-wrap: anywhere; }
 .role-days-card.has-bg-image .role-days-inner, .role-days-card.is-dark-bg .role-days-inner { text-shadow: 0 2px 16px rgba(20,15,10,.25), 0 1px 3px rgba(20,15,10,.2); }
 .role-days-card.has-bg-image:not(.is-dark-bg) .role-days-inner { text-shadow: 0 1px 14px rgba(255,255,255,.85), 0 0 3px rgba(255,255,255,.68); }
 .role-days-card.is-dark-bg { --days-ink: #FFFDF8; --days-soft: rgba(255,253,248,.88); }
-.role-days-under { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; padding: 0 2px; }
-.role-days-under #roleDaysMeta { flex: 1 1 auto; min-width: 0; overflow: hidden; color: var(--ink-soft); font-size: 9px; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
-.role-days-bg-btn { flex: none; padding: 4px 8px; border: 1px solid var(--glass-line); border-radius: 999px; background: var(--glass-bg); color: var(--ink-soft); font: inherit; font-size: 9px; line-height: 1.5; letter-spacing: .02em; cursor: pointer; backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); }
-.role-days-bg-btn:hover { color: var(--ink); }
+.role-days-caption { margin: 8px 3px 0; color: var(--ink-soft); font-size: 10.5px; line-height: 1.6; letter-spacing: .025em; }
+#roleDaysMeta { margin-left: 0; color: var(--ink-soft); font-size: 10.5px; line-height: 1.6; text-align: left; letter-spacing: .025em; }
+
 .role-info-card {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  width: 100%;
-  min-width: 0;
-  padding: 19px 18px 15px;
-  border: 1px solid var(--glass-line);
-  border-radius: 24px;
-  background: var(--glass-bg);
-  color: var(--ink);
-  text-align: left;
-  font: inherit;
-  cursor: pointer;
-  box-shadow: 0 15px 24px -24px rgba(70,58,45,.32);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
-  transition: transform .18s ease, border-color .18s ease;
+  display: flex; align-items: center; width: 100%; margin-top: 20px; padding: 17px 20px 16px;
+  border: 1px solid var(--glass-line); border-radius: 22px; background: var(--glass-bg);
+  color: var(--ink); text-align: left; font: inherit; cursor: pointer;
+  box-shadow: 0 15px 28px -26px rgba(60,48,35,.32);
+  backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
+  transition: transform .18s ease;
 }
-.role-info-card:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--accent) 38%, var(--glass-line)); }
-.role-info-card > strong { margin-top: 7px; color: var(--ink); font-family: var(--font-serif); font-size: clamp(21px, 4vw, 26px); line-height: 1.35; font-weight: 500; letter-spacing: .09em; }
-.role-info-card .role-note-kicker { margin-bottom: 0; }
-.role-info-preview { display: block; width: 100%; margin-top: 8px; color: var(--ink-soft); font-size: 10.5px; line-height: 1.75; overflow-wrap: anywhere; }
-.role-info-card .role-note-foot { width: 100%; margin-top: auto; padding-top: 12px; font-size: 9.5px; }
-.role-block { margin-top: 35px; }
-.role-block-head { margin-bottom: 12px; }
-.role-block-head h2 { color: var(--ink); font-family: var(--font-serif); font-size: 18px; line-height: 1.5; letter-spacing: .12em; }
-.role-add-link { font-size: 11.5px; }
-.role-original-note { min-height: 190px; padding: 26px 24px 20px; border-radius: 24px; }
-.role-original-note, .role-if-note { border-color: var(--glass-line); background: var(--glass-bg); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); box-shadow: 0 14px 30px -26px rgba(55,40,25,.35); }
-.role-original-note::after { display: none; }
-.role-original-note .role-note-kicker { margin-bottom: 9px; font-size: 9px; }
-#roleOriginalNoteTitle { font-family: var(--font-serif); font-size: 24px; line-height: 1.45; letter-spacing: .05em; }
-.role-original-preview { max-height: 5.8em; margin-top: 11px; font-size: 13px; line-height: 1.95; }
-.role-note-foot { margin-top: 18px; font-size: 10.5px; }
-.role-if-list { grid-template-columns: 1fr; gap: 12px; }
-.role-if-note { min-height: 146px; padding: 20px 22px 17px; border-radius: 24px; }
-.role-if-title { font-family: var(--font-serif); font-size: 19px; line-height: 1.5; letter-spacing: .03em; }
-.role-if-preview { max-height: 5.7em; margin-top: 8px; font-size: 12px; line-height: 1.9; }
-.role-if-foot { margin-top: 15px; padding-top: 0; font-size: 10.5px; }
-.role-favorites { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.role-favorites-block { padding: 18px; border: 1px solid var(--glass-line); border-radius: 24px; background: var(--glass-bg); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); box-shadow: 0 14px 30px -26px rgba(55,40,25,.35); }
-.role-favorites-block .role-block-note { margin-top: 0; }
+.role-info-card:hover { transform: translateY(-2px); }
+.role-info-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.role-info-title { color: var(--ink); font-family: var(--app-font); font-size: 20px; line-height: 1.4; font-weight: 500; letter-spacing: .05em; }
+.role-info-preview { overflow: hidden; color: var(--ink-soft); font-size: 11px; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
+.role-info-arrow { margin-left: auto; color: var(--ink-soft); font-size: 18px; line-height: 1; }
 
-/* 相伴天数卡背景的编辑弹层 */
-.role-days-bg-sheet { width: min(100%, 500px); }
-.role-compose-kicker { margin: 0 0 5px; color: var(--ink-soft); font-family: var(--font-serif); font-size: 9px; line-height: 1.5; letter-spacing: .22em; }
-.role-days-bg-sheet h2 { margin-right: 38px; }
-.role-days-bg-preview {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  width: 150px;
-  aspect-ratio: 1;
-  margin: 18px auto 0;
-  overflow: hidden;
-  border: 1px solid #E2D7C8;
-  border-radius: 23px;
-  background-color: #FFFFFF;
-  background-position: center;
-  background-size: cover;
-  color: var(--ink);
-  box-shadow: 0 14px 22px -21px rgba(70,58,45,.4);
+.role-block { margin-top: 34px; }
+.role-block-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 0; }
+.role-block-head h2 { margin: 0; color: var(--ink); font-family: var(--app-font); font-size: 18px; line-height: 1.5; font-weight: 500; letter-spacing: .12em; }
+.role-stories-head { margin-bottom: 0; }
+.role-category-tabs { display: flex; gap: 8px; margin: 12px 0 0; padding: 2px 1px 10px; overflow-x: auto; scrollbar-width: none; }
+.role-category-tabs::-webkit-scrollbar { display: none; }
+.role-category-tab {
+  flex: none; padding: 8px 14px; border: 1px solid var(--glass-line); border-radius: 999px;
+  background: var(--glass-bg); color: var(--ink-soft); font: inherit; font-size: 11.5px; line-height: 1.5;
+  letter-spacing: .02em; cursor: pointer; backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
 }
-.role-days-bg-preview span { color: var(--ink-soft); font-family: var(--font-serif); font-size: 10px; line-height: 1.5; letter-spacing: .2em; }
-.role-days-bg-preview strong { color: var(--ink); font-family: var(--font-serif); font-size: 23px; font-weight: 500; line-height: 1.3; }
-.role-bg-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 14px; color: var(--ink); font-size: 11.5px; line-height: 1.5; }
-.role-bg-row label, .role-bg-row .role-bg-row-label { font-weight: 500; letter-spacing: .03em; }
-.role-bg-row small { display: block; margin-top: 3px; color: var(--ink-soft); font-size: 10px; line-height: 1.5; }
-.role-bg-row input[type="color"] { flex: none; width: 45px; height: 35px; padding: 0; border: 0; border-radius: 10px; background: transparent; cursor: pointer; }
-.role-bg-file-actions { display: flex; flex: none; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
-.role-days-bg-sheet .role-file-btn, .role-days-bg-sheet .role-clear-btn { border-color: #E2D7C8; }
-.role-days-bg-sheet .role-clear-btn:disabled { opacity: .38; cursor: default; }
-.role-original-edit-sheet { width: min(100%, 660px); }
-.role-paste-mask .role-sheet { width: min(100%, 660px); }
+.role-category-tab[aria-selected="true"] { border-color: var(--accent-line); background: var(--accent-wash-strong); color: var(--accent-deep); }
+.role-book-shelf { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 17px; padding: 10px 2px 0; }
+.role-story-book {
+  position: relative; display: block; width: 100%; aspect-ratio: .74; padding: 0; overflow: hidden;
+  border: 1px solid rgba(83,74,62,.16); border-radius: 4px 16px 16px 4px;
+  background: linear-gradient(90deg, rgba(88,106,94,.12) 0 9px, transparent 9px), var(--glass-bg);
+  color: var(--ink); text-align: left; font: inherit; cursor: pointer;
+  box-shadow:
+    5px 0 0 -2px rgba(255,255,255,.68), 5px 0 0 -1px rgba(83,74,62,.16),
+    9px 1px 0 -3px rgba(255,255,255,.58), 9px 1px 0 -2px rgba(83,74,62,.12),
+    0 22px 27px -23px rgba(65,50,35,.38);
+  backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
+  transition: transform .18s ease;
+}
+.role-story-book:hover { transform: translateY(-2px); }
+.role-story-book::before { content: ""; position: absolute; top: 0; bottom: 0; left: 10px; width: 1px; background: rgba(88,106,94,.17); pointer-events: none; }
+.role-story-book::after {
+  content: ""; position: absolute; top: 0; right: 18px; width: 12px; height: 27px;
+  background: color-mix(in srgb, var(--accent) 31%, var(--glass-base));
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 73%, 0 100%); opacity: .72; pointer-events: none;
+}
+.role-book-inner { display: flex; flex-direction: column; width: 100%; height: 100%; padding: 24px 16px 15px 28px; }
+.role-book-title { padding-right: 8px; color: var(--ink); font-family: var(--app-font); font-size: 22px; line-height: 1.45; font-weight: 500; letter-spacing: .035em; overflow-wrap: anywhere; }
+.role-book-foot { display: flex; align-items: center; justify-content: space-between; gap: 7px; margin-top: auto; padding-top: 11px; border-top: 1px solid rgba(83,74,62,.12); }
+.role-book-who { overflow: hidden; color: var(--ink-soft); font-size: 10.5px; line-height: 1.6; text-overflow: ellipsis; white-space: nowrap; }
+.role-book-date { flex: none; color: var(--ink-faint); font-size: 10px; line-height: 1.6; }
+.role-book-empty { grid-column: 1 / -1; margin: 0; padding: 34px 0 28px; color: var(--ink-soft); font-size: 16px; text-align: center; letter-spacing: .04em; }
 
-/* 资料纸 / 原设定本 / 故事页都成为整页大阅读 */
-.role-paper-mask { align-items: stretch; padding: 0; background: var(--glass-base); backdrop-filter: none; -webkit-backdrop-filter: none; overflow-y: auto; }
+.role-favorites-block { padding: 18px; border: 1px solid var(--glass-line); border-radius: 24px; background: var(--glass-bg); box-shadow: 0 14px 30px -26px rgba(55,40,25,.35); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); }
+.role-favorites { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; margin-top: 13px; }
+.role-favorites-empty { margin: 0; padding-top: 13px; color: var(--ink-soft); font-size: 11px; line-height: 1.8; }
+
+/* 角色页 / 故事书 / 角色列表的收起菜单 */
+.role-menu-pop {
+  position: fixed; z-index: 90; width: 218px; max-width: calc(100vw - 24px); padding: 7px;
+  border: 1px solid color-mix(in srgb, var(--glass-base) 68%, transparent); border-radius: 18px;
+  background: color-mix(in srgb, var(--glass-base) 90%, transparent); color: var(--ink);
+  box-shadow: 0 22px 45px -25px rgba(42,31,20,.48);
+  font-family: var(--app-font);
+  backdrop-filter: blur(24px) saturate(130%); -webkit-backdrop-filter: blur(24px) saturate(130%);
+}
+.role-menu-pop[hidden] { display: none !important; }
+.role-menu-item { display: block; width: 100%; padding: 11px 13px; border: 0; border-radius: 11px; background: transparent; color: var(--ink); font: inherit; font-size: 12.5px; line-height: 1.5; text-align: left; cursor: pointer; }
+.role-menu-item:hover:not(:disabled) { background: var(--accent-wash); color: var(--accent-deep); }
+.role-menu-item:disabled { opacity: .3; cursor: default; }
+.role-menu-item.is-danger { color: #96665E; }
+.role-menu-sep { height: 1px; margin: 5px 11px; border: 0; background: rgba(83,74,62,.11); }
+
+/* 角色吧唧：长按 2 秒弹出小菜单（上移 / 删除）。平时不在吧唧上放按钮 */
+.role-badge-item { position: relative; display: flex; justify-content: center; width: 100%; min-width: 0; }
+.role-badge-item .role-badge-card { width: 100%; }
+.role-badge-item:nth-child(odd) .role-badge-wrap { transform: rotate(-1.1deg); }
+.role-badge-item:nth-child(even) .role-badge-wrap { transform: rotate(1.3deg); }
+.role-badge-card { -webkit-touch-callout: none; }
+.role-badge-item.is-pressing .role-badge-wrap { transform: scale(.96) rotate(0deg); transition: transform .16s ease; }
+.role-badge-menu { width: 164px; }
+
+/* 全屏阅读：基页同角色页背景，不放在卡片里 */
+.role-paper-mask {
+  align-items: flex-start; justify-content: center; padding: 0;
+  background: var(--glass-base); overflow-y: auto;
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+}
 .role-paper {
-  width: min(100%, 820px);
-  height: 100dvh;
-  max-height: 100dvh;
-  margin: 0 auto;
-  padding: 40px clamp(22px, 6vw, 64px) 64px;
-  overflow-y: auto;
-  border: 1px solid var(--glass-line);
-  border-radius: 0;
-  background: var(--glass-bg);
-  color: var(--ink);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
-  box-shadow: 0 0 60px rgba(20,12,5,.14);
-  transform: translateY(12px);
+  width: min(100%, 760px); min-height: 100dvh; height: auto; max-height: none;
+  margin: 0 auto; padding: 28px 21px 90px;
+  overflow: visible; border: 0; border-radius: 0;
+  background: transparent; color: var(--ink); box-shadow: none;
+  transform: none;
 }
-.role-paper-mask.show .role-paper { transform: translateY(0); }
-.role-paper-topline { margin-bottom: 18px; }
-.role-paper-kicker { padding-top: 10px; font-size: 10px; letter-spacing: .24em; }
-.role-paper-close { width: 38px; height: 38px; background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink-soft); font-size: 24px; }
-.role-paper h2 { margin-top: 12px; font-family: var(--font-serif); font-size: clamp(31px, 5vw, 38px); line-height: 1.36; font-weight: 500; letter-spacing: .055em; }
-.role-paper-sub { margin-top: 8px; font-size: 12px; line-height: 1.6; }
-.role-paper hr { margin-top: 27px; border-top-color: rgba(83,68,52,.18); }
-.role-paper-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; margin-top: 24px; }
-.role-paper-field { align-items: baseline; gap: 9px; padding: 10px 0; border-bottom-color: rgba(83,68,52,.12); }
-.role-paper-field span { font-size: 11.5px; line-height: 1.7; }
-.role-paper-field strong { font-size: 15px; line-height: 1.7; font-weight: 400; }
-.role-paper-section-title { margin: 28px 0 10px; font-size: 11.5px; line-height: 1.5; letter-spacing: .12em; }
-.role-paper-text { margin: 0; font-family: var(--font-serif); font-size: 16.5px; line-height: 2.05; }
-.role-paper-empty { margin: 3px 0 0; font-size: 13px; line-height: 1.9; }
-.role-paper-stories { gap: 12px; margin-top: 10px; }
-.role-paper-story-item { padding: 16px 18px 15px; border: 1px solid var(--glass-line); border-radius: 16px; background: var(--glass-bg); }
-.role-paper-story-item:hover { border-color: var(--accent-line); background: var(--glass-bg); }
-.role-paper-story-item strong { font-family: var(--font-serif); font-size: 17px; line-height: 1.6; font-weight: 500; }
-.role-paper-story-item span { margin-top: 4px; font-size: 11px; line-height: 1.6; letter-spacing: .02em; }
-.role-paper-story-item p { max-height: 5.8em; margin-top: 8px; font-size: 13px; line-height: 1.85; }
-.role-paper-story-text { margin-top: 26px; font-family: var(--font-serif); font-size: 17px; line-height: 2.1; letter-spacing: .02em; }
-.role-story-here { display: inline-block; margin: 14px 0 0; padding: 4px 11px; border: 1px solid var(--glass-line); border-radius: 999px; background: var(--glass-bg); color: var(--ink-soft); font-size: 11px; line-height: 1.6; }
-.role-paper-actions { gap: 9px; margin-top: 28px; padding-top: 20px; border-top-color: rgba(83,68,52,.16); }
-.role-paper-btn { padding: 9px 16px; border: 1px solid var(--glass-line); border-radius: 999px; background: var(--glass-bg); font-size: 12.5px; line-height: 1.5; }
-.role-paper-note { margin: 18px 0 0; font-size: 11px; line-height: 1.75; text-align: left; }
-.role-profile-editrow { display: flex; justify-content: flex-end; margin-top: 34px; }
+.role-paper-mask.show .role-paper { transform: none; }
+.role-reader-topline { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.role-reader-back {
+  position: static; top: auto; left: auto; z-index: auto;
+  display: inline-block; max-width: 68%; min-height: 36px; padding: 7px 15px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--app-font);
+}
+.role-reader-article { padding-top: 62px; }
+.role-reader-tag {
+  display: inline-block; margin-bottom: 23px; padding: 5px 11px;
+  border: 1px solid var(--accent-line); border-radius: 999px;
+  background: var(--accent-wash); color: var(--accent-deep);
+  font-size: 11px; line-height: 1.5; letter-spacing: .03em;
+}
+.role-reader-title {
+  max-width: 12em; margin: 0; color: var(--ink); font-family: var(--app-font);
+  font-size: clamp(34px, 8.8vw, 50px); line-height: 1.3; font-weight: 500; letter-spacing: .025em;
+  overflow-wrap: anywhere;
+}
+.role-reader-meta { margin: 14px 0 0; color: var(--ink-soft); font-size: 11.5px; line-height: 1.6; letter-spacing: .02em; }
+.role-reader-body { max-width: 35em; margin-top: 34px; color: var(--ink); font-size: 17px; line-height: 2.1; letter-spacing: .035em; }
+.role-reader-body p { margin: 0 0 1.35em; white-space: pre-wrap; overflow-wrap: anywhere; }
+.role-reader-body p:last-child { margin-bottom: 0; }
+.role-reader-empty { margin: 34px 0 0; color: var(--ink-soft); font-size: 14px; line-height: 1.8; }
+.role-paper-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; margin-top: 26px; }
+.role-paper-field { display: flex; align-items: baseline; gap: 9px; min-width: 0; padding: 10px 0; border-bottom: 1px solid var(--ink-line); }
+.role-paper-field span { flex: none; color: var(--ink-soft); font-size: 11.5px; line-height: 1.7; }
+.role-paper-field strong { min-width: 0; color: var(--ink); font-size: 15px; line-height: 1.7; font-weight: 400; overflow-wrap: anywhere; }
+.role-paper-empty { margin: 22px 0 0; color: var(--ink-soft); font-size: 13px; line-height: 1.8; }
+.role-profile-editrow { display: flex; justify-content: flex-end; margin-top: 32px; }
 .role-profile-edit { padding: 7px 14px; border: 1px solid var(--glass-line); border-radius: 999px; background: var(--glass-bg); color: var(--ink-soft); font: inherit; font-size: 11.5px; line-height: 1.5; cursor: pointer; }
-.role-profile-edit:hover { border-color: var(--accent); color: var(--accent-deep); }
+.role-profile-edit:hover { border-color: var(--accent-line); color: var(--accent-deep); }
+
+.role-days-bg-preview {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  width: 100%; height: 112px; margin: 16px 0 0; padding: 12px;
+  overflow: hidden; border: 1px solid var(--glass-line); border-radius: 22px;
+  background-color: #FFFFFF; background-position: center; background-size: cover;
+  color: var(--ink); box-shadow: 0 14px 22px -21px rgba(70,58,45,.4);
+}
+.role-days-bg-preview span { color: var(--ink-soft); font-size: 10px; line-height: 1.5; letter-spacing: .2em; }
+.role-days-bg-preview strong { color: var(--ink); font-family: var(--app-font); font-size: 25px; font-weight: 500; line-height: 1.3; }
+.role-field-met { margin-top: 2px; }
+
+@media (min-width: 700px) {
+  .role-detail-page { padding-top: 48px; padding-bottom: 82px; }
+  .role-hero { margin-top: 30px; }
+  .role-hero-badge { width: 108px; height: 108px; font-size: 48px; }
+  .role-hero-main h1 { font-size: 36px; }
+  .role-days-card { height: 132px; }
+  .role-days-card strong { font-size: 43px; }
+  .role-book-shelf { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
+  .role-book-title { font-size: 23px; }
+  .role-favorites { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+  .role-paper { padding: 46px 28px 100px; }
+  .role-reader-article { padding-top: 78px; }
+  .role-reader-tag { margin-bottom: 26px; }
+  .role-reader-meta { margin-top: 16px; font-size: 12px; }
+  .role-reader-body { margin-top: 40px; font-size: 18px; line-height: 2.15; }
+  .role-paper-field { padding: 10px 0; }
+}
 @media (max-width: 420px) {
-  .role-detail-page { padding-left: 16px; padding-right: 16px; }
-  .role-hero-badge { width: 104px; height: 104px; font-size: 38px; }
-  .role-hero-main h1 { font-size: 27px; }
-  .role-overview-grid { grid-template-columns: minmax(146px, .94fr) minmax(0, 1.06fr); gap: 10px; }
-  .role-info-card { padding: 15px 14px 12px; border-radius: 20px; }
-  .role-info-preview { font-size: 9.8px; }
-  .role-days-card { border-radius: 21px; }
+  .role-detail-page { padding-left: 20px; padding-right: 20px; }
   .role-paper-fields { grid-template-columns: 1fr; gap: 0; }
-  .role-favorites { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }

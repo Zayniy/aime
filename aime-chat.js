@@ -842,10 +842,6 @@
         renderMessages();
       }
       function companionDays(c) {
-        if (c && c.daysOverride !== null && c.daysOverride !== undefined && c.daysOverride !== '') {
-          const n = Number(c.daysOverride);
-          if (Number.isFinite(n)) return Math.max(0, Math.trunc(n));
-        }
         const m = c && typeof c.metDate === 'string' ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(c.metDate) : null;
         if (!m) return null;
         const start = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
