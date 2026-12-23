@@ -12,7 +12,6 @@
   const DB_NAME = 'aime-role';
   const DB_VERSION = 1;
   const AVATAR_BG = ['#DDE8E3', '#EBDCD3', '#DCE4EB', '#EAE0D0', '#E5E0EB', '#E2E8D8'];
-  const NOTE_BG = ['#F5EEDD', '#ECF1E8', '#F5E8E4', '#EAF0F4', '#F0EBE1', '#EEEDF3'];
   let dbPromise = null;
 
   function openDb() {
@@ -168,6 +167,34 @@
     const now = new Date(); const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     return Math.max(1, Math.floor((today - start) / 86400000) + 1);
   }
+  function hexLuminance(value) {
+    const m = /^#([0-9a-f]{6})$/i.exec(String(value || ''));
+    if (!m) return 1;
+    const n = parseInt(m[1], 16);
+    const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  }
+  function imageLuminance(src) {
+    return new Promise(resolve => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const canvas = document.createElement('canvas'); canvas.width = 24; canvas.height = 24;
+          const ctx = canvas.getContext('2d'); ctx.drawImage(img, 0, 0, 24, 24);
+          const d = ctx.getImageData(0, 0, 24, 24).data;
+          let sum = 0, weight = 0;
+          for (let i = 0; i < d.length; i += 4) {
+            const a = d[i + 3] / 255;
+            sum += (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) * a;
+            weight += a;
+          }
+          resolve(weight ? sum / weight / 255 : .5);
+        } catch (_) { resolve(.5); }
+      };
+      img.onerror = () => resolve(.5);
+      img.src = src;
+    });
+  }
   function daysShort(c) { const n = daysNumber(c); return n === null ? '' : `相伴第 ${n} 天`; }
   function shortText(text, max) { return String(text || '').replace(/\s+/g, ' ').trim().slice(0, max); }
   function previewStoryText(raw) {
@@ -295,6 +322,7 @@
       let ifOnSaved = null;
       let daysBgDraft = null;
       let daysBgImageToken = 0;
+      let daysLookToken = 0;
       let originalOnSaved = null;
 
       function charById(id) { return characters.find(c => c.id === id) || null; }
@@ -363,17 +391,26 @@
         if (n === null) { daysCount.textContent = '—'; daysMeta.textContent = '还没有填相识日'; }
         else { daysCount.textContent = `第 ${n} 天`; daysMeta.textContent = c.daysOverride !== null && c.daysOverride !== undefined ? '手动设定天数' : `${formatDateCN(c.metDate)} 开始`; }
         const daysBg = c.daysBg || { color: '#FFFFFF', image: '' };
-        daysCard.style.backgroundColor = daysBg.color;
+        const lookToken = ++daysLookToken;
+        const customColor = daysBg.color && daysBg.color.toLowerCase() !== '#ffffff' ? daysBg.color : '';
+        if (daysBg.image || customColor) daysCard.style.backgroundColor = daysBg.color || '#FFFFFF';
+        else daysCard.style.removeProperty('background-color');
+        daysCard.classList.toggle('is-dark-bg', false);
         if (daysBg.image) {
           daysCard.style.backgroundImage = `url("${daysBg.image}")`;
           daysCard.style.backgroundSize = 'cover';
           daysCard.style.backgroundPosition = 'center';
           daysCard.style.backgroundRepeat = 'no-repeat';
+          imageLuminance(daysBg.image).then(lum => {
+            if (lookToken !== daysLookToken || !detailChar || detailChar.daysBg.image !== daysBg.image) return;
+            daysCard.classList.toggle('is-dark-bg', lum < .52);
+          });
         } else {
           daysCard.style.removeProperty('background-image');
           daysCard.style.removeProperty('background-size');
           daysCard.style.removeProperty('background-position');
           daysCard.style.removeProperty('background-repeat');
+          daysCard.classList.toggle('is-dark-bg', !!customColor && hexLuminance(customColor) < .52);
         }
         daysCard.classList.toggle('has-bg-image', !!daysBg.image);
         infoPreview.textContent = [c.englishName, c.age ? c.age + ' 岁' : '', c.identity].filter(x => x && String(x).trim()).join(' · ') || '点开查看完整资料';
@@ -384,7 +421,6 @@
         ifEmpty.hidden = c.ifLines.length > 0;
         c.ifLines.forEach((line, idx) => {
           const note = makeEl('button', 'role-if-note'); note.type = 'button'; note.dataset.ifId = line.id;
-          note.style.setProperty('--note-bg', NOTE_BG[idx % NOTE_BG.length]);
           note.setAttribute('aria-label', `IF 线：${line.title || '未命名 IF 线'}，点开这张纸`);
           note.append(makeEl('span', 'role-note-kicker', 'IF LINE'));
           note.append(makeEl('span', 'role-if-title', line.title || '未命名 IF 线'));
@@ -658,10 +694,28 @@
 
       /* ---------- paper / prompts / stories ---------- */
       function closePaper() { closeMask(paperMask); openPaperCtx = null; }
+      function syncPaperBackdrop() {
+        if (!detailView) return;
+        const s = detailView.style;
+        if (s.backgroundColor) paperMask.style.backgroundColor = s.backgroundColor;
+        else paperMask.style.removeProperty('background-color');
+        if (s.backgroundImage && s.backgroundImage !== 'none') {
+          paperMask.style.backgroundImage = s.backgroundImage;
+          paperMask.style.backgroundSize = s.backgroundSize || 'cover';
+          paperMask.style.backgroundPosition = s.backgroundPosition || 'center';
+          paperMask.style.backgroundRepeat = s.backgroundRepeat || 'no-repeat';
+        } else {
+          paperMask.style.removeProperty('background-image');
+          paperMask.style.removeProperty('background-size');
+          paperMask.style.removeProperty('background-position');
+          paperMask.style.removeProperty('background-repeat');
+        }
+      }
       function openPaper(kind, ifId = null) {
         if (!detailChar) return;
         const temp = { kind, ifId: kind === 'original' || kind === 'profile' ? null : ifId, view: 'doc', storyId: null };
         if (kind !== 'profile' && !sourceFromCtx(temp)) return;
+        syncPaperBackdrop();
         openPaperCtx = temp;
         renderPaper();
         showMask(paperMask);

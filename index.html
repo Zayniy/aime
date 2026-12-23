@@ -1131,13 +1131,17 @@
       </header>
 
       <section class="role-overview-grid" aria-label="相伴与基本信息">
-        <div class="role-days-card" id="roleDaysCard" aria-label="相伴天数">
-          <div class="role-days-inner">
-            <span class="role-days-label">相伴</span>
-            <strong id="roleDaysCount">还没有设置</strong>
-            <span id="roleDaysMeta"></span>
+        <div class="role-days-column">
+          <div class="role-days-card" id="roleDaysCard" aria-label="相伴天数">
+            <div class="role-days-inner">
+              <span class="role-days-label">相伴</span>
+              <strong id="roleDaysCount">还没有设置</strong>
+            </div>
           </div>
-          <button class="role-days-bg-btn" id="roleDaysBgBtn" type="button">换背景</button>
+          <div class="role-days-under">
+            <span id="roleDaysMeta"></span>
+            <button class="role-days-bg-btn" id="roleDaysBgBtn" type="button">换背景</button>
+          </div>
         </div>
         <button class="role-info-card" id="roleInfoBtn" type="button">
           <span class="role-note-kicker">PROFILE</span>
@@ -1166,7 +1170,7 @@
         <p class="role-if-empty" id="roleIfEmpty">还没有 IF 线。写一条平行故事吧。</p>
       </section>
 
-      <section class="role-block">
+      <section class="role-block role-favorites-block">
         <div class="role-block-head">
           <h2>收藏</h2>
           <button class="role-add-link" id="roleAddFavoriteBtn" type="button">＋ 收藏截图</button>
