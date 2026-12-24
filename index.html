@@ -518,37 +518,78 @@
     </div>
   </section>
 
-  <!-- ───────────── 心情（站主草图 2） ───────────── -->
+  <!-- ───────────── 心情拍立得 ───────────── -->
   <section class="aime-view mood-view scroll-view" id="view-mood" data-view="mood" aria-label="心情">
     <div class="mood-page">
       <a class="corner-back" href="#/space" aria-label="返回我的空间">← 返回我的空间</a>
       <div class="top-label">AIME · 心情</div>
-      <article class="mood-sheet" aria-labelledby="moodHeading">
-        <div class="mood-rings" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-        <div class="mood-date" id="moodDate"></div>
-        <h1 class="mood-heading" id="moodHeading">心情记录</h1>
-        <p class="mood-lead">今天，是什么感觉？</p>
-        <div class="mood-choices" id="moodChoices" role="group" aria-label="选一个今天的心情">
-          <button class="mood-choice" type="button" data-mood="happy" aria-pressed="false" style="--m-bg:#FFF4BF;--m-line:#E6D681"><span class="mood-face">^‿^</span><span>开心</span></button>
-          <button class="mood-choice" type="button" data-mood="calm" aria-pressed="false" style="--m-bg:#DCEFFF;--m-line:#B8D8ED"><span class="mood-face">•‿•</span><span>平静</span></button>
-          <button class="mood-choice" type="button" data-mood="flutter" aria-pressed="false" style="--m-bg:#FFE0EA;--m-line:#EFC1D1"><span class="mood-face">♥‿♥</span><span>心动</span></button>
-          <button class="mood-choice" type="button" data-mood="tired" aria-pressed="false" style="--m-bg:#ECE9E4;--m-line:#D8D1C8"><span class="mood-face">– –</span><span>有点累</span></button>
-          <button class="mood-choice" type="button" data-mood="sad" aria-pressed="false" style="--m-bg:#E5E0F7;--m-line:#CFC6E9"><span class="mood-face">·︿·</span><span>难过</span></button>
+
+      <div class="mp-app">
+        <header class="mp-head">
+          <h1 class="mp-title">心情拍立得</h1>
+        </header>
+
+        <section class="mp-calendar" aria-label="心情月历">
+          <div class="mp-month-row">
+            <button class="mp-month-btn" id="moodPrevMonth" type="button" aria-label="上个月">‹</button>
+            <div class="mp-month-title" id="moodMonthTitle"></div>
+            <button class="mp-today-btn" id="moodTodayBtn" type="button">回到今天</button>
+            <button class="mp-month-btn" id="moodNextMonth" type="button" aria-label="下个月">›</button>
+          </div>
+          <div class="mp-week-row" aria-hidden="true"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
+          <div class="mp-grid" id="moodCalendarGrid"></div>
+        </section>
+
+        <section class="mp-editor" id="moodEditorSection" aria-label="给选中的一天写拍立得">
+          <div class="mp-editor-head">
+            <span>这一天的拍立得</span>
+            <button class="mp-view-current" id="moodViewCurrentBtn" type="button">展开拍立得</button>
+          </div>
+          <article class="mp-polaroid">
+            <div class="mp-photo" id="moodBigPhoto">
+              <span class="mp-photo-badge" id="moodPhotoBadge"></span>
+              <div class="mp-photo-actions">
+                <button class="mp-mini-btn" id="moodPickImgBtn" type="button">换图片</button>
+                <button class="mp-mini-btn" id="moodUseFaceBtn" type="button" hidden>用心情</button>
+                <button class="mp-mini-btn" id="moodBgBtn" type="button" title="换拍立得背景色">换背景</button>
+              </div>
+              <div class="mp-face" id="moodBigFace"></div>
+              <img class="mp-photo-img" id="moodBigImg" alt="这一天的照片">
+            </div>
+            <div class="mp-footer">
+              <div class="mp-date-row">
+                <div class="mp-detail-date" id="moodDetailDate"></div>
+                <div class="mp-detail-mood" id="moodDetailMoodName"></div>
+              </div>
+              <div class="mp-strip" id="moodStrip" role="group" aria-label="选择这一天的心情"></div>
+              <div class="mp-note-wrap">
+                <textarea class="mp-note" id="moodNoteTextarea" aria-label="这一天想记的事" placeholder="今天想记点什么……" maxlength="2000"></textarea>
+              </div>
+              <div class="mp-actions">
+                <button class="mp-clear-btn" id="moodClearBtn" type="button">清空</button>
+                <button class="mp-save-btn" id="moodSaveBtn" type="button">保存这张拍立得</button>
+              </div>
+            </div>
+          </article>
+          <input class="mp-file-input" type="file" id="moodFileInput" accept="image/*" hidden>
+          <input class="mp-bg-input" type="color" id="moodBgColorInput" value="#FFF6DC" aria-label="拍立得背景颜色" hidden>
+        </section>
+      </div>
+
+      <div class="mp-modal" id="moodDetailModal" aria-hidden="true">
+        <div class="mp-modal-card" role="dialog" aria-modal="true" aria-label="这一天的拍立得">
+          <div class="mp-modal-photo" id="moodModalPhoto"></div>
+          <div class="mp-modal-meta">
+            <span id="moodModalDate"></span>
+            <span id="moodModalMoodName"></span>
+          </div>
+          <div class="mp-modal-note" id="moodModalNote"></div>
+          <div class="mp-modal-actions">
+            <button class="mp-modal-btn is-edit" id="moodModalEditBtn" type="button">编辑这张</button>
+            <button class="mp-modal-btn is-close" id="moodModalCloseBtn" type="button">关闭</button>
+          </div>
         </div>
-        <label class="mood-line-field">
-          <span class="sr-only">给今天的心情补一句</span>
-          <input id="moodLine" type="text" maxlength="60" placeholder="用一句话记下今天的心情…" autocomplete="off">
-        </label>
-        <div class="mood-rule" aria-hidden="true"></div>
-        <label class="mood-note-field">
-          <span>当日随记和计划…</span>
-          <textarea id="moodNote" maxlength="500" rows="4" placeholder="今天发生了什么，明天想做什么……"></textarea>
-        </label>
-        <div class="mood-foot">
-          <span class="mood-status" id="moodStatus" role="status">今天还没写记录</span>
-          <button class="mood-save" id="moodSave" type="button">收好今天</button>
-        </div>
-      </article>
+      </div>
     </div>
   </section>
 
@@ -894,7 +935,6 @@
           <div class="chat-bubble-style-grid" id="chatBubbleStyleGrid" role="group" aria-label="气泡样式">
             <button class="chat-bubble-style" data-bubble-style="round" type="button" aria-pressed="true"><span class="chat-bubble-style-preview"></span>圆润</button>
             <button class="chat-bubble-style" data-bubble-style="square" type="button" aria-pressed="false"><span class="chat-bubble-style-preview"></span>方角</button>
-            <button class="chat-bubble-style" data-bubble-style="tail" type="button" aria-pressed="false"><span class="chat-bubble-style-preview"></span>带尾</button>
             <button class="chat-bubble-style" data-bubble-style="line" type="button" aria-pressed="false"><span class="chat-bubble-style-preview"></span>线框</button>
             <button class="chat-bubble-style" data-bubble-style="glass" type="button" aria-pressed="false"><span class="chat-bubble-style-preview"></span>磨砂</button>
           </div>
@@ -1455,6 +1495,7 @@
 
 <noscript><p class="noscript">这个页面需要启用 JavaScript 才能显示。</p></noscript>
 <script src="./aime-chat.js" defer></script>
+<script src="./aime-mood.js" defer></script>
 <script src="./aime-universe.js" defer></script>
 <script src="./aime-role.js" defer></script>
 <script src="./aime-crop.js" defer></script>

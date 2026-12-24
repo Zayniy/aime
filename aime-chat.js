@@ -318,7 +318,7 @@
   }
 
   function normalizeChatAppearance(appearance = {}) {
-    const bubbleStyle = ['round', 'square', 'tail', 'line', 'glass', 'custom'].includes(appearance.bubbleStyle)
+    const bubbleStyle = ['round', 'square', 'line', 'glass', 'custom'].includes(appearance.bubbleStyle)
       ? appearance.bubbleStyle
       : (appearance.shape === 'square' ? 'square' : 'round');
     return {
@@ -669,7 +669,7 @@
         room.style.setProperty('--bubble-other', a.otherColor);
         room.style.setProperty('--bubble-me-text', contrastColor(a.meColor));
         room.style.setProperty('--bubble-other-text', contrastColor(a.otherColor));
-        room.style.setProperty('--bubble-radius', a.bubbleStyle === 'square' ? '5px' : (a.bubbleStyle === 'tail' ? '17px' : '19px'));
+        room.style.setProperty('--bubble-radius', a.bubbleStyle === 'square' ? '5px' : '19px');
         room.dataset.bubbleStyle = a.bubbleStyle || 'round';
         room.dataset.bubbleLayout = a.bubbleLayout === 'split' ? 'split' : 'long';
         let customStyle = document.getElementById('chatRoomBubbleCustomStyle');
@@ -749,9 +749,18 @@
         if (msg.sender === 'ai') return msg.senderAvatar || '';
         return charAvatar(msg.charId, msg.senderAvatar || '');
       }
-      function buildMessageElement(msg) {
+      function splitTextParts(msg) {
+        if (msg.type !== 'text' && msg.type) return null;
+        if (!currentConv || currentConv.appearance.bubbleLayout !== 'split') return null;
+        const parts = String(msg.text || '').split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
+        return parts.length > 1 ? parts : null;
+      }
+      function buildMessageElement(msg, part = null) {
         const wrap = document.createElement('article');
-        wrap.id = 'chat-msg-' + msg.id;
+        const partIndex = part ? part.index : 0;
+        const partCount = part ? part.total : 1;
+        const isPart = partCount > 1;
+        wrap.id = partIndex === 0 ? 'chat-msg-' + msg.id : 'chat-msg-' + msg.id + '-split-' + partIndex;
         if (msg.type === 'system' || msg.sender === 'system') {
           wrap.className = 'chat-msg is-system';
           const line = document.createElement('div'); line.className = 'chat-system-line'; line.textContent = msg.text || '';
@@ -759,8 +768,9 @@
           return wrap;
         }
         const mine = isMeMessage(msg);
-        wrap.className = 'chat-msg ' + (mine ? 'me' : 'char');
+        wrap.className = 'chat-msg ' + (mine ? 'me' : 'char') + (isPart ? ' chat-split-part' : '');
         wrap.dataset.mid = msg.id;
+        if (isPart) wrap.dataset.splitPart = String(partIndex);
         const displayName = messageSenderName(msg);
         const displayAvatar = messageSenderAvatar(msg);
         const avBtn = document.createElement('button'); avBtn.type = 'button'; avBtn.className = 'chat-msg-avatar';
@@ -781,27 +791,21 @@
           else if (msg.sender === 'me') peek('me');
         });
         const body = document.createElement('div'); body.className = 'chat-msg-body';
-        if (currentConv.kind === 'group' && !mine) {
+        if (currentConv.kind === 'group' && !mine && partIndex === 0) {
           const nim = document.createElement('div'); nim.className = 'chat-msg-name'; nim.textContent = displayName; body.append(nim);
         }
         const menuBtn = document.createElement('button'); menuBtn.type = 'button'; menuBtn.className = 'chat-msg-menu'; menuBtn.textContent = '⋯'; menuBtn.setAttribute('aria-label', '消息操作');
         menuBtn.addEventListener('click', (e) => { e.stopPropagation(); openMessageMenu(msg.id); });
         const isText = msg.type === 'text' || !msg.type;
-        let segments = [msg.text || ''];
-        if (isText && currentConv.appearance.bubbleLayout === 'split') {
-          const parts = String(msg.text || '').split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
-          if (parts.length > 1) segments = parts;
+        const row = document.createElement('div'); row.className = 'chat-msg-bubble-row';
+        const bubble = buildBubble(msg, part ? part.text : null, partIndex === 0);
+        if (isText) bubble.classList.add(mine ? 'bubble-me' : 'bubble-other');
+        row.append(bubble, menuBtn);
+        body.append(row);
+        if (!isPart || partIndex === partCount - 1) {
+          const tm = document.createElement('div'); tm.className = 'chat-msg-time'; tm.textContent = timeLabel(msg.createdAt);
+          body.append(tm);
         }
-        segments.forEach((segment, index) => {
-          const row = document.createElement('div'); row.className = 'chat-msg-bubble-row';
-          const bubble = buildBubble(msg, index === 0 && segments.length === 1 ? null : segment, index === 0);
-          if (isText) bubble.classList.add(mine ? 'bubble-me' : 'bubble-other');
-          row.append(bubble);
-          if (index === segments.length - 1) row.append(menuBtn);
-          body.append(row);
-        });
-        const tm = document.createElement('div'); tm.className = 'chat-msg-time'; tm.textContent = timeLabel(msg.createdAt);
-        body.append(tm);
         wrap.append(avBtn, body);
         return wrap;
       }
@@ -826,7 +830,9 @@
             const sep = document.createElement('div'); sep.className = 'chat-date-sep'; sep.textContent = dateLabel(msg.createdAt);
             messagesEl.append(sep);
           }
-          messagesEl.append(buildMessageElement(msg));
+          const parts = splitTextParts(msg);
+          if (parts) parts.forEach((text, index) => messagesEl.append(buildMessageElement(msg, { text, index, total: parts.length })));
+          else messagesEl.append(buildMessageElement(msg));
         });
         if (aiPending) {
           const pending = document.createElement('div');
