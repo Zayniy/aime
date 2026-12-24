@@ -848,24 +848,24 @@
           <label class="chat-field"><span>标题下面那行小字</span><input id="chatSettingsSubtitle" type="text" maxlength="60" autocomplete="off" placeholder="想写什么就写什么，留空就不显示"></label>
 
           <div class="chat-settings-label">回复方式</div>
-          <div class="chat-segment chat-segment-small chat-mode-switch" role="group" aria-label="回复方式">
-            <button id="chatModeManual" type="button" aria-pressed="true">手写</button>
-            <button id="chatModeRole" type="button" aria-pressed="false">按设定</button>
-            <button id="chatModeDirect" type="button" aria-pressed="false">直聊 AI</button>
-            <button id="chatModeRelay" type="button" aria-pressed="false">外部接力</button>
+          <div class="chat-segment chat-segment-small chat-mode-switch chat-mode-two" role="group" aria-label="回复方式">
+            <button id="chatModeManual" type="button" aria-pressed="true">单机</button>
+            <button id="chatModeApi" type="button" aria-pressed="false">连 API</button>
           </div>
-          <label class="chat-field chat-ai-reply-field" id="chatAiReplyField" hidden><span>AI 以谁的身份回复</span><select id="chatAiReplyAs"></select></label>
-          <label class="chat-field chat-ai-scenario-field" id="chatAiScenarioField" hidden><span>当前采用的设定</span><select id="chatAiScenario"></select></label>
-          <label class="chat-check-row" id="chatAiHistoryRow" hidden><input id="chatAiIncludeHistory" type="checkbox" checked><span>带上之前的聊天（最近 30 条）</span></label>
-          <p class="chat-sheet-note" id="chatModeNote">手写：你自己写你和我，不调用 AI。</p>
-          <div class="chat-ai-see" id="chatAiSeeBox" hidden>
-            <div class="chat-ai-see-head"><span>AI 会看到什么</span><button id="chatAiSeeToggle" type="button">查看</button></div>
-            <p id="chatAiSeeSummary"></p>
-            <pre id="chatAiSeePreview" hidden></pre>
-          </div>
-          <div class="chat-relay-box" id="chatRelayBox" hidden>
-            <button class="letter-secondary" id="chatRelayCopy" type="button">复制接力指令</button>
-            <button class="letter-primary" id="chatRelayPaste" type="button">贴回外部回复</button>
+
+          <div class="chat-api-settings" id="chatApiSettings">
+            <div class="chat-ai-setting-head">
+              <label for="chatAiSetting">给 AI 的设定 <small>选填</small></label>
+              <button class="chat-text-btn" id="chatAiSettingExpand" type="button">放大</button>
+            </div>
+            <textarea id="chatAiSetting" rows="7" spellcheck="false"></textarea>
+            <div class="chat-ai-setting-foot">
+              <span id="chatAiSettingCount">0 字</span>
+              <button class="chat-text-btn" id="chatAiSettingImport" type="button">导入文件</button>
+            </div>
+            <input type="file" id="chatAiSettingFile" accept=".txt,.md,.markdown,.docx,text/plain,text/markdown" hidden>
+            <label class="chat-check-row" id="chatAiHistoryRow"><input id="chatAiIncludeHistory" type="checkbox" checked><span>带上最近聊天</span></label>
+            <button class="chat-ai-see-link" id="chatAiSeeOpen" type="button"><span>AI 会看到什么</span><span aria-hidden="true">→</span></button>
           </div>
 
           <div class="chat-settings-label">聊天外观</div>
@@ -877,21 +877,78 @@
             </div>
           </div>
           <label class="chat-slider-row"><span>背景图透明度</span><input id="chatSettingsBgOpacity" type="range" min="0" max="100" step="1" value="100"><output id="chatSettingsBgOpacityOut">100%</output></label>
+
+          <div class="chat-settings-label">气泡</div>
           <div class="chat-settings-color-row">
-            <label class="chat-color-field"><span>我的气泡</span><input id="chatSettingsMeColor" type="color" value="#D7EDFF"></label>
-            <label class="chat-color-field"><span>对方气泡</span><input id="chatSettingsOtherColor" type="color" value="#FFF2D9"></label>
+            <label class="chat-color-field chat-color-my"><span>我的气泡</span><input id="chatSettingsMeColor" type="color" value="#D7EDFF"></label>
+            <label class="chat-color-field chat-color-other"><span>对方气泡</span><input id="chatSettingsOtherColor" type="color" value="#FFF2D9"></label>
           </div>
-          <div class="chat-settings-shape-row">
-            <span>气泡形状</span>
-            <div class="chat-segment chat-segment-small" role="group" aria-label="气泡形状">
-              <button id="chatShapeRound" type="button" aria-pressed="true">圆角</button>
-              <button id="chatShapeSquare" type="button" aria-pressed="false">方角</button>
+          <div class="chat-bubble-layout-row">
+            <span>排版</span>
+            <div class="chat-segment chat-segment-small chat-bubble-layout-switch" role="group" aria-label="气泡排版">
+              <button id="chatBubbleLayoutLong" type="button" aria-pressed="true">长段</button>
+              <button id="chatBubbleLayoutSplit" type="button" aria-pressed="false">微信分割</button>
             </div>
           </div>
-          <p class="chat-sheet-note">这些外观只属于当前这段聊天，不会影响别的角色。</p>
+          <div class="chat-bubble-style-label">样式</div>
+          <div class="chat-bubble-style-grid" id="chatBubbleStyleGrid" role="group" aria-label="气泡样式">
+            <button class="chat-bubble-style" data-bubble-style="round" type="button" aria-pressed="true"><span class="chat-bubble-style-preview"></span>圆润</button>
+            <button class="chat-bubble-style" data-bubble-style="square" type="button" aria-pressed="false"><span class="chat-bubble-style-preview"></span>方角</button>
+            <button class="chat-bubble-style" data-bubble-style="tail" type="button" aria-pressed="false"><span class="chat-bubble-style-preview"></span>带尾</button>
+            <button class="chat-bubble-style" data-bubble-style="line" type="button" aria-pressed="false"><span class="chat-bubble-style-preview"></span>线框</button>
+            <button class="chat-bubble-style" data-bubble-style="glass" type="button" aria-pressed="false"><span class="chat-bubble-style-preview"></span>磨砂</button>
+          </div>
+          <button class="chat-bubble-css-open" id="chatBubbleCssOpen" type="button">＋ 导入气泡 CSS</button>
           <div class="chat-settings-actions">
             <button class="chat-danger-btn" id="chatSettingsDelete" type="button">删除这段聊天</button>
             <button class="letter-primary" id="chatSettingsSave" type="submit">保存设置</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- 给 AI 的设定：放大编辑 -->
+      <section class="chat-sheet-mask chat-full-edit-mask" id="chatAiSettingFullMask" aria-hidden="true">
+        <section class="chat-full-edit" role="dialog" aria-modal="true" aria-labelledby="chatAiSettingFullTitle">
+          <header class="chat-full-edit-head">
+            <button class="chat-room-back" id="chatAiSettingFullBack" type="button" aria-label="返回聊天设置">←</button>
+            <h2 id="chatAiSettingFullTitle">给 AI 的设定</h2>
+            <button class="chat-text-btn" id="chatAiSettingFullDone" type="button">完成</button>
+          </header>
+          <textarea id="chatAiSettingFullText" spellcheck="false" aria-label="给 AI 的设定"></textarea>
+          <footer class="chat-full-edit-foot">
+            <span id="chatAiSettingFullCount">0 字</span>
+            <button class="chat-text-btn" id="chatAiSettingFullImport" type="button">导入文件</button>
+          </footer>
+        </section>
+      </section>
+
+      <!-- AI 会看到什么 -->
+      <section class="chat-sheet-mask chat-ai-view-mask" id="chatAiSeeMask" aria-hidden="true">
+        <div class="chat-ai-view-sheet" role="dialog" aria-modal="true" aria-labelledby="chatAiSeeTitle">
+          <header class="chat-ai-view-head">
+            <button class="chat-room-back" id="chatAiSeeBack" type="button" aria-label="返回">←</button>
+            <h2 id="chatAiSeeTitle">AI 会看到什么</h2>
+            <span class="chat-ai-view-spacer" aria-hidden="true"></span>
+          </header>
+          <p class="chat-ai-view-caption" id="chatAiSeeCaption">发送前预览</p>
+          <div class="chat-ai-view-body" id="chatAiSeeBody"></div>
+        </div>
+      </section>
+
+      <!-- 导入气泡 CSS -->
+      <section class="chat-sheet-mask chat-bubble-css-mask" id="chatBubbleCssMask" aria-hidden="true">
+        <form class="chat-sheet chat-bubble-css-sheet" id="chatBubbleCssForm" role="dialog" aria-modal="true" aria-labelledby="chatBubbleCssTitle">
+          <button class="letter-sheet-close" id="chatBubbleCssClose" type="button" aria-label="收起导入气泡 CSS">×</button>
+          <h2 id="chatBubbleCssTitle">导入气泡 CSS</h2>
+          <label class="chat-field"><span>名称</span><input id="chatBubbleCssName" type="text" maxlength="24" placeholder="气泡名称" autocomplete="off"></label>
+          <label class="chat-field"><span>CSS</span><textarea id="chatBubbleCssCode" rows="14" spellcheck="false" placeholder=".bubble-me { … }"></textarea></label>
+          <div class="chat-bubble-css-preview" id="chatBubbleCssPreview" aria-label="气泡代码预览">
+            <span class="chat-bubble bubble-me">今天好累。</span>
+            <span class="chat-bubble bubble-other">辛苦了。要不要先坐一会儿？</span>
+          </div>
+          <div class="chat-sheet-actions">
+            <button class="letter-secondary" id="chatBubbleCssCancel" type="button">取消</button>
+            <button class="letter-primary" id="chatBubbleCssSave" type="submit">应用</button>
           </div>
         </form>
       </section>
@@ -917,6 +974,7 @@
           <div class="chat-action-title" id="chatMsgMenuTitle">消息</div>
           <button id="chatMsgActionQuote" type="button">引用回复</button>
           <button id="chatMsgActionCopy" type="button">复制文字</button>
+          <button id="chatMsgActionAiSee" type="button">查看本次发送</button>
           <button id="chatMsgActionSticker" type="button">存为表情包</button>
           <button id="chatMsgActionPeek" type="button">拍一拍 TA</button>
           <button id="chatMsgActionDelete" class="chat-action-danger" type="button">删除这条消息</button>
@@ -1170,7 +1228,7 @@
         <button class="role-menu-item" id="roleDaysBgBtn" type="button">换相伴天数背景</button>
         <button class="role-menu-item" id="roleMenuEditInfo" type="button">编辑基本信息</button>
         <hr class="role-menu-sep">
-        <button class="role-menu-item" id="roleMenuEditCategory" type="button">编辑原设定</button>
+        <button class="role-menu-item" id="roleMenuEditCategory" type="button">查看原设定</button>
         <button class="role-menu-item" id="roleAddIfBtn" type="button">新建 IF 线</button>
       </nav>
       <nav class="role-menu-pop" id="roleStoryMenu" hidden aria-label="添加故事">
@@ -1179,6 +1237,7 @@
         <button class="role-menu-item" id="roleStoryPasteBtn" type="button">贴回故事</button>
       </nav>
       <nav class="role-menu-pop" id="roleReaderMenu" hidden aria-label="故事操作">
+        <button class="role-menu-item" id="roleReaderEdit" type="button">编辑内容</button>
         <button class="role-menu-item is-danger" id="roleReaderDelete" type="button">删除故事</button>
       </nav>
     </div>

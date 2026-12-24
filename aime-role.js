@@ -245,6 +245,7 @@
       const roleMoreMenu = $('#roleMoreMenu');
       const roleStoryMenu = $('#roleStoryMenu');
       const roleReaderMenu = $('#roleReaderMenu');
+      const roleReaderEdit = $('#roleReaderEdit');
       const roleReaderDelete = $('#roleReaderDelete');
       const categoryTabs = $('#roleCategoryTabs');
       const bookShelf = $('#roleBookShelf');
@@ -306,6 +307,7 @@
       const paperEl = $('#rolePaper');
       const pasteMask = $('#roleStoryPasteMask');
       const pasteForm = $('#roleStoryPasteForm');
+      const storyPasteTitle = $('#roleStoryPasteTitle');
       const pasteContext = $('#roleStoryPasteContext');
       const pasteText = $('#roleStoryPasteText');
       const pasteIdentity = $('#roleStoryPasteIdentity');
@@ -348,6 +350,12 @@
       let badgePressCharId = '';
       let suppressBadgeClickId = '';
       let suppressBadgeClickTimer = 0;
+      let storyActionCtx = null;
+      let storyPressTimer = 0;
+      let storyPressOrigin = null;
+      let storyPressId = '';
+      let suppressStoryClickId = '';
+      let suppressStoryClickTimer = 0;
 
       function charById(id) { return characters.find(c => c.id === id) || null; }
       function closeMask(mask) { mask.classList.remove('show'); mask.setAttribute('aria-hidden', 'true'); }
@@ -374,7 +382,7 @@
           b.addEventListener('click', () => { activeCategory = cat.id; closeRoleMenus(); renderCategoryTabs(); renderBookShelf(); });
           categoryTabs.append(b);
         });
-        menuEditCategory.textContent = activeCategory === 'original' ? '编辑原设定' : '编辑当前设定';
+        menuEditCategory.textContent = activeCategory === 'original' ? '查看原设定' : '查看当前设定';
       }
       function renderBookShelf() {
         if (!detailChar) return;
@@ -387,15 +395,63 @@
         }
         src.stories.forEach(story => {
           const b = makeEl('button', 'role-story-book'); b.type = 'button'; b.dataset.storyId = story.id;
-          b.setAttribute('aria-label', '打开故事：' + story.title);
+          b.setAttribute('aria-label', '打开故事：' + story.title + '，长按可编辑或删除');
           const inner = makeEl('span', 'role-book-inner');
           const title = makeEl('span', 'role-book-title', story.title);
           const foot = makeEl('span', 'role-book-foot');
           const who = makeEl('span', 'role-book-who', story.userIdentity || '');
           const date = makeEl('span', 'role-book-date', formatDateNumeric(story.createdAt));
           foot.append(who, date); inner.append(title, foot); b.append(inner);
-          b.addEventListener('click', () => openStory(activeCategory, story.id));
+          b.addEventListener('click', e => {
+            if (suppressStoryClickId === story.id) { suppressStoryClickId = ''; e.preventDefault(); e.stopPropagation(); return; }
+            openStory(activeCategory, story.id);
+          });
+          wireStoryPress(b, activeCategory, story.id);
           bookShelf.append(b);
+        });
+      }
+      function cancelStoryPress() {
+        if (storyPressTimer) { clearTimeout(storyPressTimer); storyPressTimer = 0; }
+        if (storyPressId) {
+          const pressed = bookShelf.querySelector(`.role-story-book[data-story-id="${storyPressId}"]`);
+          if (pressed) pressed.classList.remove('is-pressing');
+        }
+        storyPressOrigin = null;
+        storyPressId = '';
+      }
+      function wireStoryPress(book, categoryId, storyId) {
+        book.addEventListener('pointerdown', e => {
+          if (e.pointerType === 'mouse' && e.button !== 0) return;
+          cancelStoryPress();
+          storyPressId = storyId;
+          storyPressOrigin = { x: e.clientX, y: e.clientY };
+          book.classList.add('is-pressing');
+          storyPressTimer = setTimeout(() => {
+            storyPressTimer = 0;
+            const sid = storyPressId;
+            const point = storyPressOrigin || { x: innerWidth / 2, y: innerHeight / 2 };
+            if (!sid) return;
+            const pressed = bookShelf.querySelector(`.role-story-book[data-story-id="${sid}"]`);
+            if (pressed) pressed.classList.remove('is-pressing');
+            storyPressId = ''; storyPressOrigin = null;
+            suppressStoryClickId = sid;
+            clearTimeout(suppressStoryClickTimer);
+            suppressStoryClickTimer = setTimeout(() => { suppressStoryClickId = ''; }, 900);
+            try { if (navigator.vibrate) navigator.vibrate(10); } catch (_) {}
+            openStoryActionMenuAtPoint(categoryId, sid, point);
+          }, 2000);
+        });
+        book.addEventListener('pointermove', e => {
+          if (!storyPressTimer || !storyPressOrigin) return;
+          if (Math.hypot(e.clientX - storyPressOrigin.x, e.clientY - storyPressOrigin.y) > 10) cancelStoryPress();
+        });
+        ['pointerup', 'pointercancel', 'pointerleave'].forEach(kind => book.addEventListener(kind, cancelStoryPress));
+        book.addEventListener('contextmenu', e => {
+          e.preventDefault(); cancelStoryPress();
+          suppressStoryClickId = storyId;
+          clearTimeout(suppressStoryClickTimer);
+          suppressStoryClickTimer = setTimeout(() => { suppressStoryClickId = ''; }, 900);
+          openStoryActionMenuAtPoint(categoryId, storyId, { x: e.clientX, y: e.clientY });
         });
       }
       /* ---------- list ---------- */
@@ -884,7 +940,12 @@
       }
       function readerMoreButton() {
         const more = makeEl('button', 'role-icon-btn role-reader-more', '⋯'); more.type = 'button'; more.setAttribute('aria-label', '故事操作'); more.setAttribute('aria-haspopup', 'menu');
-        more.addEventListener('click', e => { e.stopPropagation(); toggleRoleMenu(roleReaderMenu, more); });
+        more.addEventListener('click', e => {
+          e.stopPropagation();
+          if (!openPaperCtx || openPaperCtx.kind !== 'story') return;
+          storyActionCtx = { categoryId: openPaperCtx.categoryId, storyId: openPaperCtx.storyId };
+          toggleRoleMenu(roleReaderMenu, more);
+        });
         return more;
       }
       function renderProfilePaper() {
@@ -918,10 +979,54 @@
         });
         corner.append(edit); article.append(corner);
       }
+      function openSettingView(categoryId = activeCategory) {
+        if (!detailChar) return;
+        const src = categorySource(categoryId);
+        if (!src) return;
+        activeCategory = src.id;
+        renderCategoryTabs();
+        renderBookShelf();
+        showReaderView('setting', { categoryId: src.id });
+      }
+      function renderSettingPaper() {
+        const src = categorySource(openPaperCtx && openPaperCtx.categoryId);
+        if (!src || !detailChar) { closePaper(); return; }
+        const cid = detailChar.id;
+        const categoryId = src.id;
+        paperEl.append(readerTopline('角色'));
+        const article = makeEl('article', 'role-reader-article');
+        paperEl.append(article);
+        article.append(makeEl('span', 'role-reader-tag', src.isOriginal ? '原设定' : 'IF 线'));
+        const h1 = makeEl('h1', 'role-reader-title', src.isOriginal ? '原设定' : src.title);
+        h1.id = 'rolePaperHeading'; article.append(h1);
+        const text = src.isOriginal ? (detailChar.original || '') : (src.doc.body || '');
+        if (text.trim()) {
+          const body = makeEl('div', 'role-reader-body');
+          text.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean).forEach(p => body.append(makeEl('p', '', p)));
+          article.append(body);
+        } else {
+          article.append(makeEl('p', 'role-reader-empty', '还没有填写设定'));
+        }
+        const corner = makeEl('div', 'role-profile-editrow');
+        const edit = makeEl('button', 'role-profile-edit', '编辑设定'); edit.type = 'button';
+        edit.addEventListener('click', () => {
+          const reopen = () => {
+            if (!detailChar || detailChar.id !== cid) return;
+            activeCategory = categoryId;
+            renderDetail();
+            openSettingView(categoryId);
+          };
+          closePaper();
+          if (src.isOriginal) openOriginalEdit(reopen);
+          else openIfEdit(categoryId, reopen);
+        });
+        corner.append(edit); article.append(corner);
+      }
       function renderPaper() {
         if (!openPaperCtx || !detailChar) return;
         paperEl.textContent = '';
         if (openPaperCtx.kind === 'profile') { renderProfilePaper(); return; }
+        if (openPaperCtx.kind === 'setting') { renderSettingPaper(); return; }
         if (openPaperCtx.kind === 'story') {
           const src = categorySource(openPaperCtx.categoryId);
           if (!src) { closePaper(); return; }
@@ -954,11 +1059,13 @@
         }
       }
       function deleteCurrentStory() {
-        if (!detailChar || !openPaperCtx || openPaperCtx.kind !== 'story') return;
-        const src = categorySource(openPaperCtx.categoryId);
+        const ctx = storyActionCtx;
+        if (!detailChar || !ctx) return;
+        const src = categorySource(ctx.categoryId);
         if (!src) return;
-        const story = src.stories.find(s => s.id === openPaperCtx.storyId);
+        const story = src.stories.find(s => s.id === ctx.storyId);
         if (!story || !window.confirm(`删除故事「${story.title}」？`)) { closeRoleMenus(); return; }
+        const reading = openPaperCtx && openPaperCtx.kind === 'story' && openPaperCtx.categoryId === ctx.categoryId && openPaperCtx.storyId === ctx.storyId;
         const nextStories = src.stories.filter(s => s.id !== story.id);
         const updated = src.isOriginal
           ? { ...detailChar, stories: nextStories }
@@ -967,7 +1074,9 @@
         if (!writeCharacters(nextList)) { showToast('删除没保存，再试一次'); closeRoleMenus(); return; }
         characters = nextList; detailChar = updated;
         activeCategory = src.id;
-        closeRoleMenus(); closePaper(); renderDetail();
+        closeRoleMenus();
+        if (reading) closePaper();
+        renderDetail();
         showToast('故事已删除');
       }
 
@@ -975,9 +1084,23 @@
       function openStoryPaste() {
         const src = categorySource(activeCategory); if (!src || !detailChar) return;
         pasteCtx = { charId: detailChar.id, categoryId: src.id };
+        storyPasteTitle.textContent = '贴回故事';
         pasteContext.textContent = `贴到：${detailChar.name} · ${src.title}`;
         pasteIdentity.value = '';
         pasteText.value = '';
+        showMask(pasteMask);
+        setTimeout(() => pasteText.focus({ preventScroll: true }), 100);
+      }
+      function openStoryEditor(categoryId, storyId) {
+        const src = categorySource(categoryId);
+        if (!src || !detailChar) return;
+        const story = src.stories.find(s => s.id === storyId);
+        if (!story) return;
+        pasteCtx = { charId: detailChar.id, categoryId: src.id, storyId: story.id, returnToStory: !!(openPaperCtx && openPaperCtx.kind === 'story' && openPaperCtx.storyId === story.id) };
+        storyPasteTitle.textContent = '编辑故事';
+        pasteContext.textContent = `编辑：${detailChar.name} · ${src.title}`;
+        pasteIdentity.value = story.userIdentity || '';
+        pasteText.value = story.title + '\n\n' + (story.body || '');
         showMask(pasteMask);
         setTimeout(() => pasteText.focus({ preventScroll: true }), 100);
       }
@@ -992,20 +1115,26 @@
         if (!pasteCtx) return;
         const c = charById(pasteCtx.charId); if (!c) { showToast('找不到这个角色'); closeStoryPaste(); return; }
         const parsed = previewStoryText(raw);
-        const story = { id: newId('story'), title: parsed.title, body: parsed.body, userIdentity: pasteIdentity.value.trim().slice(0, 40), createdAt: Date.now() };
+        const identity = pasteIdentity.value.trim().slice(0, 40);
+        const editCtx = { ...pasteCtx };
+        const editingExisting = !!editCtx.storyId && categorySource(editCtx.categoryId).stories.some(s => s.id === editCtx.storyId);
+        const story = editingExisting
+          ? { ...categorySource(editCtx.categoryId).stories.find(s => s.id === editCtx.storyId), title: parsed.title, body: parsed.body, userIdentity: identity, updatedAt: Date.now() }
+          : { id: newId('story'), title: parsed.title, body: parsed.body, userIdentity: identity, createdAt: Date.now() };
         let updated;
-        if (pasteCtx.categoryId === 'original') updated = { ...c, stories: [...c.stories, story] };
+        if (editCtx.categoryId === 'original') updated = { ...c, stories: editingExisting ? c.stories.map(s => s.id === story.id ? story : s) : [...c.stories, story] };
         else {
-          const line = c.ifLines.find(l => l.id === pasteCtx.categoryId); if (!line) { showToast('找不到这条 IF 线'); closeStoryPaste(); return; }
-          updated = { ...c, ifLines: c.ifLines.map(l => l.id === line.id ? { ...l, stories: [...(l.stories || []), story] } : l) };
+          const line = c.ifLines.find(l => l.id === editCtx.categoryId); if (!line) { showToast('找不到这条 IF 线'); closeStoryPaste(); return; }
+          updated = { ...c, ifLines: c.ifLines.map(l => l.id === line.id ? { ...l, stories: editingExisting ? (l.stories || []).map(s => s.id === story.id ? story : s) : [...(l.stories || []), story] } : l) };
         }
         const nextList = characters.map(x => x.id === updated.id ? updated : x);
         if (!writeCharacters(nextList)) { showToast('故事没存下，浏览器本地空间可能满了'); return; }
         characters = nextList; detailChar = updated;
-        activeCategory = pasteCtx.categoryId;
+        activeCategory = editCtx.categoryId;
         closeStoryPaste();
         renderDetail();
-        showToast(`故事已收进「${parsed.title}」`);
+        if (editCtx.returnToStory) openStory(editCtx.categoryId, story.id);
+        showToast(editingExisting ? '故事已保存' : `故事已收进「${parsed.title}」`);
       });
 
       /* ---------- favorites ---------- */
@@ -1062,6 +1191,26 @@
         menu.style.top = Math.round(r.bottom + 8) + 'px';
         menu.style.right = Math.max(12, Math.round(window.innerWidth - r.right)) + 'px';
       }
+      function positionRoleMenuAt(menu, point) {
+        const w = menu.offsetWidth || 218, h = menu.offsetHeight || 92;
+        const margin = 12;
+        let left = point.x - w / 2;
+        left = Math.max(margin, Math.min(window.innerWidth - margin - w, left));
+        let top = point.y + 14;
+        if (top + h + margin > window.innerHeight) top = point.y - h - 14;
+        top = Math.max(margin, Math.min(window.innerHeight - margin - h, top));
+        menu.style.left = Math.round(left) + 'px';
+        menu.style.top = Math.round(top) + 'px';
+        menu.style.right = 'auto';
+      }
+      function openStoryActionMenuAtPoint(categoryId, storyId, point) {
+        const src = categorySource(categoryId);
+        if (!detailChar || !src || !src.stories.some(s => s.id === storyId)) return;
+        storyActionCtx = { categoryId, storyId };
+        closeRoleMenus();
+        roleReaderMenu.hidden = false;
+        positionRoleMenuAt(roleReaderMenu, point);
+      }
       function openBadgeMenu(charId, point) {
         const i = characters.findIndex(c => c.id === charId);
         if (i < 0) return;
@@ -1106,8 +1255,7 @@
       menuEditCategory.addEventListener('click', () => {
         if (!detailChar) return;
         const id = activeCategory; closeRoleMenus();
-        if (id === 'original') openOriginalEdit();
-        else if (detailChar.ifLines.some(l => l.id === id)) openIfEdit(id);
+        openSettingView(id);
       });
       copyNovelBtn.addEventListener('click', async () => {
         const src = categorySource(activeCategory); closeRoleMenus(); if (!src) return;
@@ -1120,6 +1268,12 @@
         showToast(ok ? '来信指令已复制' : '复制失败，请再试一次');
       });
       storyPasteBtn.addEventListener('click', () => { closeRoleMenus(); openStoryPaste(); });
+      roleReaderEdit.addEventListener('click', () => {
+        const ctx = storyActionCtx;
+        closeRoleMenus();
+        if (!ctx || !detailChar) return;
+        openStoryEditor(ctx.categoryId, ctx.storyId);
+      });
       roleReaderDelete.addEventListener('click', deleteCurrentStory);
       badgeMoveUp.addEventListener('click', moveBadgeUp);
       badgeDelete.addEventListener('click', deleteBadgeRole);

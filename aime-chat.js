@@ -143,6 +143,59 @@
     const lum = 0.299 * r + 0.587 * g + 0.114 * b;
     return lum > 150 ? '#36434A' : '#FFFFFF';
   }
+  const BUBBLE_CSS_PROPS = new Set([
+    'background', 'background-color', 'background-image', 'background-size', 'background-position', 'background-repeat',
+    'border', 'border-color', 'border-style', 'border-width', 'border-top', 'border-right', 'border-bottom', 'border-left',
+    'border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color',
+    'border-top-width', 'border-right-width', 'border-bottom-width', 'border-left-width',
+    'border-top-style', 'border-right-style', 'border-bottom-style', 'border-left-style',
+    'border-radius', 'border-top-left-radius', 'border-top-right-radius', 'border-bottom-left-radius', 'border-bottom-right-radius',
+    'box-shadow', 'color', 'font-family', 'font-size', 'font-style', 'font-weight', 'line-height', 'letter-spacing',
+    'padding', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left', 'text-shadow',
+    'backdrop-filter', '-webkit-backdrop-filter',
+  ]);
+  function sanitizeBubbleCss(input) {
+    const raw = String(input || '');
+    const clean = raw.replace(/\/\*[\s\S]*?\*\//g, '');
+    if (!clean.trim()) return { ok: true, css: '' };
+    if (clean.length > 12000) return { ok: false, error: 'CSS 太长了' };
+    if (/@|url\s*\(|expression\s*\(|javascript:|behavior\s*:|-moz-binding|<\s*\/?\s*[a-z]/i.test(clean)) {
+      return { ok: false, error: 'CSS 里有不允许的内容' };
+    }
+    let pos = 0; const rules = [];
+    while (pos < clean.length) {
+      while (pos < clean.length && /\s/.test(clean[pos])) pos++;
+      if (pos >= clean.length) break;
+      const open = clean.indexOf('{', pos);
+      const close = open < 0 ? -1 : clean.indexOf('}', open + 1);
+      if (open < 0 || close < 0) return { ok: false, error: 'CSS 格式不完整' };
+      const inner = clean.slice(open + 1, close);
+      if (inner.includes('{') || inner.includes('}')) return { ok: false, error: '只写 .bubble-me 和 .bubble-other 的样式' };
+      const selectors = clean.slice(pos, open).split(',').map(s => s.trim()).filter(Boolean);
+      if (!selectors.length || selectors.some(s => s !== '.bubble-me' && s !== '.bubble-other')) {
+        return { ok: false, error: '只允许 .bubble-me 和 .bubble-other' };
+      }
+      const decls = [];
+      for (const part of inner.split(';')) {
+        const d = part.trim(); if (!d) continue;
+        const colon = d.indexOf(':');
+        if (colon < 1) return { ok: false, error: 'CSS 格式不正确' };
+        const prop = d.slice(0, colon).trim().toLowerCase();
+        const val = d.slice(colon + 1).trim();
+        if (!BUBBLE_CSS_PROPS.has(prop) || !val) return { ok: false, error: '只能写气泡的背景、边框、圆角、字色、阴影、字体等外观' };
+        if (/url\s*\(|expression\s*\(|javascript:|\bimage-set\s*\(|\battr\s*\(|@/i.test(val) || val.length > 300) return { ok: false, error: 'CSS 里有不允许的内容' };
+        decls.push(prop + ': ' + val);
+      }
+      if (!decls.length) return { ok: false, error: '这段 CSS 没有样式' };
+      for (const sel of new Set(selectors)) rules.push(sel + '{' + decls.join('; ') + ';}');
+      pos = close + 1;
+    }
+    if (!rules.length) return { ok: false, error: '没有可用的样式' };
+    return { ok: true, css: rules.join('\n') };
+  }
+  function scopeBubbleCss(css, root) {
+    return String(css || '').replace(/\.bubble-(me|other)\s*\{/g, (_, side) => root + ' .bubble-' + side + '{');
+  }
   function readFileAsDataURL(file) {
     return new Promise((resolve, reject) => {
       const r = new FileReader();
@@ -179,6 +232,70 @@
     return canvas.toDataURL(preserveAlpha ? 'image/webp' : 'image/jpeg', quality);
   }
   function imageError(err) { return err && err.message === 'too-big' ? '这张图太大了，换张小一点的吧' : '这张图片读不出来，换一张试试'; }
+  function decodeXmlEntities(value) {
+    return String(value).replace(/&(#x[0-9a-f]+|#\d+|lt|gt|amp|quot|apos);/gi, (match, code) => {
+      if (code[0] === '#') {
+        const hex = code[1].toLowerCase() === 'x';
+        const point = parseInt(code.slice(hex ? 2 : 1), hex ? 16 : 10);
+        try { return String.fromCodePoint(point); } catch (_) { return ''; }
+      }
+      return { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" }[code.toLowerCase()] || match;
+    });
+  }
+  async function inflateRaw(bytes) {
+    if (typeof DecompressionStream === 'undefined') throw new Error('docx-unavailable');
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+  async function readDocxText(file) {
+    const buffer = await file.arrayBuffer();
+    const bytes = new Uint8Array(buffer), dv = new DataView(buffer);
+    let eocd = -1;
+    for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 22 - 65535); i--) {
+      if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error('docx-invalid');
+    const count = dv.getUint16(eocd + 10, true);
+    let offset = dv.getUint32(eocd + 16, true);
+    const decoder = new TextDecoder('utf-8');
+    let target = null;
+    for (let i = 0; i < count; i++) {
+      if (offset + 46 > bytes.length || dv.getUint32(offset, true) !== 0x02014b50) throw new Error('docx-invalid');
+      const method = dv.getUint16(offset + 10, true);
+      const compSize = dv.getUint32(offset + 20, true);
+      const nameLen = dv.getUint16(offset + 28, true);
+      const extraLen = dv.getUint16(offset + 30, true);
+      const commentLen = dv.getUint16(offset + 32, true);
+      const localOffset = dv.getUint32(offset + 42, true);
+      const name = decoder.decode(bytes.subarray(offset + 46, offset + 46 + nameLen)).replace(/\\/g, '/');
+      if (name === 'word/document.xml') { target = { method, compSize, localOffset }; break; }
+      offset += 46 + nameLen + extraLen + commentLen;
+    }
+    if (!target) throw new Error('docx-invalid');
+    const local = target.localOffset;
+    if (local + 30 > bytes.length || dv.getUint32(local, true) !== 0x04034b50) throw new Error('docx-invalid');
+    const nameLen = dv.getUint16(local + 26, true), extraLen = dv.getUint16(local + 28, true);
+    const start = local + 30 + nameLen + extraLen;
+    const raw = bytes.subarray(start, start + target.compSize);
+    let xmlBytes;
+    if (target.method === 0) xmlBytes = raw;
+    else if (target.method === 8) xmlBytes = await inflateRaw(raw);
+    else throw new Error('docx-invalid');
+    const xml = decoder.decode(xmlBytes);
+    let out = '';
+    const tokenRe = /<w:t\b[^>]*>([\s\S]*?)<\/w:t>|<w:tab\b[^>]*\/>|<w:br\b[^>]*\/>|<w:cr\b[^>]*\/>|<\/w:p>/g;
+    let m;
+    while ((m = tokenRe.exec(xml))) {
+      const token = m[0];
+      if (token === '</w:p>') out += '\n';
+      else if (token.startsWith('<w:t')) out += decodeXmlEntities(m[1]);
+      else if (token.startsWith('<w:tab')) out += '\t';
+      else out += '\n';
+    }
+    out = out.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+    if (!out) throw new Error('docx-empty');
+    return out;
+  }
 
   function normalizeConversation(c) {
     const appearance = c && typeof c.appearance === 'object' ? c.appearance : {};
@@ -193,17 +310,27 @@
       updatedAt: Number(c.updatedAt) || Number(c.createdAt) || Date.now(),
       lastPreview: typeof c.lastPreview === 'string' ? c.lastPreview : '',
       lastSender: typeof c.lastSender === 'string' ? c.lastSender : '',
-      appearance: {
-        bg: typeof appearance.bg === 'string' ? appearance.bg : '',
-        bgOpacity: Math.max(0, Math.min(100, Number(appearance.bgOpacity ?? 100))),
-        meColor: typeof appearance.meColor === 'string' ? appearance.meColor : DEFAULT_APPEARANCE.meColor,
-        otherColor: typeof appearance.otherColor === 'string' ? appearance.otherColor : DEFAULT_APPEARANCE.otherColor,
-        shape: appearance.shape === 'square' ? 'square' : 'round',
-      },
-      replyMode: c.replyMode === 'api' ? 'role' : (['manual', 'role', 'direct', 'relay'].includes(c.replyMode) ? c.replyMode : 'manual'),
-      aiCharId: typeof c.aiCharId === 'string' ? c.aiCharId : '',
-      aiScenarioId: typeof c.aiScenarioId === 'string' ? c.aiScenarioId : '',
+      appearance: normalizeChatAppearance(appearance),
+      replyMode: ['api', 'role', 'direct'].includes(c.replyMode) ? 'api' : 'manual',
+      aiSetting: typeof c.aiSetting === 'string' ? c.aiSetting : '',
       aiIncludeHistory: c.aiIncludeHistory !== false,
+    };
+  }
+
+  function normalizeChatAppearance(appearance = {}) {
+    const bubbleStyle = ['round', 'square', 'tail', 'line', 'glass', 'custom'].includes(appearance.bubbleStyle)
+      ? appearance.bubbleStyle
+      : (appearance.shape === 'square' ? 'square' : 'round');
+    return {
+      bg: typeof appearance.bg === 'string' ? appearance.bg : '',
+      bgOpacity: Math.max(0, Math.min(100, Number(appearance.bgOpacity ?? 100))),
+      meColor: typeof appearance.meColor === 'string' ? appearance.meColor : DEFAULT_APPEARANCE.meColor,
+      otherColor: typeof appearance.otherColor === 'string' ? appearance.otherColor : DEFAULT_APPEARANCE.otherColor,
+      shape: appearance.shape === 'square' ? 'square' : 'round',
+      bubbleStyle,
+      bubbleLayout: appearance.bubbleLayout === 'split' ? 'split' : 'long',
+      bubbleCss: typeof appearance.bubbleCss === 'string' ? appearance.bubbleCss : '',
+      bubbleCssName: typeof appearance.bubbleCssName === 'string' ? appearance.bubbleCssName : '',
     };
   }
 
@@ -241,29 +368,26 @@
       const input = $('#chatInput');
       const sendBtn = $('#chatSendBtn');
       const modeManualBtn = $('#chatModeManual');
-      const modeRoleBtn = $('#chatModeRole');
-      const modeDirectBtn = $('#chatModeDirect');
-      const modeRelayBtn = $('#chatModeRelay');
-      const modeNote = $('#chatModeNote');
-      const aiReplyField = $('#chatAiReplyField');
-      const aiReplyAs = $('#chatAiReplyAs');
-      const aiScenarioField = $('#chatAiScenarioField');
-      const aiScenario = $('#chatAiScenario');
+      const modeApiBtn = $('#chatModeApi');
+      const chatApiSettings = $('#chatApiSettings');
+      const aiSettingInput = $('#chatAiSetting');
+      const aiSettingCount = $('#chatAiSettingCount');
+      const aiSettingExpand = $('#chatAiSettingExpand');
+      const aiSettingImport = $('#chatAiSettingImport');
+      const aiSettingFile = $('#chatAiSettingFile');
+      const aiSettingFullMask = $('#chatAiSettingFullMask');
+      const aiSettingFullText = $('#chatAiSettingFullText');
+      const aiSettingFullBack = $('#chatAiSettingFullBack');
+      const aiSettingFullDone = $('#chatAiSettingFullDone');
+      const aiSettingFullCount = $('#chatAiSettingFullCount');
+      const aiSettingFullImport = $('#chatAiSettingFullImport');
       const aiHistoryRow = $('#chatAiHistoryRow');
       const aiIncludeHistory = $('#chatAiIncludeHistory');
-      const aiSeeBox = $('#chatAiSeeBox');
-      const aiSeeSummary = $('#chatAiSeeSummary');
-      const aiSeeToggle = $('#chatAiSeeToggle');
-      const aiSeePreview = $('#chatAiSeePreview');
-      const relayBox = $('#chatRelayBox');
-      const relayCopy = $('#chatRelayCopy');
-      const relayPaste = $('#chatRelayPaste');
-      const relayPasteMask = $('#chatRelayPasteMask');
-      const relayPasteForm = $('#chatRelayPasteForm');
-      const relayPasteClose = $('#chatRelayPasteClose');
-      const relayPasteCancel = $('#chatRelayPasteCancel');
-      const relayPasteText = $('#chatRelayPasteText');
-      const relayPasteNote = $('#chatRelayPasteNote');
+      const aiSeeOpen = $('#chatAiSeeOpen');
+      const aiSeeMask = $('#chatAiSeeMask');
+      const aiSeeBack = $('#chatAiSeeBack');
+      const aiSeeCaption = $('#chatAiSeeCaption');
+      const aiSeeBody = $('#chatAiSeeBody');
       const senderPrefix = $('#chatSenderPrefix');
       const senderSuffix = $('#chatSenderSuffix');
       const stickerBtn = $('#chatStickerBtn');
@@ -328,8 +452,17 @@
       const settingsBgOpacityOut = $('#chatSettingsBgOpacityOut');
       const settingsMeColor = $('#chatSettingsMeColor');
       const settingsOtherColor = $('#chatSettingsOtherColor');
-      const settingsShapeRound = $('#chatShapeRound');
-      const settingsShapeSquare = $('#chatShapeSquare');
+      const settingsBubbleLayoutLong = $('#chatBubbleLayoutLong');
+      const settingsBubbleLayoutSplit = $('#chatBubbleLayoutSplit');
+      const settingsBubbleStyles = $$('.chat-bubble-style', settingsMask);
+      const bubbleCssOpen = $('#chatBubbleCssOpen');
+      const bubbleCssMask = $('#chatBubbleCssMask');
+      const bubbleCssForm = $('#chatBubbleCssForm');
+      const bubbleCssClose = $('#chatBubbleCssClose');
+      const bubbleCssCancel = $('#chatBubbleCssCancel');
+      const bubbleCssName = $('#chatBubbleCssName');
+      const bubbleCssCode = $('#chatBubbleCssCode');
+      const bubbleCssPreview = $('#chatBubbleCssPreview');
       const settingsSave = $('#chatSettingsSave');
       const settingsDelete = $('#chatSettingsDelete');
       const msgMenuMask = $('#chatMsgMenuMask');
@@ -338,6 +471,7 @@
       const msgMenuTitle = $('#chatMsgMenuTitle');
       const msgQuote = $('#chatMsgActionQuote');
       const msgCopy = $('#chatMsgActionCopy');
+      const msgAiSee = $('#chatMsgActionAiSee');
       const msgSticker = $('#chatMsgActionSticker');
       const msgPeek = $('#chatMsgActionPeek');
       const msgDelete = $('#chatMsgActionDelete');
@@ -535,7 +669,13 @@
         room.style.setProperty('--bubble-other', a.otherColor);
         room.style.setProperty('--bubble-me-text', contrastColor(a.meColor));
         room.style.setProperty('--bubble-other-text', contrastColor(a.otherColor));
-        room.style.setProperty('--bubble-radius', a.shape === 'square' ? '5px' : '19px');
+        room.style.setProperty('--bubble-radius', a.bubbleStyle === 'square' ? '5px' : (a.bubbleStyle === 'tail' ? '17px' : '19px'));
+        room.dataset.bubbleStyle = a.bubbleStyle || 'round';
+        room.dataset.bubbleLayout = a.bubbleLayout === 'split' ? 'split' : 'long';
+        let customStyle = document.getElementById('chatRoomBubbleCustomStyle');
+        if (!customStyle) { customStyle = document.createElement('style'); customStyle.id = 'chatRoomBubbleCustomStyle'; document.head.append(customStyle); }
+        const safe = sanitizeBubbleCss(a.bubbleCss || '');
+        customStyle.textContent = a.bubbleStyle === 'custom' && safe.ok && safe.css ? scopeBubbleCss(safe.css, '#chatRoom') : '';
         roomBg.style.opacity = String(Math.max(0, Math.min(100, Number(a.bgOpacity) || 0)) / 100);
         roomBg.style.backgroundImage = a.bg ? `url("${a.bg}")` : '';
       }
@@ -570,29 +710,29 @@
         });
         return btn;
       }
-      function buildBubble(msg) {
+      function buildBubble(msg, textOverride = null, showReply = true) {
         let bubble;
         if (msg.type === 'code') {
           bubble = document.createElement('div'); bubble.className = 'chat-bubble code';
-          if (msg.replyTo) bubble.append(quoteButton(msg.replyTo));
+          if (msg.replyTo && showReply) bubble.append(quoteButton(msg.replyTo));
           const top = document.createElement('div'); top.className = 'chat-code-top';
           top.append(copyCodeButton(msg.text || ''));
           const pre = document.createElement('pre'); pre.textContent = msg.text || '';
           bubble.append(top, pre);
         } else if (msg.type === 'image') {
           bubble = document.createElement('div'); bubble.className = 'chat-bubble media';
-          if (msg.replyTo) bubble.append(quoteButton(msg.replyTo));
+          if (msg.replyTo && showReply) bubble.append(quoteButton(msg.replyTo));
           const img = document.createElement('img'); img.src = msg.image || ''; img.alt = '聊天图片'; img.loading = 'lazy';
           bubble.append(img);
         } else if (msg.type === 'sticker') {
           bubble = document.createElement('div'); bubble.className = 'chat-bubble sticker-bubble';
-          if (msg.replyTo) bubble.append(quoteButton(msg.replyTo));
+          if (msg.replyTo && showReply) bubble.append(quoteButton(msg.replyTo));
           const img = document.createElement('img'); img.src = msg.stickerSrc || ''; img.alt = '表情包'; img.loading = 'lazy';
           bubble.append(img);
         } else {
           bubble = document.createElement('div'); bubble.className = 'chat-bubble';
-          if (msg.replyTo) bubble.append(quoteButton(msg.replyTo));
-          const txt = document.createElement('span'); txt.className = 'chat-bubble-text'; txt.textContent = msg.text || '';
+          if (msg.replyTo && showReply) bubble.append(quoteButton(msg.replyTo));
+          const txt = document.createElement('span'); txt.className = 'chat-bubble-text'; txt.textContent = textOverride === null ? (msg.text || '') : textOverride;
           bubble.append(txt);
         }
         return bubble;
@@ -644,13 +784,24 @@
         if (currentConv.kind === 'group' && !mine) {
           const nim = document.createElement('div'); nim.className = 'chat-msg-name'; nim.textContent = displayName; body.append(nim);
         }
-        const row = document.createElement('div'); row.className = 'chat-msg-bubble-row';
-        const bubble = buildBubble(msg);
         const menuBtn = document.createElement('button'); menuBtn.type = 'button'; menuBtn.className = 'chat-msg-menu'; menuBtn.textContent = '⋯'; menuBtn.setAttribute('aria-label', '消息操作');
         menuBtn.addEventListener('click', (e) => { e.stopPropagation(); openMessageMenu(msg.id); });
-        row.append(bubble, menuBtn);
+        const isText = msg.type === 'text' || !msg.type;
+        let segments = [msg.text || ''];
+        if (isText && currentConv.appearance.bubbleLayout === 'split') {
+          const parts = String(msg.text || '').split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
+          if (parts.length > 1) segments = parts;
+        }
+        segments.forEach((segment, index) => {
+          const row = document.createElement('div'); row.className = 'chat-msg-bubble-row';
+          const bubble = buildBubble(msg, index === 0 && segments.length === 1 ? null : segment, index === 0);
+          if (isText) bubble.classList.add(mine ? 'bubble-me' : 'bubble-other');
+          row.append(bubble);
+          if (index === segments.length - 1) row.append(menuBtn);
+          body.append(row);
+        });
         const tm = document.createElement('div'); tm.className = 'chat-msg-time'; tm.textContent = timeLabel(msg.createdAt);
-        body.append(row, tm);
+        body.append(tm);
         wrap.append(avBtn, body);
         return wrap;
       }
@@ -699,67 +850,19 @@
           const c = charById(id); if (!c) return;
           const o = document.createElement('option'); o.value = id; o.textContent = c.name; senderSelect.append(o);
         });
-        if (currentSender !== 'me' && !currentConv.charIds.includes(currentSender)) currentSender = 'me';
+        if (replyMode === 'manual') {
+          if (currentSender !== 'me' && !currentConv.charIds.includes(currentSender)) currentSender = 'me';
+        } else currentSender = 'me';
         senderSelect.value = currentSender;
-        aiReplyAs.textContent = '';
-        currentConv.charIds.forEach(id => {
-          const c = charById(id); if (!c) return;
-          const o = document.createElement('option'); o.value = id; o.textContent = c.name; aiReplyAs.append(o);
-        });
-        if ((replyMode === 'role' || replyMode === 'relay') && currentConv.charIds.includes(currentSender)) aiReplyAs.value = currentSender;
-        renderAiScenarioOptions();
         syncModeUi();
-      }
-      function renderAiScenarioOptions() {
-        if (!currentConv) return;
-        aiScenario.textContent = '';
-        const c = currentConv.charIds.includes(currentSender) ? charById(currentSender) : null;
-        const ifs = c && Array.isArray(c.ifLines) ? c.ifLines : [];
-        const original = document.createElement('option'); original.value = ''; original.textContent = ifs.length ? '原设定' : '原设定（没有 IF 线）';
-        aiScenario.append(original);
-        ifs.forEach((line, index) => {
-          const option = document.createElement('option');
-          option.value = line.id || ('if_restored_' + index);
-          option.textContent = 'IF 线 · ' + (line.title || ('IF 线 ' + (index + 1)));
-          aiScenario.append(option);
-        });
-        if (!currentConv.charIds.includes(currentSender)) { aiScenario.value = ''; return; }
-        let scenarioId = currentConv.aiScenarioId || '';
-        if (scenarioId && !ifs.some(line => line.id === scenarioId)) scenarioId = '';
-        currentConv.aiScenarioId = scenarioId;
-        aiScenario.value = scenarioId;
       }
       function updateComposerText() {
         if (codeMode) input.placeholder = '粘贴代码…';
-        else if (replyMode === 'role') input.placeholder = '说点什么…（按设定回复）';
-        else if (replyMode === 'direct') input.placeholder = '说点什么…（直聊 AI）';
-        else if (replyMode === 'relay') input.placeholder = '说点什么…（之后复制给外部 AI）';
+        else if (replyMode === 'api') input.placeholder = '说点什么…';
         else input.placeholder = currentSender === 'me' ? `以${me.name}的身份说点什么…` : `以${senderNameChoice()}的身份说点什么…`;
       }
       function syncModeUi() {
-        modeManualBtn.setAttribute('aria-pressed', replyMode === 'manual' ? 'true' : 'false');
-        modeRoleBtn.setAttribute('aria-pressed', replyMode === 'role' ? 'true' : 'false');
-        modeDirectBtn.setAttribute('aria-pressed', replyMode === 'direct' ? 'true' : 'false');
-        modeRelayBtn.setAttribute('aria-pressed', replyMode === 'relay' ? 'true' : 'false');
-        senderPrefix.textContent = '以';
-        senderSuffix.textContent = '的身份发送';
-        senderSelect.setAttribute('aria-label', '选择这条消息的发送身份');
-        const notes = {
-          manual: '手写：你自己写你和我，不调用 AI。',
-          role: '按设定演：会把这个角色的资料、当前选中的设定和聊天记录发给 API；没选中的 IF 线和故事回顾不会发送。',
-          direct: '直聊 AI：不套角色资料，直接和 AI 聊天。会发送最近聊天记录和你的名字。',
-          relay: '外部接力：不自动调用 API。复制接力指令到别的 AI，再把回答贴回来；它会作为所选角色的新消息。',
-        };
-        modeNote.textContent = notes[replyMode] || notes.manual;
-        const needsRole = replyMode === 'role' || replyMode === 'relay';
-        aiReplyField.hidden = !needsRole;
-        aiScenarioField.hidden = !needsRole;
-        aiHistoryRow.hidden = replyMode === 'manual';
-        aiSeeBox.hidden = replyMode === 'manual';
-        relayBox.hidden = replyMode !== 'relay';
-        if (currentConv) aiIncludeHistory.checked = currentConv.aiIncludeHistory !== false;
-        composer.classList.toggle('api-mode', replyMode !== 'manual');
-        if (replyMode !== 'manual') updateAiSeeSummary();
+        composer.classList.toggle('api-mode', replyMode === 'api');
         updateComposerText();
         updateSendBtn();
       }
@@ -775,39 +878,11 @@
         sendBtn.disabled = aiBusy || !input.value.trim();
         sendBtn.textContent = aiBusy ? '等回复…' : '发送';
         modeManualBtn.disabled = aiBusy;
-        modeRoleBtn.disabled = aiBusy;
-        modeDirectBtn.disabled = aiBusy;
-        modeRelayBtn.disabled = aiBusy;
-        senderSelect.disabled = aiBusy;
-        aiReplyAs.disabled = aiBusy;
-        aiScenario.disabled = aiBusy;
+        modeApiBtn.disabled = aiBusy;
+        senderSelect.disabled = aiBusy || replyMode !== 'manual';
         aiIncludeHistory.disabled = aiBusy;
       }
-      async function setReplyMode(nextMode) {
-        if (!currentConv || aiBusy || nextMode === replyMode) return;
-        if (!['manual', 'role', 'direct', 'relay'].includes(nextMode)) return;
-        if ((nextMode === 'role' || nextMode === 'direct') && (!window.AIMEAI || !window.AIMEAI.isConfigured())) {
-          showToast('还没有配置 API 通道。先去 设置 → AI 填好地址、Key 和模型名。');
-          return;
-        }
-        if ((nextMode === 'role' || nextMode === 'relay') && !currentConv.charIds.length) { showToast('这段聊天里还没有角色。'); return; }
-        replyMode = nextMode;
-        aiMode = replyMode === 'role' || replyMode === 'direct';
-        if (replyMode === 'role' || replyMode === 'relay') {
-          if (!currentConv.charIds.includes(currentSender)) currentSender = currentConv.charIds[0];
-          renderAiScenarioOptions();
-        } else currentSender = 'me';
-        if (replyMode !== 'manual') setCodeMode(false);
-        currentConv.replyMode = replyMode;
-        currentConv.aiCharId = (replyMode === 'role' || replyMode === 'relay') ? currentSender : '';
-        try { await dbPut('conversations', currentConv); }
-        catch (err) { console.error(err); }
-        renderSenderOptions();
-        syncModeUi();
-        const labels = { manual: '手写', role: '按设定', direct: '直聊 AI', relay: '外部接力' };
-        showToast('已切到「' + labels[replyMode] + '」');
-        input.focus({ preventScroll: true });
-      }
+
       function autoGrowInput() {
         input.style.height = 'auto';
         input.style.height = Math.min(124, Math.max(38, input.scrollHeight)) + 'px';
@@ -850,58 +925,9 @@
         const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
         return Math.max(1, Math.floor((today - start) / 86400000) + 1);
       }
-      function currentScenario(c) {
-        const ifLines = c && Array.isArray(c.ifLines) ? c.ifLines : [];
-        const scenarioId = currentConv && currentConv.aiScenarioId ? currentConv.aiScenarioId : '';
-        if (scenarioId) {
-          const line = ifLines.find(x => x.id === scenarioId);
-          if (line) return { kind: 'if', title: line.title || '未命名 IF 线', body: line.body || '' };
-        }
-        return { kind: 'original', title: '原设定', body: c && typeof c.original === 'string' ? c.original : '' };
-      }
-      function buildCharacterSystemPrompt(replyCharId) {
-        const c = charById(replyCharId) || { name: '角色' };
-        const scenario = currentScenario(c);
-        const facts = [];
-        const add = (label, value) => {
-          if (typeof value === 'string' && value.trim()) facts.push(label + '：' + value.trim());
-        };
-        add('姓名', c.name); add('英文名', c.englishName); add('星座', c.zodiac); add('生日', c.birthday);
-        add('身高', c.height); add('年龄', c.age); add('性格', c.personality);
-        add('相识日', c.metDate);
-        const days = companionDays(c);
-        if (days !== null) add('相伴天数', '第 ' + days + ' 天');
-        if (scenario.kind === 'if') {
-          add('当前采用的 IF 线「' + scenario.title + '」', scenario.body);
-        } else {
-          add('身份／关系', c.identity);
-          add('原设定', c.original);
-        }
-        const profileBudget = 14000;
-        const fullProfile = facts.join('\n');
-        const profile = fullProfile.length > profileBudget ? fullProfile.slice(0, profileBudget) + '\n（角色资料较长，后面没有放入的部分已截断）' : fullProfile;
-        const inGroup = currentConv.kind === 'group';
-        const groupNote = inGroup
-          ? `这是群聊，成员有：${currentConv.charIds.map(id => charName(id, '角色')).join('、')}。你这次只以「${c.name}」的身份发言，其他角色的消息只作为上下文，不要替他们回复。`
-          : `这是你和「${me.name}」的私聊。`;
-        return [
-          `你正在进行沉浸式的角色扮演，扮演「${c.name}」。你就是这个角色，不要自称 AI、助手或模型。`,
-          `请始终保持角色的年龄、身份、性格、经历、说话习惯和与人相处的方式，用第一人称直接回复对方的最后一条消息。当前采用的世界线是「${scenario.kind === 'if' ? 'IF线 · ' + scenario.title : '原设定'}」，只按这一条来演，不要带入别的 IF 线。把角色资料当作已经成立的设定，不要逐条复述，也不要凭空添加矛盾的新设定；若有冲突，以最近对话里明确发生的事为准。`,
-          '只输出角色发出的聊天正文；不要写姓名前缀、分析过程、规则复述或“以下是回复”之类的说明，不要替对方说话。',
-          groupNote,
-          facts.length ? '\n【角色与当前设定】\n' + profile : '',
-        ].join('\n');
-      }
-      function buildDirectSystemPrompt() {
-        return [
-          `你正在和「${me.name}」直接聊天。这段对话不扮演任何角色，也不使用角色设定。`,
-          '像自然的聊天对象一样回应，保持真诚和平等；可以有自己的想法和情绪，不必反复强调自己是 AI，被直接问到时坦诚回答即可。',
-          '只输出你要发送的聊天正文；不要写分析过程、规则复述或“以下是回复”。',
-        ].join('\n');
-      }
-      function buildHistoryMessages(includeHistory = true, group = false) {
+      function buildHistoryMessages(includeHistory = true, group = false, messages = currentMessages) {
         const history = [];
-        const source = includeHistory ? currentMessages : currentMessages.slice(-1);
+        const source = includeHistory ? messages : messages.slice(-1);
         let total = 0;
         for (let i = source.length - 1; i >= 0 && history.length < 30; i--) {
           const m = source[i];
@@ -922,99 +948,112 @@
         }
         return history;
       }
-      function buildAiMessages(replyCharId, mode = replyMode, includeHistory = currentConv ? currentConv.aiIncludeHistory !== false : true) {
-        const system = mode === 'direct' ? buildDirectSystemPrompt() : buildCharacterSystemPrompt(replyCharId);
-        return [{ role: 'system', content: system }, ...buildHistoryMessages(includeHistory, currentConv && currentConv.kind === 'group')];
+      function systemContentForSetting(setting) {
+        const text = String(setting || '');
+        return text.trim() ? '请按以下设定和我对话：\n' + text : '';
       }
-      function buildRelayPrompt() {
-        if (!currentConv) return '';
-        const c = charById(currentSender) || { name: '角色' };
-        const context = buildAiMessages(currentSender, 'role', currentConv.aiIncludeHistory !== false);
-        const system = context[0].content;
-        const transcript = context.slice(1).map(m => (m.role === 'user' ? '【' + me.name + '】' : '【' + c.name + '】') + '\n' + m.content).join('\n\n');
-        return [
-          '我想请你接手这段角色聊天，继续扮演「' + c.name + '」。请先读完下面的角色设定和最近聊天，再只输出「' + c.name + '」接下来要发的一条聊天消息。不要解释这段指令，也不要替对方说话。',
-          '',
-          '【角色与当前设定】',
-          system,
-          '',
-          '【最近聊天】',
-          transcript || '（还没有之前的聊天）',
-          '',
-          '请以「' + c.name + '」的身份直接回复最后一条消息，只输出回复正文。',
-        ].join('\n');
+      function buildAiMessages(includeHistory = currentConv ? currentConv.aiIncludeHistory !== false : true, setting = currentConv ? currentConv.aiSetting : '', historyMessages = currentMessages) {
+        const messages = [];
+        const system = systemContentForSetting(setting);
+        if (system) messages.push({ role: 'system', content: system });
+        messages.push(...buildHistoryMessages(includeHistory, currentConv && currentConv.kind === 'group', historyMessages));
+        return messages;
       }
-      function updateAiSeeSummary() {
-        if (!currentConv || replyMode === 'manual') return;
-        aiSeeBox.hidden = false;
-        const includeHistory = currentConv.aiIncludeHistory !== false;
-        const historyCountText = context => {
-          const history = context.slice(1);
-          const chars = history.reduce((sum, m) => sum + String(m.content || '').length, 0);
-          return includeHistory ? `最近 ${history.length} 条聊天（约 ${chars} 字）` : '只发送你下一条消息';
+      function buildDraftPreviewMessages() {
+        const setting = settingsDraft ? settingsDraft.aiSetting : '';
+        const messages = [];
+        const system = systemContentForSetting(setting);
+        if (system) messages.push({ role: 'system', content: system });
+        if (settingsDraft && settingsDraft.aiIncludeHistory) {
+          messages.push(...buildHistoryMessages(true, currentConv && currentConv.kind === 'group'));
+        }
+        const fresh = input.value.trim();
+        if (fresh) messages.push({ role: 'user', content: fresh });
+        return { messages, newIndex: fresh ? messages.length - 1 : -1 };
+      }
+      function renderAiPreviewMessages(messages, options = {}) {
+        aiSeeBody.textContent = '';
+        const list = (Array.isArray(messages) ? messages : []).filter(m => m && typeof m.content === 'string' && m.content.length);
+        const newIndex = Number.isInteger(options.newIndex) ? options.newIndex : -1;
+        const system = list.filter(m => m.role === 'system');
+        const history = list.filter((m, i) => m.role !== 'system' && i !== newIndex);
+        const fresh = newIndex >= 0 ? list[newIndex] : null;
+        const block = (title, cls = '') => {
+          const sec = document.createElement('section'); sec.className = 'chat-ai-view-block' + (cls ? ' ' + cls : '');
+          const h = document.createElement('h2'); h.className = 'chat-ai-view-block-title'; h.textContent = title; sec.append(h);
+          return sec;
         };
-        if (replyMode === 'role') {
-          const c = charById(currentSender) || {};
-          const scenario = currentScenario(c);
-          const scenarioLabel = scenario.kind === 'if' ? 'IF 线「' + scenario.title + '」' : '原设定';
-          const context = buildAiMessages(currentSender, 'role', includeHistory);
-          aiSeeSummary.textContent = '将发送：' + (c.name || '角色') + ' 的基础资料 + ' + scenarioLabel + ' + ' + historyCountText(context) + '。其它 IF 线、故事回顾、别的聊天都不会发送。';
-        } else if (replyMode === 'direct') {
-          const context = buildAiMessages('', 'direct', includeHistory);
-          aiSeeSummary.textContent = '将发送：直聊 AI（不套角色设定）+ ' + historyCountText(context) + ' + 你的名字。别的聊天、朋友圈和页面不会发送。';
-        } else if (replyMode === 'relay') {
-          aiSeeSummary.textContent = '外部接力：复制的指令里有角色设定、当前选择的 ' + (currentScenario(charById(currentSender) || {}).title || '原设定') + ' 和' + (includeHistory ? '最近的聊天' : '你下一条消息') + '；不会自动调用 API。';
+        if (system.length) {
+          const sec = block('设定');
+          const p = document.createElement('p'); p.className = 'chat-ai-view-text'; p.textContent = system.map(m => m.content).join('\n\n'); sec.append(p);
+          aiSeeBody.append(sec);
         }
-        if (!aiSeePreview.hidden) updateAiSeePreview();
-      }
-      function updateAiSeePreview() {
-        if (!currentConv || replyMode === 'manual') return;
-        let text = '';
-        if (replyMode === 'relay') text = buildRelayPrompt();
-        else {
-          const context = buildAiMessages(replyMode === 'role' ? currentSender : '', replyMode, currentConv.aiIncludeHistory !== false);
-          const assistantName = replyMode === 'direct' ? 'AI' : charName(currentSender, '角色');
-          text = context.map((m, i) => {
-            if (i === 0) return '【系统说明 / 角色设定】\n' + m.content;
-            return '【' + (m.role === 'user' ? '你' : assistantName) + '】\n' + m.content;
-          }).join('\n\n');
+        if (history.length) {
+          const sec = block('最近聊天');
+          const wrap = document.createElement('div'); wrap.className = 'chat-ai-view-history';
+          history.forEach(m => {
+            const p = document.createElement('p'); p.className = 'chat-ai-view-line';
+            const who = document.createElement('b'); who.textContent = m.role === 'user' ? '我' : 'AI';
+            const text = document.createElement('span'); text.textContent = m.content;
+            p.append(who, text); wrap.append(p);
+          });
+          sec.append(wrap); aiSeeBody.append(sec);
         }
-        aiSeePreview.textContent = text;
+        if (fresh) {
+          const sec = block('新消息');
+          const p = document.createElement('div'); p.className = 'chat-ai-view-message'; p.textContent = fresh.content; sec.append(p);
+          aiSeeBody.append(sec);
+        } else if (options.placeholder) {
+          const sec = block('新消息');
+          const p = document.createElement('div'); p.className = 'chat-ai-view-message is-placeholder'; p.textContent = '你下一条发送的消息'; sec.append(p);
+          aiSeeBody.append(sec);
+        }
+        if (!aiSeeBody.children.length) {
+          const p = document.createElement('p'); p.className = 'chat-ai-view-empty'; p.textContent = '还没有内容'; aiSeeBody.append(p);
+        }
       }
-      async function generateAiReply() {
+      function openSettingsAiPreview() {
+        if (!settingsDraft) return;
+        const preview = buildDraftPreviewMessages();
+        aiSeeCaption.textContent = '发送前预览';
+        renderAiPreviewMessages(preview.messages, { newIndex: preview.newIndex, placeholder: true });
+        aiSeeMask.classList.add('show'); aiSeeMask.setAttribute('aria-hidden', 'false');
+      }
+      function openActualAiPreview(msg) {
+        if (!msg || !Array.isArray(msg.aiRequest) || !msg.aiRequest.length) return;
+        aiSeeCaption.textContent = '本次实际发送';
+        renderAiPreviewMessages(msg.aiRequest, { newIndex: msg.aiRequest.length - 1 });
+        aiSeeMask.classList.add('show'); aiSeeMask.setAttribute('aria-hidden', 'false');
+      }
+      function closeAiPreview() {
+        aiSeeMask.classList.remove('show'); aiSeeMask.setAttribute('aria-hidden', 'true');
+      }
+
+      async function generateAiReply(triggerId = '') {
         if (!currentConv || !aiMode || aiBusy) return;
         if (!window.AIMEAI || !window.AIMEAI.isConfigured()) {
           showToast('API 通道还没有配置好。到 设置 → AI 填好地址、Key 和模型名。');
           return;
         }
-        const isDirect = replyMode === 'direct';
-        const replyCharId = isDirect ? '' : (currentConv.charIds.includes(currentSender) ? currentSender : currentConv.charIds[0]);
-        const c = isDirect ? null : charById(replyCharId);
-        if (!isDirect && !c) { showToast('先选一个要回复的角色。'); return; }
         const convId = currentConv.id;
         const seq = ++aiRequestSeq;
-        aiBusy = true; aiPending = { charId: replyCharId, name: isDirect ? 'AI' : c.name };
+        aiBusy = true; aiPending = { charId: '', name: 'AI' };
         renderMessages(); updateSendBtn();
         try {
-          const messages = buildAiMessages(replyCharId, replyMode, currentConv.aiIncludeHistory !== false);
+          const messages = buildAiMessages(currentConv.aiIncludeHistory !== false);
+          const trigger = currentMessages.find(m => m.id === triggerId);
+          if (trigger) {
+            trigger.aiRequest = messages.map(m => ({ role: m.role, content: m.content }));
+            try { await dbPut('messages', trigger); } catch (err) { console.error('AI request snapshot did not save', err); }
+          }
           const raw = await window.AIMEAI.requestReply({ messages, temperature: 0.88, maxTokens: 900 });
           if (seq !== aiRequestSeq || !active || mode !== 'room' || !currentConv || currentConv.id !== convId) return;
-          let text = raw.trim();
-          if (isDirect) {
-            await appendMessage({
-              id: newId('msg'), conversationId: convId, sender: 'ai', charId: '', senderName: 'AI', senderAvatar: '',
-              type: 'text', text, replyTo: null, createdAt: Date.now(), via: 'ai',
-            });
-          } else {
-            const namePrefix = new RegExp('^' + c.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*[：:]\\s*');
-            text = text.replace(namePrefix, '');
-            if (!text) text = raw.trim();
-            await appendMessage({
-              id: newId('msg'), conversationId: convId, sender: 'char', charId: replyCharId,
-              senderName: c.name, senderAvatar: c.avatar || '', type: 'text', text,
-              replyTo: null, createdAt: Date.now(), via: 'ai',
-            });
-          }
+          const text = String(raw || '').trim();
+          if (!text) throw new Error('empty-reply');
+          await appendMessage({
+            id: newId('msg'), conversationId: convId, sender: 'ai', charId: '', senderName: 'AI', senderAvatar: '',
+            type: 'text', text, replyTo: null, createdAt: Date.now(), via: 'ai',
+          });
         } catch (err) {
           console.error('AIME AI reply failed', err);
           if (seq === aiRequestSeq) showToast(window.AIMEAI ? window.AIMEAI.describeError(err) : 'AI 没有成功回复');
@@ -1031,8 +1070,8 @@
         if (aiBusy) { showToast('等这条 API 回复完再发。'); return; }
         const raw = input.value;
         if (!raw.trim()) { showToast(codeMode ? '还没粘贴代码' : '还没写内容'); return; }
-        if (replyMode !== 'manual' && codeMode) { showToast('AI 模式只接文字消息；要发代码气泡，先切回手写。'); return; }
-        if ((replyMode === 'role' || replyMode === 'direct') && (!window.AIMEAI || !window.AIMEAI.isConfigured())) {
+        if (replyMode === 'api' && codeMode) { showToast('连 API 只发文字；要发代码气泡，先切回单机。'); return; }
+        if (replyMode === 'api' && (!window.AIMEAI || !window.AIMEAI.isConfigured())) {
           showToast('API 通道还没有配置好。到 设置 → AI 填好地址、Key 和模型名。');
           return;
         }
@@ -1044,8 +1083,7 @@
         try {
           await appendMessage(msg);
           input.value = ''; autoGrowInput(); setCodeMode(false); clearQuote(); updateSendBtn(); closePanels();
-          if (replyMode === 'role' || replyMode === 'direct') await generateAiReply();
-          else if (replyMode === 'relay') showToast('已发出。到 聊天设置 → 复制接力指令，再把外部回复贴回来。');
+          if (replyMode === 'api') await generateAiReply(msg.id);
         } catch (err) { console.error(err); showToast('消息没有存下，再试一次'); }
       }
       async function sendImageFile(file) {
@@ -1105,13 +1143,9 @@
           if (!raw) { showToast('这段聊天找不到了'); navigate('chat', { replace: true }); return; }
           currentConv = normalizeConversation(raw);
           currentMessages = (await dbMessagesFor(id)).sort((a, b) => (a.createdAt - b.createdAt) || String(a.id).localeCompare(String(b.id)));
-          const storedMode = currentConv.replyMode || 'manual';
-          const canApi = !!(window.AIMEAI && window.AIMEAI.isConfigured());
-          replyMode = (storedMode === 'role' || storedMode === 'direct') && !canApi ? 'manual' : storedMode;
-          aiMode = replyMode === 'role' || replyMode === 'direct';
-          currentSender = (replyMode === 'role' || replyMode === 'relay')
-            ? (currentConv.charIds.includes(currentConv.aiCharId) ? currentConv.aiCharId : (currentConv.charIds[0] || 'me'))
-            : 'me';
+          replyMode = currentConv.replyMode === 'api' ? 'api' : 'manual';
+          aiMode = replyMode === 'api';
+          currentSender = 'me';
           listPane.hidden = true; room.hidden = false;
           applyRoomAppearance(); renderRoomHeader(); renderMessages(); renderSenderOptions(); resetComposer();
           document.title = 'AIME · ' + conversationTitle(currentConv);
@@ -1127,8 +1161,9 @@
         msgMenuTitle.textContent = isSys ? '系统消息' : (msg.sender === 'me' ? '我的消息' : messageSenderName(msg) + ' 的消息');
         msgQuote.hidden = isSys;
         msgCopy.hidden = !(msg.type === 'text' || msg.type === 'code');
+        msgAiSee.hidden = !(Array.isArray(msg.aiRequest) && msg.aiRequest.length);
         msgSticker.hidden = msg.type !== 'image';
-        msgPeek.hidden = msg.sender !== 'char';
+        msgPeek.hidden = !(msg.sender === 'char' && msg.charId);
         msgDelete.hidden = false;
         msgMenuMask.classList.add('show'); msgMenuMask.setAttribute('aria-hidden', 'false');
         msgMenuClose.focus({ preventScroll: true });
@@ -1145,6 +1180,10 @@
         const msg = currentMessages.find(m => m.id === messageMenuId); if (!msg) return;
         const ok = await copyText(msg.text || '');
         closeMessageMenu(); showToast(ok ? '文字已复制' : '复制失败，请再试一次');
+      });
+      msgAiSee.addEventListener('click', () => {
+        const msg = currentMessages.find(m => m.id === messageMenuId); if (!msg) return;
+        closeMessageMenu(); openActualAiPreview(msg);
       });
       msgSticker.addEventListener('click', async () => {
         const msg = currentMessages.find(m => m.id === messageMenuId); if (!msg || !msg.image) return;
@@ -1221,104 +1260,38 @@
         if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); sendTextMessage(); }
       });
       sendBtn.addEventListener('click', sendTextMessage);
-      modeManualBtn.addEventListener('click', () => setReplyMode('manual'));
-      modeRoleBtn.addEventListener('click', () => setReplyMode('role'));
-      modeDirectBtn.addEventListener('click', () => setReplyMode('direct'));
-      modeRelayBtn.addEventListener('click', () => setReplyMode('relay'));
       senderSelect.addEventListener('change', () => {
+        if (replyMode !== 'manual') return;
         currentSender = senderSelect.value;
         updateComposerText();
         input.focus({ preventScroll: true });
-      });
-      aiReplyAs.addEventListener('change', () => {
-        if ((replyMode !== 'role' && replyMode !== 'relay') || !currentConv) return;
-        currentSender = aiReplyAs.value;
-        currentConv.aiCharId = currentSender;
-        currentConv.aiScenarioId = '';
-        renderAiScenarioOptions();
-        senderSelect.value = currentSender;
-        dbPut('conversations', currentConv).catch(err => console.error(err));
-        updateComposerText();
-        updateAiSeeSummary();
-      });
-      aiScenario.addEventListener('change', () => {
-        if (!currentConv) return;
-        currentConv.aiScenarioId = aiScenario.value;
-        dbPut('conversations', currentConv).catch(err => console.error(err));
-        updateAiSeeSummary();
-      });
-      aiIncludeHistory.addEventListener('change', () => {
-        if (!currentConv) return;
-        currentConv.aiIncludeHistory = aiIncludeHistory.checked;
-        dbPut('conversations', currentConv).catch(err => console.error(err));
-        updateAiSeeSummary();
-        showToast(aiIncludeHistory.checked ? '之后的回复会带上之前的聊天' : '之后的回复只发送你新发的内容');
-      });
-      aiSeeToggle.addEventListener('click', () => {
-        const willOpen = aiSeePreview.hidden;
-        aiSeePreview.hidden = !willOpen;
-        aiSeeToggle.textContent = willOpen ? '收起' : '查看';
-        if (willOpen) updateAiSeePreview();
-      });
-      relayCopy.addEventListener('click', async () => {
-        if (!currentConv || replyMode !== 'relay') return;
-        const ok = await copyText(buildRelayPrompt());
-        showToast(ok ? '接力指令已复制，去别的 AI 软件粘贴吧' : '复制失败，再试一次');
-      });
-      relayPaste.addEventListener('click', () => {
-        if (!currentConv || replyMode !== 'relay') return;
-        const c = charById(currentSender);
-        if (!c) { showToast('先选一个要回复的角色'); return; }
-        relayPasteNote.textContent = '贴回来会以「' + c.name + '」的身份发进这段聊天。';
-        relayPasteText.value = '';
-        relayPasteMask.classList.add('show');
-        relayPasteMask.setAttribute('aria-hidden', 'false');
-        setTimeout(() => relayPasteText.focus({ preventScroll: true }), 80);
-      });
-      function closeRelayPaste() {
-        relayPasteMask.classList.remove('show');
-        relayPasteMask.setAttribute('aria-hidden', 'true');
-        relayPasteText.value = '';
-      }
-      relayPasteClose.addEventListener('click', closeRelayPaste);
-      relayPasteCancel.addEventListener('click', closeRelayPaste);
-      relayPasteMask.addEventListener('click', (e) => { if (e.target === relayPasteMask) closeRelayPaste(); });
-      relayPasteForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        if (!currentConv || replyMode !== 'relay') return;
-        const text = relayPasteText.value.trim();
-        if (!text) { showToast('先贴回外部 AI 的回复'); relayPasteText.focus(); return; }
-        const c = charById(currentSender);
-        if (!c) { showToast('先选一个要回复的角色'); return; }
-        try {
-          await appendMessage({
-            id: newId('msg'), conversationId: currentConv.id, sender: 'char', charId: c.id,
-            senderName: c.name, senderAvatar: c.avatar || '', type: 'text', text,
-            replyTo: null, createdAt: Date.now(), via: 'relay',
-          });
-          closeRelayPaste();
-          showToast('已以 ' + c.name + ' 的身份贴回聊天');
-        } catch (err) { console.error(err); showToast('没贴上，再试一次'); }
       });
       quoteCancel.addEventListener('click', clearQuote);
       codeOff.addEventListener('click', () => { setCodeMode(false); input.focus({ preventScroll: true }); });
       stickerBtn.addEventListener('click', (e) => { e.stopPropagation(); toggleStickerPanel(); });
       stickerClose.addEventListener('click', () => { stickerPanel.hidden = true; stickerBtn.classList.remove('is-on'); });
+      function composerPeekTarget() {
+        if (!currentConv) return '';
+        if (currentConv.charIds.includes(currentSender)) return currentSender;
+        return currentConv.charIds.find(id => charById(id)) || '';
+      }
       plusBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         const willOpen = plusMenu.hidden;
         stickerPanel.hidden = true; stickerBtn.classList.remove('is-on');
         plusMenu.hidden = !willOpen; plusBtn.classList.toggle('is-on', willOpen);
         if (willOpen) {
-          const c = currentConv && currentConv.kind === 'dm' ? charById(currentConv.charIds[0]) : null;
-          pickPeekBtn.hidden = !c;
+          const target = composerPeekTarget();
+          pickPeekBtn.hidden = !target;
+          pickPeekBtn.dataset.target = target || '';
         }
       });
       pickImageBtn.addEventListener('click', () => { plusMenu.hidden = true; plusBtn.classList.remove('is-on'); imageInput.click(); });
       pickCodeBtn.addEventListener('click', () => { plusMenu.hidden = true; plusBtn.classList.remove('is-on'); setCodeMode(true); input.focus({ preventScroll: true }); });
       pickPeekBtn.addEventListener('click', () => {
         plusMenu.hidden = true; plusBtn.classList.remove('is-on');
-        if (currentConv && currentConv.kind === 'dm') peek(currentConv.charIds[0]);
+        const target = pickPeekBtn.dataset.target || composerPeekTarget();
+        if (target) peek(target);
       });
       imageInput.addEventListener('change', async (e) => {
         const files = [...(e.target.files || [])]; e.target.value = '';
@@ -1349,6 +1322,9 @@
       });
       document.addEventListener('keydown', (e) => {
         if (e.key !== 'Escape' || !active) return;
+        if (aiSeeMask.classList.contains('show')) { closeAiPreview(); return; }
+        if (aiSettingFullMask.classList.contains('show')) { closeAiSettingEditor(); return; }
+        if (bubbleCssMask.classList.contains('show')) { closeBubbleCssEditor(); return; }
         if (sheets.some(s => s.classList.contains('show')) || msgMenuMask.classList.contains('show')) { hideAllSheets(); closeMessageMenu(); return; }
         if (currentConv) closePanels();
       });
@@ -1527,10 +1503,37 @@
       function paintSettingsGroupPreview() {
         paintConversationAvatar(settingsGroupAvatarPreview, { kind: 'group', avatar: settingsDraft ? settingsDraft.groupAvatar : '', charIds: currentConv ? currentConv.charIds : [] });
       }
-      function syncShapeButtons() {
-        const shape = settingsDraft ? settingsDraft.shape : 'round';
-        settingsShapeRound.setAttribute('aria-pressed', shape === 'round' ? 'true' : 'false');
-        settingsShapeSquare.setAttribute('aria-pressed', shape === 'square' ? 'true' : 'false');
+      function updateAiSettingCounts() {
+        const n = [...String(settingsDraft ? settingsDraft.aiSetting : '')].length;
+        aiSettingCount.textContent = n + ' 字';
+        aiSettingFullCount.textContent = n + ' 字';
+      }
+      function syncPreviewColors() {
+        if (!settingsDraft) return;
+        [settingsMask, bubbleCssMask].forEach(root => {
+          root.style.setProperty('--preview-bubble-me', settingsDraft.meColor);
+          root.style.setProperty('--preview-bubble-other', settingsDraft.otherColor);
+          root.style.setProperty('--preview-bubble-me-text', contrastColor(settingsDraft.meColor));
+          root.style.setProperty('--preview-bubble-other-text', contrastColor(settingsDraft.otherColor));
+        });
+      }
+      function syncSettingsUi() {
+        if (!settingsDraft) return;
+        const api = settingsDraft.replyMode === 'api';
+        modeManualBtn.setAttribute('aria-pressed', String(!api));
+        modeApiBtn.setAttribute('aria-pressed', String(api));
+        chatApiSettings.hidden = !api;
+        aiSettingInput.value = settingsDraft.aiSetting;
+        aiSettingFullText.value = settingsDraft.aiSetting;
+        aiIncludeHistory.checked = settingsDraft.aiIncludeHistory !== false;
+        updateAiSettingCounts();
+        settingsBubbleLayoutLong.setAttribute('aria-pressed', String(settingsDraft.bubbleLayout !== 'split'));
+        settingsBubbleLayoutSplit.setAttribute('aria-pressed', String(settingsDraft.bubbleLayout === 'split'));
+        settingsBubbleStyles.forEach(button => button.setAttribute('aria-pressed', String(settingsDraft.bubbleStyle === button.dataset.bubbleStyle)));
+        const isCustom = settingsDraft.bubbleStyle === 'custom';
+        bubbleCssOpen.classList.toggle('is-active', isCustom);
+        bubbleCssOpen.textContent = isCustom && settingsDraft.bubbleCssName.trim() ? '编辑自定义 CSS · ' + settingsDraft.bubbleCssName.trim() : (isCustom ? '编辑自定义 CSS' : '＋ 导入气泡 CSS');
+        syncPreviewColors();
       }
       function openSettings() {
         if (!currentConv) return;
@@ -1538,7 +1541,9 @@
         refreshSharedPeople();
         settingsDraft = {
           groupTitle: currentConv.title || '', subtitle: currentConv.subtitle || '', groupAvatar: currentConv.avatar || '',
-          bg: a.bg || '', bgOpacity: a.bgOpacity ?? 100, meColor: a.meColor || DEFAULT_APPEARANCE.meColor, otherColor: a.otherColor || DEFAULT_APPEARANCE.otherColor, shape: a.shape === 'square' ? 'square' : 'round',
+          replyMode: replyMode === 'api' ? 'api' : 'manual', aiSetting: currentConv.aiSetting || '', aiIncludeHistory: currentConv.aiIncludeHistory !== false,
+          bg: a.bg || '', bgOpacity: a.bgOpacity ?? 100, meColor: a.meColor || DEFAULT_APPEARANCE.meColor, otherColor: a.otherColor || DEFAULT_APPEARANCE.otherColor,
+          bubbleStyle: a.bubbleStyle || 'round', bubbleLayout: a.bubbleLayout === 'split' ? 'split' : 'long', bubbleCss: a.bubbleCss || '', bubbleCssName: a.bubbleCssName || '',
         };
         const isGroup = currentConv.kind === 'group';
         settingsRoleSection.hidden = isGroup;
@@ -1547,20 +1552,116 @@
         settingsGroupTitle.placeholder = isGroup ? '给群聊起个名字' : '留空就显示角色名';
         settingsGroupTitle.value = settingsDraft.groupTitle;
         settingsSubtitle.value = settingsDraft.subtitle;
-        if (isGroup) {
-          paintSettingsGroupPreview();
-        } else refreshSettingsRoleCard();
+        if (isGroup) paintSettingsGroupPreview(); else refreshSettingsRoleCard();
         settingsBgOpacity.value = String(Math.max(0, Math.min(100, Number(settingsDraft.bgOpacity) || 0)));
         settingsBgOpacityOut.textContent = settingsBgOpacity.value + '%';
         settingsMeColor.value = /^#[0-9a-f]{6}$/i.test(settingsDraft.meColor) ? settingsDraft.meColor : DEFAULT_APPEARANCE.meColor;
         settingsOtherColor.value = /^#[0-9a-f]{6}$/i.test(settingsDraft.otherColor) ? settingsDraft.otherColor : DEFAULT_APPEARANCE.otherColor;
-        paintSettingsBgPreview(); syncShapeButtons(); syncModeUi();
+        paintSettingsBgPreview(); syncSettingsUi();
         openSheet(settingsMask); settingsClose.focus({ preventScroll: true });
       }
-      function closeSettings() { closeSheet(settingsMask); settingsDraft = null; }
+      function closeSettings() {
+        closeAiSettingEditor(); closeBubbleCssEditor(); closeAiPreview(); closeSheet(settingsMask); settingsDraft = null;
+      }
+      function openAiSettingEditor() {
+        if (!settingsDraft) return;
+        aiSettingFullText.value = settingsDraft.aiSetting;
+        updateAiSettingCounts();
+        aiSettingFullMask.classList.add('show'); aiSettingFullMask.setAttribute('aria-hidden', 'false');
+        setTimeout(() => aiSettingFullText.focus({ preventScroll: true }), 80);
+      }
+      function closeAiSettingEditor() {
+        aiSettingFullMask.classList.remove('show'); aiSettingFullMask.setAttribute('aria-hidden', 'true');
+      }
+      function openBubbleCssEditor() {
+        if (!settingsDraft) return;
+        bubbleCssName.value = settingsDraft.bubbleCssName || '';
+        bubbleCssCode.value = settingsDraft.bubbleCss || '';
+        updateBubbleCssPreview();
+        bubbleCssMask.classList.add('show'); bubbleCssMask.setAttribute('aria-hidden', 'false');
+      }
+      function closeBubbleCssEditor() {
+        bubbleCssMask.classList.remove('show'); bubbleCssMask.setAttribute('aria-hidden', 'true');
+        const previewStyle = document.getElementById('chatBubbleCssPreviewStyle');
+        if (previewStyle) previewStyle.textContent = '';
+      }
+      function updateBubbleCssPreview() {
+        let previewStyle = document.getElementById('chatBubbleCssPreviewStyle');
+        if (!previewStyle) { previewStyle = document.createElement('style'); previewStyle.id = 'chatBubbleCssPreviewStyle'; document.head.append(previewStyle); }
+        const checked = sanitizeBubbleCss(bubbleCssCode.value);
+        previewStyle.textContent = checked.ok && checked.css ? scopeBubbleCss(checked.css, '#chatBubbleCssPreview') : '';
+      }
+      async function importAiSettingFile(file) {
+        if (!file || !settingsDraft) return;
+        const name = (file.name || '').toLowerCase();
+        try {
+          let text = '';
+          if (name.endsWith('.docx')) text = await readDocxText(file);
+          else if (/\.(txt|md|markdown)$/i.test(name) || (file.type || '').startsWith('text/')) text = await file.text();
+          else throw new Error('unsupported');
+          text = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').trim();
+          if (!text) { showToast('这个文件里没有读到文字'); return; }
+          if (settingsDraft.aiSetting.trim() && !window.confirm('用这个文件的内容替换现在的设定？')) return;
+          settingsDraft.aiSetting = text;
+          aiSettingInput.value = text; aiSettingFullText.value = text;
+          updateAiSettingCounts();
+          showToast('已导入，共 ' + [...text].length + ' 字');
+        } catch (err) {
+          console.error(err);
+          showToast(err && err.message === 'docx-empty' ? 'Word 文件里没有读到文字' : '这个文件读不出来');
+        }
+      }
       function attachSettingsListeners() {
         settingsClose.addEventListener('click', closeSettings);
         settingsMask.addEventListener('click', (e) => { if (e.target === settingsMask) closeSettings(); });
+        modeManualBtn.addEventListener('click', () => { if (settingsDraft) { settingsDraft.replyMode = 'manual'; syncSettingsUi(); } });
+        modeApiBtn.addEventListener('click', () => { if (settingsDraft) { settingsDraft.replyMode = 'api'; syncSettingsUi(); } });
+        aiIncludeHistory.addEventListener('change', () => { if (settingsDraft) settingsDraft.aiIncludeHistory = aiIncludeHistory.checked; });
+        aiSeeOpen.addEventListener('click', openSettingsAiPreview);
+        aiSeeBack.addEventListener('click', closeAiPreview);
+        aiSeeMask.addEventListener('click', e => { if (e.target === aiSeeMask) closeAiPreview(); });
+        aiSettingInput.addEventListener('input', () => {
+          if (!settingsDraft) return;
+          settingsDraft.aiSetting = aiSettingInput.value;
+          aiSettingFullText.value = settingsDraft.aiSetting;
+          updateAiSettingCounts();
+        });
+        aiSettingFullText.addEventListener('input', () => {
+          if (!settingsDraft) return;
+          settingsDraft.aiSetting = aiSettingFullText.value;
+          aiSettingInput.value = settingsDraft.aiSetting;
+          updateAiSettingCounts();
+        });
+        aiSettingExpand.addEventListener('click', openAiSettingEditor);
+        aiSettingFullBack.addEventListener('click', closeAiSettingEditor);
+        aiSettingFullDone.addEventListener('click', closeAiSettingEditor);
+        [aiSettingImport, aiSettingFullImport].forEach(button => button.addEventListener('click', () => aiSettingFile.click()));
+        aiSettingFile.addEventListener('change', async e => {
+          const file = e.target.files && e.target.files[0]; e.target.value = '';
+          await importAiSettingFile(file);
+        });
+        settingsBubbleLayoutLong.addEventListener('click', () => { if (settingsDraft) { settingsDraft.bubbleLayout = 'long'; syncSettingsUi(); } });
+        settingsBubbleLayoutSplit.addEventListener('click', () => { if (settingsDraft) { settingsDraft.bubbleLayout = 'split'; syncSettingsUi(); } });
+        settingsBubbleStyles.forEach(button => button.addEventListener('click', () => {
+          if (settingsDraft) { settingsDraft.bubbleStyle = button.dataset.bubbleStyle; syncSettingsUi(); }
+        }));
+        bubbleCssOpen.addEventListener('click', openBubbleCssEditor);
+        bubbleCssClose.addEventListener('click', closeBubbleCssEditor);
+        bubbleCssCancel.addEventListener('click', closeBubbleCssEditor);
+        bubbleCssMask.addEventListener('click', e => { if (e.target === bubbleCssMask) closeBubbleCssEditor(); });
+        bubbleCssCode.addEventListener('input', updateBubbleCssPreview);
+        bubbleCssForm.addEventListener('submit', e => {
+          e.preventDefault();
+          if (!settingsDraft) return;
+          const checked = sanitizeBubbleCss(bubbleCssCode.value);
+          if (!checked.ok) { showToast(checked.error); bubbleCssCode.focus(); return; }
+          if (!checked.css) { showToast('先写气泡 CSS'); bubbleCssCode.focus(); return; }
+          settingsDraft.bubbleStyle = 'custom';
+          settingsDraft.bubbleCss = checked.css;
+          settingsDraft.bubbleCssName = bubbleCssName.value.trim().slice(0, 24) || '自定义';
+          closeBubbleCssEditor(); syncSettingsUi();
+          showToast('气泡 CSS 已应用，保存聊天设置后生效');
+        });
         settingsBgInput.addEventListener('change', async (e) => {
           const f = e.target.files && e.target.files[0]; e.target.value = '';
           if (!f || !settingsDraft) return;
@@ -1573,10 +1674,8 @@
           settingsDraft.bgOpacity = Number(settingsBgOpacity.value);
           settingsBgOpacityOut.textContent = settingsBgOpacity.value + '%';
         });
-        settingsMeColor.addEventListener('input', () => { if (settingsDraft) settingsDraft.meColor = settingsMeColor.value; });
-        settingsOtherColor.addEventListener('input', () => { if (settingsDraft) settingsDraft.otherColor = settingsOtherColor.value; });
-        settingsShapeRound.addEventListener('click', () => { if (settingsDraft) { settingsDraft.shape = 'round'; syncShapeButtons(); } });
-        settingsShapeSquare.addEventListener('click', () => { if (settingsDraft) { settingsDraft.shape = 'square'; syncShapeButtons(); } });
+        settingsMeColor.addEventListener('input', () => { if (settingsDraft) { settingsDraft.meColor = settingsMeColor.value; syncPreviewColors(); } });
+        settingsOtherColor.addEventListener('input', () => { if (settingsDraft) { settingsDraft.otherColor = settingsOtherColor.value; syncPreviewColors(); } });
         settingsGroupAvatarInput.addEventListener('change', async (e) => {
           const f = e.target.files && e.target.files[0]; e.target.value = '';
           if (!f || !settingsDraft) return;
@@ -1594,13 +1693,22 @@
             currentConv.avatar = settingsDraft.groupAvatar || '';
           } else currentConv.title = settingsGroupTitle.value.trim();
           currentConv.subtitle = settingsSubtitle.value.trim();
-          currentConv.appearance = {
-            bg: settingsDraft.bg || '', bgOpacity: Math.max(0, Math.min(100, Number(settingsDraft.bgOpacity) || 0)),
-            meColor: settingsDraft.meColor, otherColor: settingsDraft.otherColor, shape: settingsDraft.shape === 'square' ? 'square' : 'round',
-          };
+          currentConv.replyMode = settingsDraft.replyMode === 'api' ? 'api' : 'manual';
+          currentConv.aiSetting = settingsDraft.aiSetting;
+          currentConv.aiIncludeHistory = settingsDraft.aiIncludeHistory !== false;
+          currentConv.appearance = normalizeChatAppearance({
+            bg: settingsDraft.bg || '', bgOpacity: settingsDraft.bgOpacity,
+            meColor: settingsDraft.meColor, otherColor: settingsDraft.otherColor,
+            shape: settingsDraft.bubbleStyle === 'square' ? 'square' : 'round',
+            bubbleStyle: settingsDraft.bubbleStyle, bubbleLayout: settingsDraft.bubbleLayout,
+            bubbleCss: settingsDraft.bubbleCss || '', bubbleCssName: settingsDraft.bubbleCssName || '',
+          });
           try { await dbPut('conversations', currentConv); }
           catch (err) { console.error(err); currentConv = before; showToast('设置没保存，再试一次'); return; }
-          closeSettings(); applyRoomAppearance(); renderRoomHeader(); renderSenderOptions(); syncModeUi();
+          replyMode = currentConv.replyMode;
+          aiMode = replyMode === 'api';
+          closeSettings();
+          await applyRoomAppearance(); renderRoomHeader(); renderMessages(); renderSenderOptions();
           document.title = 'AIME · ' + conversationTitle(currentConv);
           showToast('聊天设置已保存');
         });
@@ -1617,6 +1725,7 @@
         });
       }
       attachSettingsListeners();
+
 
       /* character Moments landing (first pass) */
       const characterView = $('#view-character');
