@@ -3895,3 +3895,13 @@ html.invite-locked #app { display: none !important; }
   .mp-polaroid { padding: 14px 14px 18px; }
   .mp-sticker svg { width: 42px; height: 42px; }
 }
+
+/* 角色自己的朋友圈：沿用我的朋友圈卡片样式 */
+.character-page { padding: 58px 0 132px; }
+.character-cover-pick { display: inline-flex; align-items: center; }
+.character-comments-section { width: 100%; margin: 27px auto 0; padding: 0 18px; }
+.character-comments-section .character-feed-title { margin: 0 3px 10px; }
+.moment-action.character-moment-delete { color: #A46F66; }
+
+/* 信件：删除信的轻量危险入口 */
+.letter-reader-actions .letter-delete-btn { margin-left: auto; color: #A7766C; }

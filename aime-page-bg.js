@@ -95,8 +95,22 @@
     rimRow.hidden = draft.screen !== 'roles';
   }
 
-  function open(screen) {
-    if (screen !== 'moments' && screen !== 'roles') return;
+  function open(screen, config = null) {
+    if (screen !== 'moments' && screen !== 'roles' && screen !== 'character') return;
+    if (screen === 'character') {
+      if (!config) return;
+      const color = typeof config.color === 'string' && /^#[0-9a-f]{6}$/i.test(config.color) ? config.color : '#ffffff';
+      draft = { screen: 'character', color, image: typeof config.image === 'string' ? config.image : '', rim: '#ffffff', onSave: config.onSave };
+      lastFocus = document.activeElement;
+      kicker.textContent = 'AIME · 角色朋友圈';
+      title.textContent = '角色朋友圈背景';
+      note.textContent = '只改这个角色的朋友圈背景。默认纯白，不跟统一背景走。';
+      syncUi();
+      mask.classList.add('show');
+      mask.setAttribute('aria-hidden', 'false');
+      setTimeout(() => closeBtn.focus({ preventScroll: true }), 80);
+      return;
+    }
     const model = appearance.getModel();
     const bg = screen === 'roles' ? model.roles.bg : model.moments.bg;
     draft = { screen, color: bg.color, image: bg.image, rim: model.roles.badgeRim };
@@ -181,6 +195,15 @@
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     if (!draft) return;
+    if (draft.screen === 'character') {
+      let ok = false;
+      try { ok = typeof draft.onSave === 'function' && !!draft.onSave({ color: draft.color, image: draft.image }); }
+      catch (err) { console.error(err); }
+      if (!ok) { toast('没保存成功，浏览器空间可能满了，换张小一点的图片试试'); return; }
+      close();
+      toast('已保存这一页的背景');
+      return;
+    }
     const next = appearance.getModel();
     if (draft.screen === 'roles') {
       next.roles.bg = { color: draft.color, image: draft.image };
@@ -193,4 +216,10 @@
     close();
     toast('已保存这一页的背景');
   });
+  window.AIMEPageBg = {
+    openCharacter({ color = '#ffffff', image = '', onSave } = {}) {
+      if (typeof onSave !== 'function') return;
+      open('character', { color, image, onSave });
+    },
+  };
 })();

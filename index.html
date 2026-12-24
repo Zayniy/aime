@@ -472,6 +472,7 @@
             <button id="letterEdit" type="button">编辑信</button>
             <button id="letterCopyReply" type="button">复制回信指令</button>
             <button id="letterPasteReply" type="button">贴回回信</button>
+            <button id="letterDelete" class="letter-delete-btn" type="button">删除信</button>
           </div>
           <section class="letter-replies" id="letterReplies" hidden>
             <div class="letter-replies-head"><span>回信</span><span id="letterReplyCount"></span></div>
@@ -494,7 +495,6 @@
               <div class="letter-color-row"><input type="color" id="letterBowColor" value="#a9b9be" aria-label="蝴蝶结颜色"><span id="letterBowColorName">雾蓝灰</span><button class="letter-color-reset" id="letterBowReset" type="button">默认</button></div>
             </div>
           </div>
-          <p class="letter-fixed-note">信纸和信封固定纯白。只留丝带蝴蝶结，默认雾蓝灰，可以换色。</p>
           <div class="letter-compose-actions">
             <button type="button" class="letter-secondary" id="letterComposeCancel">取消</button>
             <button type="submit" class="letter-primary" id="letterSave">收好信</button>
@@ -508,6 +508,7 @@
           <div class="letter-compose-kicker">REPLY</div>
           <h2 id="letterReplyPasteTitle">贴回回信</h2>
           <p class="letter-reply-context" id="letterReplyPasteContext"></p>
+          <label class="letter-field"><span>回信人</span><input id="letterReplyFrom" type="text" maxlength="40" placeholder="谁写的这封回信" autocomplete="off"></label>
           <label class="letter-field"><span>回信内容</span><textarea id="letterReplyText" rows="8" maxlength="6000" placeholder="把 AI 写好的回信贴到这里……"></textarea></label>
           <div class="letter-compose-actions">
             <button type="button" class="letter-secondary" id="letterReplyPasteCancel">取消</button>
@@ -776,9 +777,8 @@
           </div>
 
           <div class="chat-plus-menu" id="chatPlusMenu" hidden>
-            <button id="chatPickImageBtn" type="button">🖼 图片</button>
-            <button id="chatPickCodeBtn" type="button">&lt;/&gt; 代码气泡</button>
-            <button id="chatPickPeekBtn" type="button">👋 拍一拍对方</button>
+            <button id="chatPickImageBtn" type="button">图片</button>
+            <button id="chatPickPeekBtn" type="button">拍一拍对方</button>
           </div>
 
           <div class="chat-sticker-panel" id="chatStickerPanel" hidden>
@@ -789,9 +789,6 @@
                 <button class="chat-sticker-close" id="chatStickerClose" type="button" aria-label="收起表情包">×</button>
               </div>
             </div>
-            <div class="chat-sticker-label">常用表情</div>
-            <div class="chat-sticker-grid chat-sticker-base" id="chatStickerBase"></div>
-            <div class="chat-sticker-label">我的表情包</div>
             <div class="chat-sticker-grid" id="chatStickerGrid"></div>
           </div>
           <input type="file" id="chatImageInput" accept="image/*" multiple hidden>
@@ -1400,18 +1397,59 @@
     </section>
   </section>
 
-  <!-- ───────────── 角色主页（从聊天头像进来） ───────────── -->
-  <section class="aime-view character-view scroll-view" id="view-character" data-view="character" aria-label="角色主页">
+  <!-- ───────────── 角色朋友圈（从聊天头像进来） ───────────── -->
+  <section class="aime-view character-view scroll-view" id="view-character" data-view="character" aria-label="角色朋友圈">
     <div class="character-page">
       <a class="corner-back" id="characterBack" href="#/chat" aria-label="返回聊天">← 返回聊天</a>
-      <div class="top-label">AIME · 角色</div>
-      <header class="character-hero">
-        <div class="character-cover" aria-hidden="true"></div>
-        <div class="character-avatar" id="characterAvatar" aria-hidden="true">·</div>
-        <h1 id="characterName">角色</h1>
-        <p>TA 的朋友圈</p>
+      <div class="top-label">AIME · 角色朋友圈</div>
+
+      <header class="moments-cover character-moments-cover" id="characterCover">
+        <div class="moments-cover-tools">
+          <button class="moments-edit-profile" id="characterBgBtn" type="button">页面背景</button>
+          <label class="moments-edit-profile character-cover-pick">换封面<input id="characterCoverInput" type="file" accept="image/*" hidden></label>
+          <button class="moments-edit-profile" id="characterCoverClear" type="button" hidden>去掉封面</button>
+          <button class="moments-edit-profile" id="characterEditProfile" type="button">编辑资料</button>
+        </div>
       </header>
-      <div class="character-feed" id="characterFeed"></div>
+      <div class="moments-profile">
+        <div class="moments-avatar" id="characterAvatar" aria-hidden="true">·</div>
+        <div class="moments-id">
+          <h1 id="characterName">角色</h1>
+          <p>TA 的朋友圈</p>
+        </div>
+      </div>
+
+      <div class="moments-feed" id="characterFeed" aria-live="polite"></div>
+      <div class="moments-empty" id="characterEmpty">
+        <p>TA 还没有发过朋友圈。</p>
+        <button class="moments-empty-add" id="characterEmptyAdd" type="button">＋ 写第一条</button>
+      </div>
+      <button class="moments-add" id="characterAdd" type="button" aria-label="给角色发一条朋友圈">
+        <span class="moments-add-plus" aria-hidden="true">＋</span>
+        <span class="moments-add-label">发动态</span>
+      </button>
+
+      <section class="character-comments-section" id="characterCommentsSection" hidden>
+        <h2 class="character-feed-title">TA 在我朋友圈里的评论</h2>
+        <div id="characterComments"></div>
+      </section>
+
+      <section class="moment-sheet-mask" id="characterMomentMask" aria-hidden="true">
+        <form class="moment-sheet" id="characterMomentForm" role="dialog" aria-modal="true" aria-labelledby="characterMomentTitle">
+          <button class="letter-sheet-close" id="characterMomentClose" type="button" aria-label="收起写朋友圈">×</button>
+          <h2 id="characterMomentTitle">发一条角色朋友圈</h2>
+          <label class="moment-field"><span>这一刻的想法</span><textarea id="characterMomentText" rows="4" maxlength="800" placeholder="写下这一刻想说的话……"></textarea></label>
+          <div class="moment-photo-preview" id="characterMomentImages" aria-live="polite"></div>
+          <div class="moment-photo-row">
+            <label class="moment-file-btn">添加图片<input id="characterMomentImageInput" type="file" accept="image/*" multiple hidden></label>
+            <span>最多 4 张</span>
+          </div>
+          <div class="moment-form-actions">
+            <button class="letter-secondary" id="characterMomentCancel" type="button">取消</button>
+            <button class="letter-primary" id="characterMomentSubmit" type="submit">发出去</button>
+          </div>
+        </form>
+      </section>
     </div>
   </section>
 

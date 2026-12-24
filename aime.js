@@ -810,6 +810,7 @@
     const readerBody = $('#letterReaderBody');
     const readerFrom = $('#letterReaderFrom');
     const readerEdit = $('#letterEdit');
+    const readerDelete = $('#letterDelete');
     const readerCopyReply = $('#letterCopyReply');
     const readerPasteReply = $('#letterPasteReply');
     const readerReplies = $('#letterReplies');
@@ -830,6 +831,7 @@
     const replyClose = $('#letterReplyPasteClose');
     const replyCancel = $('#letterReplyPasteCancel');
     const replyContext = $('#letterReplyPasteContext');
+    const replyFrom = $('#letterReplyFrom');
     const replyText = $('#letterReplyText');
     const STORE_KEY = 'aime.letters.v1';
     const DEFAULT_TITLE = '未命名的信';
@@ -861,6 +863,7 @@
           bowColor: hexOr(l.bowColor, DEFAULT_BOW),
           replies: Array.isArray(l.replies) ? l.replies.filter(r => r && typeof r.content === 'string').map((r, ri) => ({
             id: typeof r.id === 'string' ? r.id : 'r_restored_' + ri,
+            from: typeof r.from === 'string' && r.from.trim() ? r.from.trim() : (typeof l.to === 'string' ? l.to.trim() : ''),
             content: r.content,
             createdAt: Number(r.createdAt) || Date.now(),
           })) : [],
@@ -971,7 +974,7 @@
       letter.replies.forEach((reply, index) => {
         const item = document.createElement('article'); item.className = 'letter-reply'; item.dataset.replyId = reply.id;
         const meta = document.createElement('div'); meta.className = 'letter-reply-meta';
-        const who = document.createElement('span'); who.textContent = `回信 ${String(index + 1).padStart(2, '0')} · ${letter.to.trim() || '收信人'}`;
+        const who = document.createElement('span'); who.textContent = `回信 ${String(index + 1).padStart(2, '0')} · 来自 ${reply.from || letter.to.trim() || '对方'}`;
         const date = document.createElement('span'); date.textContent = dateLabel(reply.createdAt);
         meta.append(who, date);
         const body = document.createElement('div'); body.className = 'letter-reply-body'; body.textContent = reply.content;
@@ -1060,7 +1063,7 @@
       const to = letter.to.trim() || '收信人';
       let prompt = `下面这封信是我（${myName()}）写给「${to}」的。\n请你以「${to}」的身份、用第一人称写一封回信。\n只输出回信正文；不要标题、不要分析、不要分点。语气自然，可以回应原信里的细节，但不要编造太夸张的新事件。\n\n【原信标题】${titleOf(letter)}\n【收信人】${to}\n【原信正文】\n${letter.content}`;
       if (letter.replies.length) {
-        prompt += `\n\n【已经收到过的回信】\n${letter.replies.map((r, i) => `（${i + 1}）${r.content}`).join('\n')}\n\n请接着最近一封回信继续写。`;
+        prompt += `\n\n【已经收到过的回信】\n${letter.replies.map((r, i) => `（${i + 1}）${r.from ? '来自 ' + r.from + '：' : ''}${r.content}`).join('\n')}\n\n请接着最近一封回信继续写。`;
       }
       return prompt;
     }
@@ -1069,6 +1072,8 @@
       const letter = letters.find(l => l.id === readingId);
       if (!letter) return;
       replyContext.textContent = `把 AI 以「${letter.to.trim() || '收信人'}」身份写的回信贴回这里，会收在这封信的下方。`;
+      const lastReply = letter.replies.length ? letter.replies[letter.replies.length - 1] : null;
+      replyFrom.value = lastReply && lastReply.from ? lastReply.from : (letter.to.trim() || '');
       replyText.value = '';
       replyMask.classList.add('show');
       replyMask.setAttribute('aria-hidden', 'false');
@@ -1091,6 +1096,16 @@
     composeMask.addEventListener('click', (e) => { if (e.target === composeMask) closeCompose(); });
     readerClose.addEventListener('click', () => closeReader());
     readerMask.addEventListener('click', (e) => { if (e.target === readerMask) closeReader(); });
+    readerDelete.addEventListener('click', () => {
+      const letter = letters.find(l => l.id === readingId);
+      if (!letter) return;
+      if (!window.confirm(`删除信「${titleOf(letter)}」和它的全部回信？`)) return;
+      letters = letters.filter(l => l.id !== letter.id);
+      persist();
+      closeReader(false);
+      renderList();
+      showToast('信已删除');
+    });
     readerCopyReply.addEventListener('click', async () => {
       const letter = letters.find(l => l.id === readingId); if (!letter) return;
       const ok = await copyText(replyPrompt(letter));
@@ -1106,7 +1121,8 @@
       if (!letter) return;
       const content = replyText.value.trim();
       if (!content) { showToast('还没有贴回信的内容'); replyText.focus({ preventScroll: true }); return; }
-      letter.replies.push({ id: newId('r'), content, createdAt: Date.now() });
+      const from = replyFrom.value.trim() || letter.to.trim() || '对方';
+      letter.replies.push({ id: newId('r'), from, content, createdAt: Date.now() });
       persist();
       closeReplyPaste(false);
       renderReader(letter);
