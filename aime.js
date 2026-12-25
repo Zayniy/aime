@@ -1797,7 +1797,7 @@
       };
     });
 
-    let speechTimer = null, lastSpeechIndex = -1;
+    let speechTimer = null, lastSpeechIndex = -1, panelOpenedAt = 0;
     function zayniyPhrases() {
       const list = window.AIMEAppearance && typeof window.AIMEAppearance.zayniyPhrases === 'function'
         ? window.AIMEAppearance.zayniyPhrases()
@@ -1893,13 +1893,26 @@
     let activeDrag = null;
     const MOVE_THRESHOLD = 12;
     const notices = {
-      notice: `<div class="notice-item">本站为 Zayniy 的个人非营利展示站。除另有注明外，站内角色设定、原创文字与图片均为 Zayniy 原创；未经授权，请勿搬运、二改、冒用或用于任何盈利项目。</div>`,
-      privacy: `<div class="notice-item">本站无需登录，不收集、不上传你的内容。你的角色、聊天、手账等记录只保存在当前设备的浏览器里；清理浏览器数据或换设备会丢失。</div>`,
+      notice: `
+        <div class="notice-item"><strong>原创声明</strong>本站为 Zayniy 的个人非营利展示站。除另有注明外，站内角色设定、原创文字与图片均为 Zayniy 创作，版权归 Zayniy 所有。</div>
+        <div class="notice-item"><strong>使用边界</strong>未经授权，请勿搬运、二改、盗用、冒用或用于任何盈利项目。喜欢本站可以收藏、分享原站链接；转载请注明来源和作者。</div>
+        <div class="notice-item"><strong>转载与授权</strong>如需转载、二创或合作，请先通过抖音或小红书联系 Zayniy 取得授权。请不要把站内作品称为自己的原创。</div>
+        <div class="zayniy-socials" aria-label="Zayniy 的社交账号">
+          <span class="zayniy-social-title">关注 Zayniy</span>
+          <a class="zayniy-social-link" href="https://www.douyin.com/search/Zayniy.yykxy" target="_blank" rel="noopener noreferrer"><span>抖音</span><strong>Zayniy.yykxy</strong></a>
+          <a class="zayniy-social-link" href="https://www.xiaohongshu.com/search_result?keyword=Zayniy_yykxy" target="_blank" rel="noopener noreferrer"><span>小红书</span><strong>Zayniy_yykxy</strong></a>
+        </div>`,
+      privacy: `
+        <div class="notice-item"><strong>记录只存在你的浏览器里</strong>本站不需要注册或登录。你在站内填写的角色设定、故事、聊天、手账、照片、主题和偏好设置，都只保存在当前设备的浏览器中，不会上传到本站服务器，也不会展示给其他访客。</div>
+        <div class="notice-item"><strong>关于 AI 对话</strong>如果你在设置里填写自己的 API 地址和 Key，聊天内容会从你的浏览器直接发送到你选择的服务商；本站不中转，也不会替你保存。API Key 只保存在当前浏览器。</div>
+        <div class="notice-item"><strong>数据清理与备份</strong>清理浏览器数据、换设备或换浏览器，都可能导致记录丢失。建议在「设置 → 备份」里导出备份。「清空所有数据」会删除这台设备上的全部 AIME 数据，且无法恢复。</div>
+        <div class="notice-item"><strong>广告与追踪</strong>站内没有广告，也不接入第三方统计或追踪脚本。</div>`,
     };
 
     function openPanel(key) {
       panelTitle.textContent = key === 'notice' ? '公告' : '隐私';
       panelBody.innerHTML = notices[key] || '';
+      panelOpenedAt = performance.now();
       panelMask.classList.add('show');
       panelMask.setAttribute('aria-hidden', 'false');
       panelClose.focus({ preventScroll: true });
@@ -1909,11 +1922,12 @@
       panelMask.setAttribute('aria-hidden', 'true');
     }
     function activateZayniyKey(key) {
-      if (key === 'settings') { guardPointerNavigation(); navigate('zayniy/settings'); }
+      guardPointerNavigation();
+      if (key === 'settings') navigate('zayniy/settings');
       else if (notices[key]) openPanel(key);
     }
     panelClose.addEventListener('click', closePanel);
-    panelMask.addEventListener('click', (e) => { if (e.target === panelMask) closePanel(); });
+    panelMask.addEventListener('click', (e) => { if (e.target === panelMask && performance.now() - panelOpenedAt > 450) closePanel(); });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && panelMask.classList.contains('show')) closePanel();
     });
