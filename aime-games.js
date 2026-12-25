@@ -14,12 +14,13 @@
   const PINCH_MAX = { small: 6, medium: 4, large: 2 };
   const PINCH_SIZES = ['small', 'medium', 'large'];
   const PURE_DEFAULT = ['pure:pink', 'pure:yellow', 'pure:green', 'pure:blue', 'pure:purple', 'pure:cream',
-    'pure:peach', 'pure:mint', 'pure:dusk', 'pure:berry'];
+    'pure:peach', 'pure:mint', 'pure:dusk', 'pure:berry', 'pure:sea', 'pure:lime'];
 
   const PURE_BALLS = [
     ['pink', '浅粉', '#FFE0EA'], ['yellow', '浅黄', '#FFF4C4'], ['green', '浅绿', '#DCF8E9'],
     ['blue', '浅蓝', '#D8EEFF'], ['purple', '浅紫', '#ECE4FF'], ['cream', '米白', '#F7F1E5'],
     ['peach', '杏桃', '#FFE1D2'], ['mint', '薄荷', '#D6F2ED'], ['dusk', '暮蓝', '#DCE4F4'], ['berry', '莓紫', '#F2DCF2'],
+    ['sea', '海盐', '#C9E8F3'], ['lime', '青柠', '#E4F3C7'],
   ].map(([key, name, color]) => ({ id: 'pure:' + key, kind: 'pure', name, color, text: '', lines: [] }));
 
   function moodIconSvg(kind) {
@@ -188,7 +189,7 @@
 
       function defaultState() {
         return {
-          version: 2,
+          version: 3,
           customBalls: [], roleLines: {},
           pinch: { balls: ['pure:pink', 'pure:yellow', 'pure:green'], small: 3, medium: 1, large: 0 },
           merge: { levels: PURE_DEFAULT.slice(), best: 0 },
@@ -227,12 +228,12 @@
         }
         if (raw.merge && typeof raw.merge === 'object') {
           if (Array.isArray(raw.merge.levels) && raw.merge.levels.length) {
-            out.merge.levels = raw.merge.levels.filter(id => typeof id === 'string').slice(0, 10);
+            out.merge.levels = raw.merge.levels.filter(id => typeof id === 'string').slice(0, 12);
           }
           if (Number.isFinite(Number(raw.merge.best))) out.merge.best = Math.max(0, Math.floor(Number(raw.merge.best)));
         }
-        if (raw.version !== 2 && out.merge.levels.length < 10) {
-          for (let i = out.merge.levels.length; i < 10; i++) out.merge.levels.push(PURE_DEFAULT[i]);
+        if (raw.version !== 3 && out.merge.levels.length < 12) {
+          for (let i = out.merge.levels.length; i < 12; i++) out.merge.levels.push(PURE_DEFAULT[i]);
         }
         if (raw.ui && typeof raw.ui === 'object') {
           if (validHex(raw.ui.bgColor)) out.ui.bgColor = raw.ui.bgColor.toLowerCase();
@@ -251,7 +252,7 @@
             })).slice(0, 30);
         }
         if (raw.flags && raw.flags.pinchCoach === true) out.flags.pinchCoach = true;
-        if (raw.version !== 2) { try { localStorage.setItem(STORE_KEY, JSON.stringify(out)); } catch (_) {} }
+        if (raw.version !== 3) { try { localStorage.setItem(STORE_KEY, JSON.stringify(out)); } catch (_) {} }
         return out;
       }
 
@@ -332,7 +333,7 @@
       function pruneState() {
         state.pinch.balls = [...new Set(state.pinch.balls)].filter(id => getBall(id)).slice(0, 12);
         const levels = state.merge.levels.map((id, index) => getBall(id) ? id : PURE_DEFAULT[index % PURE_DEFAULT.length]);
-        state.merge.levels = levels.slice(0, 10);
+        state.merge.levels = levels.slice(0, 12);
         while (state.merge.levels.length < 3) state.merge.levels.push(PURE_DEFAULT[state.merge.levels.length % PURE_DEFAULT.length]);
       }
 
@@ -866,12 +867,12 @@
         const levels = state.merge.levels.map(id => getBall(id) || getBall(PURE_DEFAULT[0]));
         mergeLevelsCount.textContent = String(levels.length);
         mergeLevelsMinus.disabled = levels.length <= 3;
-        mergeLevelsPlus.disabled = levels.length >= 10;
+        mergeLevelsPlus.disabled = levels.length >= 12;
         mergeChain.textContent = '';
         levels.forEach((ball, index) => {
           const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'merge-level'; btn.dataset.level = String(index);
           const num = document.createElement('span'); num.className = 'merge-level-index'; num.textContent = String(index + 1);
-          const size = levels.length <= 1 ? 46 : Math.round(30 + (index / (levels.length - 1)) * 70);
+          const size = levels.length <= 1 ? 46 : Math.round(28 + (index / (levels.length - 1)) * 86);
           const vis = makeBallVisual(ball, size);
           const name = document.createElement('span'); name.className = 'merge-level-name'; name.textContent = ball.name;
           const arrow = document.createElement('span'); arrow.className = 'merge-level-arrow'; arrow.textContent = '›'; arrow.setAttribute('aria-hidden', 'true');
@@ -888,12 +889,12 @@
         left: 0, right: 0, bottom: 0, dangerY: 110, balls: [], particles: [], rings: [],
         score: 0, best: 0, currentLevel: null, nextLevel: null, aimX: 0, lockUntil: 0,
         pointerId: null, dragging: false, ended: false, overSince: 0, seq: 0,
-        winPending: false, winTimer: 0, recorded: false, result: '',
+        recorded: false,
       };
 
       function mergeRadii(w, count) {
         const minR = clamp(w * .044, 17, 26);
-        const maxR = Math.max(minR + 1, Math.min(w * .25, 100));
+        const maxR = Math.max(minR + 1, Math.min(w * .32, 125));
         if (count <= 1) return [minR];
         const ratio = Math.pow(maxR / minR, 1 / (count - 1));
         return Array.from({ length: count }, (_, i) => minR * Math.pow(ratio, i));
@@ -920,7 +921,6 @@
 
       function stopMerge() {
         merge.running = false; merge.dragging = false; merge.pointerId = null;
-        merge.winPending = false; clearTimeout(merge.winTimer); merge.winTimer = 0;
         if (merge.raf) cancelAnimationFrame(merge.raf); merge.raf = 0;
         if (mergeResult) { mergeResult.classList.remove('show'); mergeResult.setAttribute('aria-hidden', 'true'); }
         $$('.game-say', mergeStage).forEach(el => el.remove());
@@ -942,8 +942,7 @@
         merge.score = 0; merge.best = state.merge.best; merge.seq = 0;
         merge.currentLevel = randomMergeLevel(); merge.nextLevel = randomMergeLevel();
         merge.aimX = merge.w / 2; merge.lockUntil = 0; merge.ended = false; merge.overSince = 0;
-        merge.winPending = false; merge.recorded = false; merge.result = '';
-        clearTimeout(merge.winTimer); merge.winTimer = 0;
+        merge.recorded = false;
         merge.last = 0; merge.running = true;
         mergeResult.classList.remove('show'); mergeResult.setAttribute('aria-hidden', 'true');
         updateMergeHud();
@@ -957,7 +956,7 @@
         if (!dt || dt < 0) dt = 1 / 60;
         dt = Math.min(dt, .034);
         if (!merge.ended) {
-          if (!merge.winPending && merge.currentLevel == null && now >= merge.lockUntil) {
+          if (merge.currentLevel == null && now >= merge.lockUntil) {
             merge.currentLevel = merge.nextLevel;
             merge.nextLevel = randomMergeLevel();
             updateMergeHud();
@@ -965,7 +964,7 @@
           const steps = 2;
           for (let i = 0; i < steps; i++) stepMergePhysics(dt / steps, now);
           updateFx(merge, dt);
-          if (!merge.winPending) checkMergeGameOver(now);
+          checkMergeGameOver(now);
         } else updateFx(merge, dt);
         drawMerge();
         if (merge.running) merge.raf = requestAnimationFrame(mergeFrame);
@@ -1038,9 +1037,6 @@
         if (makesTop) {
           const topDef = getBall(state.merge.levels[newLevel]);
           if (topDef && topDef.lines && topDef.lines.length) showGameSay(mergeStage, pickLine(topDef.lines, ''), midX, midY);
-          merge.winPending = true; merge.currentLevel = null; merge.dragging = false; merge.pointerId = null;
-          clearTimeout(merge.winTimer);
-          merge.winTimer = setTimeout(() => { if (merge.running && !merge.ended) endMergeGame('win'); }, 850);
         }
         updateMergeHud();
       }
@@ -1054,11 +1050,9 @@
         } else merge.overSince = 0;
       }
 
-      function endMergeGame(result = 'lose') {
+      function endMergeGame() {
         if (merge.ended) return;
         merge.ended = true; merge.running = false; merge.dragging = false; merge.pointerId = null;
-        merge.result = result;
-        clearTimeout(merge.winTimer); merge.winTimer = 0;
         if (merge.raf) cancelAnimationFrame(merge.raf); merge.raf = 0;
         if (merge.score > state.merge.best) state.merge.best = merge.score;
         const topIndex = state.merge.levels.length - 1;
@@ -1067,7 +1061,7 @@
           merge.recorded = true;
           state.history.unshift({
             id: makeId('hist:'), game: 'merge', at: Date.now(), score: merge.score,
-            won: result === 'win', total: 0, seconds: 0, level: state.merge.levels.length,
+            won: false, total: 0, seconds: 0, level: state.merge.levels.length,
             levelName: topDef ? topDef.name : '',
           });
           state.history = state.history.slice(0, 30);
@@ -1075,7 +1069,7 @@
         saveState();
         mergeScore.textContent = String(merge.score); mergeBest.textContent = String(state.merge.best);
         mergeFinalScore.textContent = String(merge.score); mergeFinalBest.textContent = String(state.merge.best);
-        mergeResultTitle.textContent = result === 'win' ? '合出第 ' + state.merge.levels.length + ' 阶啦' : '罐子满啦';
+        mergeResultTitle.textContent = '罐子满啦';
         mergeResult.classList.add('show'); mergeResult.setAttribute('aria-hidden', 'false');
       }
 
@@ -1088,13 +1082,20 @@
         ctx.quadraticCurveTo(left, bottom, left + br, bottom); ctx.lineTo(right - br, bottom);
         ctx.quadraticCurveTo(right, bottom, right, bottom - br); ctx.lineTo(right, 24); ctx.stroke();
         ctx.restore();
+        const line = ctx.createLinearGradient(left + 14, 0, right - 14, 0);
+        line.addColorStop(0, 'rgba(222, 123, 119, 0)');
+        line.addColorStop(.13, 'rgba(222, 123, 119, .58)');
+        line.addColorStop(.87, 'rgba(222, 123, 119, .58)');
+        line.addColorStop(1, 'rgba(222, 123, 119, 0)');
+        ctx.save(); ctx.strokeStyle = line; ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.moveTo(left + 12, dangerY); ctx.lineTo(right - 12, dangerY); ctx.stroke(); ctx.restore();
       }
 
       function drawMerge() {
         const ctx = merge.ctx; if (!ctx) return;
         ctx.clearRect(0, 0, merge.w, merge.h);
         drawMergeJar(ctx);
-        if (!merge.ended && !merge.winPending && merge.currentLevel != null) {
+        if (!merge.ended && merge.currentLevel != null) {
           const def = getBall(state.merge.levels[merge.currentLevel]);
           const r = merge.radii[merge.currentLevel];
           const x = clamp(merge.aimX, merge.left + r, merge.right - r);
@@ -1112,13 +1113,13 @@
       function mergePoint(e) { const r = mergeCanvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
 
       function updateMergeAim(e) {
-        if (!merge.running || merge.ended || merge.winPending || merge.currentLevel == null) return;
+        if (!merge.running || merge.ended || merge.currentLevel == null) return;
         const p = mergePoint(e); const r = merge.radii[merge.currentLevel];
         merge.aimX = clamp(p.x, merge.left + r, merge.right - r);
       }
 
       function dropMergeCurrent() {
-        if (!merge.running || merge.ended || merge.winPending || merge.currentLevel == null) return;
+        if (!merge.running || merge.ended || merge.currentLevel == null) return;
         if (performance.now() < merge.lockUntil) return;
         const level = merge.currentLevel, r = merge.radii[level];
         const x = clamp(merge.aimX, merge.left + r, merge.right - r);
@@ -1373,7 +1374,7 @@
         state.merge.levels.pop(); saveState(); renderMergePrep();
       });
       mergeLevelsPlus.addEventListener('click', () => {
-        if (state.merge.levels.length >= 10) return;
+        if (state.merge.levels.length >= 12) return;
         const used = new Set(state.merge.levels);
         const next = PURE_DEFAULT.find(id => !used.has(id)) || PURE_DEFAULT[state.merge.levels.length % PURE_DEFAULT.length];
         state.merge.levels.push(next); saveState(); renderMergePrep();
@@ -1452,6 +1453,7 @@
         if (e.pointerType === 'mouse' && e.button !== 0) return;
         const p = pinchPoint(e), b = pinchHit(p.x, p.y); if (!b) return;
         e.preventDefault(); const now = performance.now();
+        try { const sel = window.getSelection && window.getSelection(); if (sel && sel.rangeCount) sel.removeAllRanges(); } catch (_) {}
         pinch.drag = { ball: b, pointerId: e.pointerId, startX: p.x, startY: p.y, dx: 0, dy: 0, dist: 0, startedAt: now, pullStart: 0, threshold: Math.max(18, b.r * .7), pullNeed: 1200 };
         pinch.pointerId = e.pointerId; b.held = true; b.vx = 0; b.vy = 0;
         try { pinchCanvas.setPointerCapture(e.pointerId); } catch (_) {}
@@ -1459,9 +1461,20 @@
       pinchCanvas.addEventListener('pointermove', pinchMove);
       pinchCanvas.addEventListener('pointerup', e => endPinchPointer(e, false));
       pinchCanvas.addEventListener('pointercancel', e => endPinchPointer(e, true));
+      [pinchStage, pinchCanvas].forEach(el => {
+        el.addEventListener('contextmenu', e => e.preventDefault());
+        el.addEventListener('selectstart', e => e.preventDefault());
+        el.addEventListener('dragstart', e => e.preventDefault());
+      });
+      pinchCanvas.addEventListener('touchstart', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+      pinchCanvas.addEventListener('touchmove', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+      [mergeStage, mergeCanvas].forEach(el => {
+        el.addEventListener('contextmenu', e => e.preventDefault());
+        el.addEventListener('selectstart', e => e.preventDefault());
+      });
 
       mergeCanvas.addEventListener('pointerdown', e => {
-        if (!merge.running || merge.ended || merge.winPending || merge.currentLevel == null) return;
+        if (!merge.running || merge.ended || merge.currentLevel == null) return;
         if (performance.now() < merge.lockUntil) return;
         if (e.pointerType === 'mouse' && e.button !== 0) return;
         e.preventDefault(); merge.dragging = true; merge.pointerId = e.pointerId; updateMergeAim(e);

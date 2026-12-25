@@ -118,6 +118,7 @@
 .game-top-btn:active { opacity: .5; }
 .game-play-title { color: var(--ink); font-size: 15px; font-weight: 500; letter-spacing: .09em; }
 .game-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: none; }
+.game-play, .game-stage, .game-stage canvas { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 .game-stage canvas { display: block; width: 100%; height: 100%; touch-action: none; -webkit-user-select: none; user-select: none; }
 .pinch-stage canvas { cursor: grab; }
 .merge-stage canvas { cursor: pointer; }
