@@ -7,6 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>AIME</title>
 <link rel="stylesheet" href="./aime.css">
+  <link rel="stylesheet" href="./aime-games.css">
 </head>
 <body data-route="splash">
 <div id="app">
@@ -78,7 +79,7 @@
         </div>
       </div>
 
-      <div class="ball-node small-node" data-key="game" data-label="小游戏" role="button" tabindex="0" aria-label="小游戏（待补充）">
+    <div class="ball-node small-node" data-key="game" data-label="小游戏" role="button" tabindex="0" aria-label="小游戏">
         <div class="ball s-game"></div>
         <div class="note">
           <span class="note-text">小游戏</span>
@@ -1453,6 +1454,218 @@
     </div>
   </section>
 
+  <!-- ───────────── 小游戏 ───────────── -->
+  <section class="aime-view games-view" id="view-games" data-view="games" data-screen="hub" aria-label="小游戏">
+    <div class="games-page">
+      <!-- 小游戏列表 -->
+      <section class="games-pane games-hub" id="gamesHub">
+        <div class="games-content">
+          <a class="corner-back" href="#/home">← 返回主界面</a>
+          <h1 class="games-title">小游戏</h1>
+          <div class="games-grid">
+            <button class="game-tile" id="gameTilePinch" type="button">
+              <span class="game-tile-art art-pinch" aria-hidden="true">
+                <span class="pa-ball pa-pink"></span><span class="pa-ball pa-yellow"></span>
+                <span class="pa-ball pa-green"></span><span class="pa-ball pa-blue"></span>
+                <span class="pa-spark pa-s1"></span><span class="pa-spark pa-s2"></span><span class="pa-spark pa-s3"></span>
+              </span>
+              <span class="game-tile-name">捏捏屋</span>
+            </button>
+            <button class="game-tile" id="gameTileMerge" type="button">
+              <span class="game-tile-art art-merge" aria-hidden="true">
+                <span class="ma-jar">
+                  <span class="ma-ball ma-purple"></span><span class="ma-ball ma-pink"></span>
+                  <span class="ma-ball ma-green"></span><span class="ma-ball ma-yellow"></span>
+                  <span class="ma-star ma-st1"></span><span class="ma-star ma-st2"></span>
+                </span>
+              </span>
+              <span class="game-tile-name">合合罐</span>
+            </button>
+          </div>
+          <button class="games-soon" id="gamesSoon" type="button">敬请期待</button>
+        </div>
+      </section>
+
+      <!-- 捏捏屋 · 准备 -->
+      <section class="games-pane game-prep pinch-prep" id="pinchPrep" hidden>
+        <div class="games-content">
+          <a class="corner-back" href="#/game">← 小游戏列表</a>
+          <h1 class="games-title">捏捏屋</h1>
+          <section class="gp-tray" aria-labelledby="pinchTrayTitle">
+            <div class="gp-tray-head">
+              <h2 id="pinchTrayTitle">这一罐</h2>
+              <button class="gp-pick-btn" id="pinchPickBtn" type="button">＋ 选球</button>
+            </div>
+            <div class="gp-selected" id="pinchSelected"></div>
+            <div class="gp-counts" id="pinchCounts">
+              <div class="gp-count">
+                <span class="gp-count-label">小</span>
+                <div class="gp-count-controls">
+                  <button class="gp-count-btn" type="button" data-pinch-size="small" data-delta="-1" aria-label="减少小球">−</button>
+                  <span class="gp-count-num" id="pinchCountSmall">3</span>
+                  <button class="gp-count-btn" type="button" data-pinch-size="small" data-delta="1" aria-label="增加小球">＋</button>
+                </div>
+              </div>
+              <div class="gp-count">
+                <span class="gp-count-label">中</span>
+                <div class="gp-count-controls">
+                  <button class="gp-count-btn" type="button" data-pinch-size="medium" data-delta="-1" aria-label="减少中球">−</button>
+                  <span class="gp-count-num" id="pinchCountMedium">1</span>
+                  <button class="gp-count-btn" type="button" data-pinch-size="medium" data-delta="1" aria-label="增加中球">＋</button>
+                </div>
+              </div>
+              <div class="gp-count">
+                <span class="gp-count-label">大</span>
+                <div class="gp-count-controls">
+                  <button class="gp-count-btn" type="button" data-pinch-size="large" data-delta="-1" aria-label="减少大球">−</button>
+                  <span class="gp-count-num" id="pinchCountLarge">0</span>
+                  <button class="gp-count-btn" type="button" data-pinch-size="large" data-delta="1" aria-label="增加大球">＋</button>
+                </div>
+              </div>
+            </div>
+          </section>
+          <div class="game-start-wrap">
+            <button class="game-primary" id="pinchStart" type="button">开始捏捏</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 捏捏屋 · 玩 -->
+      <section class="games-pane game-play pinch-play" id="pinchPlay" hidden>
+        <div class="game-topbar">
+          <button class="game-top-btn" id="pinchExit" type="button">← 退出</button>
+          <div class="game-play-title">捏捏屋</div>
+          <button class="game-top-btn" id="pinchReset" type="button">重来一屏</button>
+        </div>
+        <div class="game-stage pinch-stage" id="pinchStage">
+          <canvas id="pinchCanvas" aria-label="捏捏屋的球"></canvas>
+          <div class="game-coach" id="pinchCoach" aria-hidden="true">轻点弹一下 · 按住 3 秒 · 拉久一点</div>
+          <div class="game-result" id="pinchResult" aria-hidden="true">
+            <div class="game-result-card" role="dialog" aria-modal="true" aria-label="捏捏屋结束">
+              <h2>都碎完啦</h2>
+              <div class="game-result-actions">
+                <button class="game-secondary" id="pinchAgain" type="button">再捏一屏</button>
+                <button class="game-primary" id="pinchPrepBack" type="button">回准备页</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 合合罐 · 准备 -->
+      <section class="games-pane game-prep merge-prep" id="mergePrep" hidden>
+        <div class="games-content">
+          <a class="corner-back" href="#/game">← 小游戏列表</a>
+          <div class="merge-head">
+            <h1 class="games-title">合合罐</h1>
+            <div class="merge-levels">
+              <span class="merge-levels-label">阶数</span>
+              <button class="merge-levels-btn" id="mergeLevelsMinus" type="button" aria-label="减少一阶">−</button>
+              <span class="merge-levels-num" id="mergeLevelsCount">6</span>
+              <button class="merge-levels-btn" id="mergeLevelsPlus" type="button" aria-label="增加一阶">＋</button>
+            </div>
+          </div>
+          <div class="merge-chain" id="mergeChain"></div>
+          <div class="game-start-wrap merge-start-wrap">
+            <button class="game-primary" id="mergeStart" type="button">开始合合</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 合合罐 · 玩 -->
+      <section class="games-pane game-play merge-play" id="mergePlay" hidden>
+        <div class="game-topbar">
+          <button class="game-top-btn" id="mergeExit" type="button">← 退出</button>
+          <div class="game-play-title">合合罐</div>
+          <button class="game-top-btn" id="mergeReset" type="button">重来一罐</button>
+        </div>
+        <div class="merge-hud">
+          <div class="merge-stat"><span>本次</span><strong id="mergeScore">0</strong></div>
+          <div class="merge-stat merge-stat-best"><span>最高</span><strong id="mergeBest">0</strong></div>
+          <div class="merge-next"><span>下一颗</span><canvas id="mergeNextCanvas" aria-hidden="true"></canvas></div>
+        </div>
+        <div class="game-stage merge-stage" id="mergeStage">
+          <canvas id="mergeCanvas" aria-label="合合罐的罐子"></canvas>
+          <div class="game-result" id="mergeResult" aria-hidden="true">
+            <div class="game-result-card" role="dialog" aria-modal="true" aria-label="合合罐结束">
+              <h2>罐子满啦</h2>
+              <div class="merge-final" id="mergeFinalScore">0</div>
+              <div class="merge-final-best">最高 <span id="mergeFinalBest">0</span></div>
+              <div class="game-result-actions">
+                <button class="game-secondary" id="mergeAgain" type="button">再来一罐</button>
+                <button class="game-primary" id="mergePrepBack" type="button">回准备页</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 选球 -->
+      <section class="game-sheet-mask" id="ballPickerMask" aria-hidden="true">
+        <section class="game-sheet ball-picker-sheet" role="dialog" aria-modal="true" aria-labelledby="ballPickerTitle">
+          <div class="game-sheet-head">
+            <h2 id="ballPickerTitle">选球</h2>
+            <button class="game-sheet-close" id="ballPickerClose" type="button" aria-label="收起选球">×</button>
+          </div>
+          <div class="ball-tabs" role="tablist" aria-label="球的分类">
+            <button class="ball-tab is-active" type="button" role="tab" data-ball-tab="pure" aria-selected="true">纯色</button>
+            <button class="ball-tab" type="button" role="tab" data-ball-tab="mood" aria-selected="false">情绪</button>
+            <button class="ball-tab" type="button" role="tab" data-ball-tab="role" aria-selected="false">角色</button>
+            <button class="ball-tab" type="button" role="tab" data-ball-tab="mine" aria-selected="false">我的</button>
+          </div>
+          <div class="ball-picker-grid" id="ballPickerGrid"></div>
+        </section>
+      </section>
+
+      <!-- 自制球 -->
+      <section class="game-sheet-mask game-sheet-mask-top" id="ballEditorMask" aria-hidden="true">
+        <form class="game-sheet ball-editor-sheet" id="ballEditorForm" role="dialog" aria-modal="true" aria-labelledby="ballEditorTitle">
+          <div class="game-sheet-head">
+            <h2 id="ballEditorTitle">新球</h2>
+            <button class="game-sheet-close" id="ballEditorClose" type="button" aria-label="收起球编辑">×</button>
+          </div>
+          <div class="ball-editor-body">
+            <div class="ball-editor-preview" id="ballEditorPreview" aria-hidden="true"></div>
+            <label class="game-field"><span>名字</span><input id="ballNameInput" type="text" maxlength="12" autocomplete="off"></label>
+            <div class="game-field">
+              <span>底色</span>
+              <div class="ball-color-row"><input id="ballColorInput" type="color" value="#FFE0EA" aria-label="球的底色"><div class="ball-swatches" id="ballColorSwatches"></div></div>
+            </div>
+            <label class="game-field"><span>球面文字</span><input id="ballFaceInput" type="text" maxlength="12" autocomplete="off"></label>
+            <div class="game-field">
+              <div class="ball-lines-head"><span>捏碎时说的话</span><button class="ball-add-line" id="ballAddLine" type="button">＋ 加一句</button></div>
+              <div class="ball-lines" id="ballLinesEditor"></div>
+            </div>
+          </div>
+          <div class="game-form-actions">
+            <button class="game-btn-ghost" id="ballDelete" type="button" hidden>删除</button>
+            <span class="game-form-spacer"></span>
+            <button class="game-btn-ghost" id="ballEditorCancel" type="button">取消</button>
+            <button class="game-btn-primary" type="submit">保存</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- 角色台词 -->
+      <section class="game-sheet-mask game-sheet-mask-top" id="roleLinesMask" aria-hidden="true">
+        <form class="game-sheet role-lines-sheet" id="roleLinesForm" role="dialog" aria-modal="true" aria-labelledby="roleLinesTitle">
+          <div class="game-sheet-head">
+            <h2 id="roleLinesTitle">角色台词</h2>
+            <button class="game-sheet-close" id="roleLinesClose" type="button" aria-label="收起角色台词">×</button>
+          </div>
+          <div class="role-lines-preview" id="roleLinesPreview"></div>
+          <div class="ball-lines-head role-lines-head"><span>角色台词</span><button class="ball-add-line" id="roleAddLine" type="button">＋ 加一句</button></div>
+          <div class="ball-lines" id="roleLinesEditor"></div>
+          <div class="game-form-actions">
+            <span class="game-form-spacer"></span>
+            <button class="game-btn-ghost" id="roleLinesCancel" type="button">取消</button>
+            <button class="game-btn-primary" type="submit">保存</button>
+          </div>
+        </form>
+      </section>
+    </div>
+  </section>
+
   <!-- ───────────── 尚未安排的页面骨架 ───────────── -->
   <section class="aime-view skeleton-view" id="view-skeleton" data-view="skeleton" aria-label="空白页面">
     <div class="skeleton-page">
@@ -1534,6 +1747,7 @@
 <noscript><p class="noscript">这个页面需要启用 JavaScript 才能显示。</p></noscript>
 <script src="./aime-chat.js" defer></script>
 <script src="./aime-mood.js" defer></script>
+  <script src="./aime-games.js" defer></script>
 <script src="./aime-universe.js" defer></script>
 <script src="./aime-role.js" defer></script>
 <script src="./aime-crop.js" defer></script>
