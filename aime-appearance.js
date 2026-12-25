@@ -25,13 +25,11 @@
   const FONT_KEYS = ['system', 'serif', 'kai', 'mono'];
   const DEFAULT_ACCENT = '#586A5E';
   const DEFAULT_ZAYNIY_PHRASES = [
-    '感谢支持₌᳐･֊･₌᳐੭',
-    '天天开心呀！',
-    '嘿嘿嘿',
-    '我这么好捏吗？哼꒰ *•ɷ•* ꒱',
-    '要不要玩玩我写的设定呢！',
-    '愿你和你的爱人幸福美满呢！',
-    'love you ♡︎',
+    '欢迎来到AIME，愿你与爱人幸福美满♡',
+    '天天开心呀♡',
+    'love you♡',
+    '欢迎大家来玩Zayniy.的设定呢♡',
+    'Happy every day♡',
   ];
   const LEGACY_HOME_SMALL = {
     warm: { zayniy: '#FFF5C7', role: '#FFE0EA', settings: '#DCF8EE', game: '#EFE7FF', more: '#F7F2EB' },

@@ -1893,22 +1893,12 @@
     let activeDrag = null;
     const MOVE_THRESHOLD = 12;
     const notices = {
-      notice: `
-        <div class="panel-tag">公开只读</div>
-        <div class="notice-item"><strong>建站小记</strong><br>欢迎来到 AIME。这里放着我的设定、角色和一点更新记录。</div>
-        <div class="notice-item"><strong>更新公告</strong><br>当前为个人展示版：公开区固定只读，访客自己的角色与故事保存在她自己的浏览器里。</div>
-        <div class="notice-item"><strong>使用边界</strong><br>访客不能修改站长内容，也不会上传或公开任何访客内容。</div>
-        <div class="fine-print">声明：本站为个人免费、非商业项目；不提供站内 AI 生成，不接服务器、无登录、无云同步。</div>`,
-      privacy: `
-        <div class="panel-tag">本地保存</div>
-        <div class="notice-item"><strong>只存在你的浏览器里</strong><br>你在小本子里建的角色、IF 线、故事、朋友圈、聊天、信件、心情、截图和备份，都只保存在当前设备的浏览器本地。</div>
-        <div class="notice-item"><strong>不上传、不公开</strong><br>本站没有服务器同步，也不会把你的内容上传或展示给其他访客。</div>
-        <div class="notice-item"><strong>换设备前请导出备份</strong><br>清理浏览器缓存或换设备可能丢失本地数据，建议定期导出备份文件，换设备时再导入。</div>
-        <div class="fine-print">声明：个人非商业项目；零服务器、无登录、无云同步；站内不调用 AI。</div>`,
+      notice: `<div class="notice-item">本站为 Zayniy 的个人非营利展示站，禁止将本站及站内内容用于任何盈利项目。</div>`,
+      privacy: `<div class="notice-item">本站无需登录，不收集、不上传你的内容。你的角色、聊天、手账等记录只保存在当前设备的浏览器里；清理浏览器数据或换设备会丢失。</div>`,
     };
 
     function openPanel(key) {
-      panelTitle.textContent = key === 'notice' ? '公告与声明' : '隐私说明';
+      panelTitle.textContent = key === 'notice' ? '公告' : '隐私';
       panelBody.innerHTML = notices[key] || '';
       panelMask.classList.add('show');
       panelMask.setAttribute('aria-hidden', 'false');
@@ -2001,27 +1991,40 @@
 
   const ROLE_DATA = [
     {
-      key: 'lin', name: '林休翊', face: '^ ^',
-      cardBg: '#DCEFFF', cardShade: '#C4E3FC', cardInk: '#4E6E8C', cardInkSoft: '#7D99B3',
-      cLight: '#E8F5FF', cMain: '#CFE8FC', cShade: '#B9DCF8', cDeep: '#5E7C9B', cPaper: '#F5FAFF',
-      cLine: 'rgba(130, 165, 200, 0.22)',
-      orig: '温柔克制系。便利店夜班，记得熟客口味。话不多，但会留意你今天有没有好好吃饭。',
-      ifLine: '如果我先告白｜状态：未完\n也许某天夜班结束后，他会把多留的那份热牛奶推到我面前。',
+      key: 'linchi', name: '林栖迟', tag: '蓄仇藏情兄长——林家大养子',
+      orig: '最爱护你的养兄，私底下既爱恋你，又与你有着血海深仇，他陷于道德和情意里无法两全。',
+      ifLine: '敬请期待♡',
     },
     {
-      key: 'qi', name: '祁修雨', face: '• ᴗ •',
-      cardBg: '#F0E8FF', cardShade: '#DCCDFB', cardInk: '#66528F', cardInkSoft: '#9280B5',
-      cLight: '#F5F0FF', cMain: '#E4D8FF', cShade: '#D1C0FB', cDeep: '#7562A3', cPaper: '#FAF7FF',
-      cLine: 'rgba(150, 130, 200, 0.20)',
-      orig: '外冷内热的雨夜来客。话少，但会留意很多细节。习惯在雨天带一把多出来的伞。',
-      ifLine: '雨停之前｜状态：未完\n如果那天我没有先走，他会不会把伞留给我，自己淋雨回去。',
+      key: 'linxu', name: '林休诩', tag: '疏离病娇二哥——林家二养子',
+      orig: '表面对你疏离，实则私下念着你名字的养哥，他因为亲生父亲的阴影从而不敢真正步入爱情。',
+      ifLine: '敬请期待♡',
+    },
+    {
+      key: 'linmu', name: '林沐屿', tag: '年下白切黑养弟——林家三养子',
+      orig: '他是你强烈要求领养的小孩，你将他从孤儿院带入林家，也成了他生命的全部。后面你成为林氏娱乐副总裁，他便也当了艺人，成为了顶流男演员。',
+      ifLine: '敬请期待♡',
+    },
+    {
+      key: 'felix', name: 'Felix', tag: '',
+      orig: '傲娇小猫咪塑AI，专属于你的AI恋人。',
+      ifLine: '敬请期待♡',
+    },
+    {
+      key: 'jiang', name: '江屿舟', tag: '久别重逢的初恋上司——江屿舟',
+      orig: '你高中时期的同桌，后面因为父母被迫与你不辞而别，十几年后，你成为了他公司的下属……',
+      ifLine: '敬请期待♡',
+    },
+    {
+      key: 'qi', name: '祁怜雨', tag: '错爱悲情作家——祁怜雨',
+      orig: '山中坠落被你救下的作家，山中里的三个月，你们心系于彼此。可是后面他恢复了记忆，他是著名悲情作家“泣怜”，是承诺了别人一辈子的未婚夫。\n“我和你的爱，只是错误”',
+      ifLine: '敬请期待♡',
     },
   ];
 
   const detailView = $('#view-zayniy-detail');
   const charName = $('#charName');
-  const charBall = $('#charBall');
-  const charFace = $('.ball-face', charBall);
+  const settingTag = $('#settingTag');
   const settingOrig = $('#settingOrig');
   const settingIf = $('#settingIf');
 
@@ -2033,47 +2036,23 @@
       card.type = 'button';
       card.className = 'role-card';
       card.dataset.role = role.key;
-      card.style.setProperty('--card-bg', role.cardBg);
-      card.style.setProperty('--card-shade', role.cardShade);
-      card.style.setProperty('--card-ink', role.cardInk);
-      card.style.setProperty('--card-ink-soft', role.cardInkSoft);
-      const name = document.createElement('div');
+      const name = document.createElement('span');
       name.className = 'role-card-name'; name.textContent = role.name;
-      const hint = document.createElement('div');
-      hint.className = 'role-card-hint'; hint.textContent = '点开看设定';
-      card.append(name, hint);
+      card.append(name);
       card.addEventListener('click', () => navigate('zayniy/settings/' + role.key));
       grid.appendChild(card);
     });
   }
 
   function renderZayniyDetail(role) {
-    detailView.style.setProperty('--c-light', role.cLight);
-    detailView.style.setProperty('--c-main', role.cMain);
-    detailView.style.setProperty('--c-shade', role.cShade);
-    detailView.style.setProperty('--c-deep', role.cDeep);
-    detailView.style.setProperty('--c-paper', role.cPaper);
-    detailView.style.setProperty('--c-line', role.cLine);
-    detailView.style.backgroundColor = role.cPaper;
     charName.textContent = role.name;
-    charFace.textContent = role.face;
+    settingTag.textContent = role.tag || '';
+    settingTag.hidden = !role.tag;
     settingOrig.textContent = role.orig;
     settingIf.textContent = role.ifLine;
     const scroller = $('.scroll-page', detailView);
     if (scroller) detailView.scrollTop = 0;
   }
-
-  charBall.addEventListener('click', () => {
-    if (!detailRole) return;
-    charBall.animate([
-      { transform: 'scale(1, 1)' }, { transform: 'scale(1.08, 0.92)' },
-      { transform: 'scale(0.96, 1.04)' }, { transform: 'scale(1, 1)' },
-    ], { duration: 300, easing: 'ease-out' });
-    const faces = ['^ ^', '> <', '^ ω ^', '• ᴗ •'];
-    charFace.textContent = faces[Math.floor(Math.random() * faces.length)];
-    setTimeout(() => { if (detailRole) charFace.textContent = detailRole.face; }, 450);
-  });
-  onActivate(charBall, () => charBall.click());
 
   renderRoleGrid();
 

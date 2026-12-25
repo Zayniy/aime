@@ -3905,3 +3905,47 @@ html.invite-locked #app { display: none !important; }
 
 /* 信件：删除信的轻量危险入口 */
 .letter-reader-actions .letter-delete-btn { margin-left: auto; color: #A7766C; }
+
+/* Zayniy 设定：与公告 / 隐私一致的磨砂按钮与卡片 */
+#view-zayniy-settings .role-grid { display: flex; flex-direction: column; gap: 12px; width: min(100%, 440px); margin: 18px auto 0; }
+#view-zayniy-settings .role-card { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 56px; padding: 14px 20px; border: 1px solid var(--glass-line); border-radius: 18px; background: var(--glass-bg); color: var(--ink); text-align: center; -webkit-backdrop-filter: blur(18px) saturate(1.1); backdrop-filter: blur(18px) saturate(1.1); box-shadow: 0 8px 24px rgba(83, 69, 57, .08), inset 0 1px 0 rgba(255, 255, 255, .55); transition: transform .16s ease, background .16s ease; }
+#view-zayniy-settings .role-card:hover { background: var(--glass-base); }
+#view-zayniy-settings .role-card:active { transform: scale(.985); }
+#view-zayniy-settings .role-card-name { color: inherit; font-size: 16px; font-weight: 500; letter-spacing: .12em; line-height: 1.4; }
+#view-zayniy-detail .detail-wrap { background: transparent; padding-bottom: 20px; }
+#view-zayniy-detail .detail-wrap > .top-row { align-self: stretch; width: 100%; }
+#view-zayniy-detail .char-name { margin: 8px 0 5px; font-size: 24px; font-weight: 500; letter-spacing: .16em; line-height: 1.4; text-align: center; }
+#view-zayniy-detail .setting-tag { margin: 0 0 17px; color: var(--ink-soft); font-size: 12.5px; line-height: 1.7; letter-spacing: .06em; text-align: center; }
+#view-zayniy-detail .setting-tag[hidden] { display: none; }
+#view-zayniy-detail .diary-sheet { width: min(100%, 440px); max-width: 440px; padding: 20px 18px 22px; border: 1px solid var(--glass-line); border-radius: 22px; background: var(--glass-bg); -webkit-backdrop-filter: blur(18px) saturate(1.1); backdrop-filter: blur(18px) saturate(1.1); box-shadow: 0 12px 32px rgba(83, 69, 57, .09), inset 0 1px 0 rgba(255, 255, 255, .6); }
+#view-zayniy-detail .section + .section { margin-top: 18px; padding-top: 17px; border-top: 1px solid var(--glass-line); }
+#view-zayniy-detail .section-title { display: block; margin: 0 0 6px; color: var(--ink-soft); font-size: 12px; font-weight: 500; letter-spacing: .08em; }
+#view-zayniy-detail .section-title::before { display: none; }
+#view-zayniy-detail .diary-lines { padding: 0; border-radius: 0; background: none; }
+#view-zayniy-detail .setting-text { min-height: 0; color: var(--ink); font-size: 14px; line-height: 1.95; letter-spacing: .02em; white-space: pre-wrap; overflow-wrap: anywhere; opacity: .9; }
+
+/* 设置 · 我的主题与备份 */
+.ape-theme-save { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+#apeThemeName { flex: 1 1 145px; min-width: 0; padding: 10px 13px; border: 1px solid #E1D6C8; border-radius: 14px; background: var(--glass-base); color: var(--ink); font: inherit; font-size: 12px; line-height: 1.5; outline: none; }
+#apeThemeName:focus { border-color: var(--accent); }
+.ape-theme-save .letter-primary { flex: none; padding: 10px 15px; border-radius: 14px; font-size: 11.5px; line-height: 1.5; }
+.ape-theme-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.ape-theme-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid #EDE3D6; border-radius: 16px; background: var(--glass-base); }
+.ape-theme-main { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.ape-theme-swatch { display: flex; flex: none; padding-left: 4px; }
+.ape-theme-swatch i { width: 16px; height: 16px; margin-left: -4px; border: 1px solid rgba(255, 255, 255, .82); border-radius: 50%; box-shadow: 0 1px 3px rgba(77, 62, 49, .12); }
+.ape-theme-name { min-width: 0; color: var(--ink); font-size: 12.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.ape-theme-actions { display: flex; flex: none; gap: 5px; }
+.ape-theme-use, .ape-theme-delete { padding: 6px 11px; border: 0; border-radius: 999px; font: inherit; font-size: 11px; line-height: 1.4; cursor: pointer; }
+.ape-theme-use { background: var(--accent); color: var(--accent-ink); }
+.ape-theme-delete { background: transparent; color: var(--ink-soft); }
+.ape-theme-empty { margin: 15px 2px 0; color: var(--ink-soft); font-size: 11px; }
+.ape-backup-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.ape-backup-actions .letter-primary, .ape-backup-import { display: inline-flex; align-items: center; justify-content: center; min-height: 38px; padding: 9px 16px; border-radius: 999px; font-size: 11.5px; line-height: 1.5; cursor: pointer; }
+.ape-backup-import { border: 1px solid #E1D6C8; background: var(--glass-base); color: var(--ink); }
+.ape-backup-note { margin: 12px 2px 0; color: var(--ink-soft); font-size: 10.5px; line-height: 1.75; }
+.ape-tabs { flex-wrap: wrap; overflow: visible; border-radius: 24px; }
+@media (max-width: 520px) {
+  .ape-tabs { flex-wrap: nowrap; overflow-x: auto; }
+  .ape-tabs button { padding: 9px 5px; font-size: 10.5px; letter-spacing: 0; }
+}
