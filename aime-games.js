@@ -120,6 +120,9 @@
       '这一颗碎掉，今晚睡个好觉。',
     ] },
   ].map(b => ({ ...b, kind: 'mood', text: '', image: moodIconSvg(b.icon), lines: [...b.lines] }));
+  try {
+    window.AIMEGamesStickerIcons = MOOD_BALLS.map(b => ({ key: 'emotion:' + b.icon, name: b.name, image: b.image }));
+  } catch (_) {}
 
   const ROLE_COLORS = ['#CFE8FC', '#E4D8FF', '#FFE0EA', '#FFF4C4', '#DCF8E9', '#F7E5D6', '#E8F0DF', '#E8DCF7'];
   const BALL_SWATCHES = ['#FFE0EA', '#FFF4C4', '#DCF8E9', '#D8EEFF', '#ECE4FF', '#F7F1E5', '#FFD8C8', '#CDEBE8'];

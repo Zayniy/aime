@@ -152,6 +152,12 @@ const S = '#4A4038';
     { key: 'happyLove', name: '幸福', photoBg: '#FFF0F5' },
   ];
   const MOOD_MAP = Object.fromEntries(MOODS.map(m => [m.key, m]));
+  try {
+    window.AIMEMoodStickerIcons = MOODS.map(m => ({
+      key: m.key, name: m.name,
+      image: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(buildMoodSvg(m.key)),
+    }));
+  } catch (_) {}
   const WEEK_NAMES = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
   const pad = n => String(n).padStart(2, '0');
   const makeKey = (y, m, d) => `${y}-${pad(m + 1)}-${pad(d)}`;

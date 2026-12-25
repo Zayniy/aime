@@ -6,9 +6,9 @@
 <meta name="theme-color" content="#FDFBF8">
 <meta name="robots" content="noindex, nofollow">
 <title>AIME</title>
-<link rel="stylesheet" href="./aime.css?v=20261225f">
-  <link rel="stylesheet" href="./aime-games.css?v=20261225f">
-  <link rel="stylesheet" href="./aime-universe.css?v=20261225f">
+<link rel="stylesheet" href="./aime.css?v=20261225g">
+  <link rel="stylesheet" href="./aime-games.css?v=20261225g">
+  <link rel="stylesheet" href="./aime-universe.css?v=20261225g">
 </head>
 <body data-route="splash">
 <div id="app">
@@ -1181,6 +1181,8 @@
           </div>
           <div class="uv-deck uv-journal-deck" id="uvJournalDeck" hidden></div>
           <div class="uv-dots" id="uvJournalDots" hidden></div>
+          <button type="button" class="uv-journal-arrow is-prev" id="uvJournalPrev" aria-label="上一页" hidden>‹</button>
+          <button type="button" class="uv-journal-arrow is-next" id="uvJournalNext" aria-label="下一页" hidden>›</button>
         </div>
       </section>
     </div>
@@ -1195,6 +1197,7 @@
         <button type="button" data-for="boards" id="uvBoardEditBtn">编辑</button>
         <button type="button" data-for="boards" id="uvBoardNewBtn" aria-label="新建痛板" title="新建痛板">＋</button>
         <button type="button" data-for="journal" id="uvJournalEditBtn">编辑</button>
+        <button type="button" data-for="journal" id="uvJournalContentBtn" hidden>内容</button>
         <button type="button" data-for="journal" id="uvJournalNewBtn" aria-label="新建手账页" title="新建手账页">＋</button>
       </div>
     </header>
@@ -1349,6 +1352,7 @@
 
         <div class="uv-block-head uv-sticker-head"><span>贴纸</span><span class="uv-count" id="uvJournalStickerCount"></span></div>
         <div class="uv-sticker-palette" id="uvStickerPalette" role="group" aria-label="添加贴纸"></div>
+        <label class="uv-pill-btn uv-sticker-import">导入贴纸<input id="uvStickerFile" type="file" accept="image/*" multiple hidden></label>
         <div class="uv-sticker-current" id="uvStickerCurrent"></div>
 
         <div class="uv-sheet-actions uv-journal-actions">
@@ -1999,17 +2003,17 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <noscript><p class="noscript">这个页面需要启用 JavaScript 才能显示。</p></noscript>
-<script src="./aime-chat.js?v=20261225f" defer></script>
-<script src="./aime-mood.js?v=20261225f" defer></script>
-  <script src="./aime-games.js?v=20261225f" defer></script>
-<script src="./aime-universe.js?v=20261225f" defer></script>
-<script src="./aime-role.js?v=20261225f" defer></script>
-<script src="./aime-crop.js?v=20261225f" defer></script>
-<script src="./aime-appearance.js?v=20261225f" defer></script>
-<script src="./aime-ai.js?v=20261225f" defer></script>
-<script src="./aime-invite.js?v=20261225f" defer></script>
-<script src="./aime-settings.js?v=20261225f" defer></script>
-<script src="./aime-page-bg.js?v=20261225f" defer></script>
-<script src="./aime.js?v=20261225f" defer></script>
+<script src="./aime-chat.js?v=20261225g" defer></script>
+<script src="./aime-mood.js?v=20261225g" defer></script>
+  <script src="./aime-games.js?v=20261225g" defer></script>
+<script src="./aime-universe.js?v=20261225g" defer></script>
+<script src="./aime-role.js?v=20261225g" defer></script>
+<script src="./aime-crop.js?v=20261225g" defer></script>
+<script src="./aime-appearance.js?v=20261225g" defer></script>
+<script src="./aime-ai.js?v=20261225g" defer></script>
+<script src="./aime-invite.js?v=20261225g" defer></script>
+<script src="./aime-settings.js?v=20261225g" defer></script>
+<script src="./aime-page-bg.js?v=20261225g" defer></script>
+<script src="./aime.js?v=20261225g" defer></script>
 </body>
 </html>

@@ -70,7 +70,7 @@
       ],
     },
   };
-  const BOARD_ORDER = ['ribbon', 'kraft', 'polaroid', 'check', 'moon', 'lace'];
+  const BOARD_ORDER = ['kraft', 'polaroid', 'check'];
   const PAGE_TITLES = { space: '小星球', together: '同频', boards: '痛板墙', journal: '手账本' };
   const AVATAR_BG = ['#D4E5E0', '#EDDCD0', '#DCDCF0', '#F2E3BC', '#E1E8D0', '#F0D8E0', '#D5E2EF', '#E7D7E7'];
   const JOURNAL_INKS = { ink: '#4b4138', brown: '#6d5042', rose: '#a36773', green: '#48685c', blue: '#4e6681' };
@@ -79,7 +79,7 @@
   const JOURNAL_FONT_ORDER = ['sans', 'serif', 'kai'];
   const JOURNAL_LAYOUTS = { polaroid: '白边', soft: '圆角', round: '圆片' };
   const JOURNAL_LAYOUT_ORDER = ['polaroid', 'soft', 'round'];
-  const STICKER_SPOTS = [[9, 6, -9], [86, 26, 10], [7, 45, -7], [91, 75, -8], [50, 13, 4], [15, 58, -12], [85, 58, 11], [50, 92, -5]];
+  const STICKER_SPOTS = [[9, 6, -9], [86, 26, 10], [7, 45, -7], [91, 75, -8], [50, 47, 4], [15, 58, -12], [85, 58, 11], [50, 92, -5]];
   const JOURNAL_STICKERS = {
     heart: { name: '爱心', svg: '<path d="M32 55S9 41 9 24.5C9 15.5 16.5 10 24 13.5c3.6 1.7 6.3 4.6 8 7 1.7-2.4 4.4-5.3 8-7C47.5 10 55 15.5 55 24.5 55 41 32 55 32 55Z" fill="#e9a2a9" stroke="#fff9ef" stroke-width="3"/><path d="M20 23c1-4 5-5 8-4" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".72"/>' },
     star: { name: '星星', svg: '<path d="m32 5 8 17.5 19 2.6-14 13.3 3.5 18.8L32 48.4 15.5 57.2 19 38.4 5 25.1l19-2.6Z" fill="#f2cb6d" stroke="#fffaf0" stroke-width="3" stroke-linejoin="round"/><path d="M25 23c3-4 9-6 13-4" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" opacity=".6"/>' },
@@ -141,7 +141,7 @@
       img.src = src;
     });
   }
-  async function compressImage(file, { maxSide = 1200, quality = .82 } = {}) {
+  async function compressImage(file, { maxSide = 1200, quality = .82, preserveAlpha = false } = {}) {
     if (!file || !file.type || !file.type.startsWith('image/')) throw new Error('not-image');
     if (file.size > 25 * 1024 * 1024) throw new Error('too-big');
     const img = await loadImage(await readFileAsDataURL(file));
@@ -149,9 +149,10 @@
     const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
     const cw = Math.max(1, Math.round(img.naturalWidth * scale)), ch = Math.max(1, Math.round(img.naturalHeight * scale));
     const canvas = document.createElement('canvas'); canvas.width = cw; canvas.height = ch;
-    const c = canvas.getContext('2d'); c.fillStyle = '#FFFFFF'; c.fillRect(0, 0, cw, ch);
+    const c = canvas.getContext('2d');
+    if (!preserveAlpha) { c.fillStyle = '#FFFFFF'; c.fillRect(0, 0, cw, ch); }
     c.drawImage(img, 0, 0, cw, ch);
-    return canvas.toDataURL('image/jpeg', quality);
+    return canvas.toDataURL(preserveAlpha ? 'image/webp' : 'image/jpeg', quality);
   }
   function imageError(err) {
     if (err && err.message === 'too-big') return '这张图太大了，换张小一点的吧';
@@ -179,7 +180,7 @@
       pageBackgrounds: {
         together: { background: '', bgPreset: 'lilac' }, boards: { background: '', bgPreset: 'peach' }, journal: { background: '', bgPreset: 'sand' },
       },
-      ballImages: {}, quotes: {}, track: null, companionId: '', boards: [], journalPages: [], updatedAt: 0,
+      ballImages: {}, quotes: {}, track: null, companionId: '', customStickers: [], boards: [], journalPages: [], updatedAt: 0,
     };
   }
   function normalizeState(raw) {
@@ -199,6 +200,17 @@
     if (raw.track && typeof raw.track === 'object' && typeof raw.track.name === 'string' && raw.track.blob instanceof Blob) {
       track = { name: raw.track.name, mime: typeof raw.track.mime === 'string' ? raw.track.mime : raw.track.blob.type || '', blob: raw.track.blob };
     }
+    const customStickers = Array.isArray(raw.customStickers) ? raw.customStickers.slice(0, 48).map(s => {
+      if (!s || typeof s !== 'object' || typeof s.image !== 'string' || !s.image.startsWith('data:image/')) return null;
+      return { id: typeof s.id === 'string' && s.id ? s.id : makeId('sticker'), name: typeof s.name === 'string' ? s.name.slice(0, 30) : '我的贴纸', image: s.image };
+    }).filter(Boolean) : [];
+    const customStickerIds = new Set(customStickers.map(s => s.id));
+    function isKnownSticker(kind) {
+      if (typeof kind !== 'string') return false;
+      if (Object.prototype.hasOwnProperty.call(JOURNAL_STICKERS, kind)) return true;
+      if (kind.startsWith('mood:') || kind.startsWith('emotion:')) return true;
+      return kind.startsWith('custom:') && customStickerIds.has(kind.slice(7));
+    }
     const boards = Array.isArray(raw.boards) ? raw.boards.slice(0, MAX_BOARDS).map((b, bi) => {
       if (!b || typeof b !== 'object' || !Object.prototype.hasOwnProperty.call(BOARD_TEMPLATES, b.template)) return null;
       const tpl = BOARD_TEMPLATES[b.template];
@@ -215,19 +227,26 @@
       const photoLayout = Object.prototype.hasOwnProperty.call(JOURNAL_LAYOUTS, p.photoLayout) ? p.photoLayout : 'polaroid';
       const font = Object.prototype.hasOwnProperty.call(JOURNAL_FONTS, p.font) ? p.font : 'sans';
       const ink = Object.prototype.hasOwnProperty.call(JOURNAL_INKS, p.ink) ? p.ink : (paper === 'kraft' ? 'brown' : 'ink');
-      const stickers = Array.isArray(p.stickers) ? p.stickers.filter(s => s && Object.prototype.hasOwnProperty.call(JOURNAL_STICKERS, s.kind)).slice(0, 24).map(s => ({
+      const stickers = Array.isArray(p.stickers) ? p.stickers.filter(s => s && isKnownSticker(s.kind)).slice(0, 24).map(s => ({
         kind: s.kind,
         x: clamp(Number.isFinite(Number(s.x)) ? Number(s.x) : 50, 3, 97),
         y: clamp(Number.isFinite(Number(s.y)) ? Number(s.y) : 50, 3, 97),
         rot: clamp(Number.isFinite(Number(s.rot)) ? Number(s.rot) : 0, -45, 45),
       })) : [];
+      const tr = p.textOffset && typeof p.textOffset === 'object' ? p.textOffset : {};
+      const textOffset = { x: clamp(Number.isFinite(Number(tr.x)) ? Number(tr.x) : 0, -100, 100), y: clamp(Number.isFinite(Number(tr.y)) ? Number(tr.y) : 0, -100, 100) };
+      const rawOffsets = Array.isArray(p.photoOffsets) ? p.photoOffsets : [];
+      const photoOffsets = photos.map((_, i) => {
+        const o = rawOffsets[i] && typeof rawOffsets[i] === 'object' ? rawOffsets[i] : {};
+        return { x: clamp(Number.isFinite(Number(o.x)) ? Number(o.x) : 0, -100, 100), y: clamp(Number.isFinite(Number(o.y)) ? Number(o.y) : 0, -100, 100) };
+      });
       return {
         id: typeof p.id === 'string' && p.id ? p.id : makeId('page'),
         paper,
         date: typeof p.date === 'string' ? p.date.slice(0, 20) : '',
         title: typeof p.title === 'string' ? p.title.slice(0, 80) : '',
         body: typeof p.body === 'string' ? p.body.slice(0, 2200) : '',
-        photos, photoLayout, font, ink, stickers,
+        photos, photoLayout, font, ink, stickers, textOffset, photoOffsets,
       };
     }).filter(Boolean) : [];
     const rawPbs = raw.pageBackgrounds && typeof raw.pageBackgrounds === 'object' ? raw.pageBackgrounds : {};
@@ -244,7 +263,7 @@
       memberIds: Array.isArray(raw.memberIds) ? raw.memberIds.filter(x => typeof x === 'string').slice(0, MAX_CHARS) : [],
       background: typeof raw.background === 'string' && raw.background.startsWith('data:image/') ? raw.background : '',
       bgPreset: Object.prototype.hasOwnProperty.call(BG_PRESETS, raw.bgPreset) ? raw.bgPreset : base.bgPreset,
-      pageBackgrounds,
+      pageBackgrounds, customStickers,
       ballImages, quotes, track,
       companionId: typeof raw.companionId === 'string' ? raw.companionId : '',
       boards, journalPages, updatedAt: Number(raw.updatedAt) || 0,
@@ -271,7 +290,7 @@
       const audioEl = $('#uvAudio'), audioInput = $('#uvAudioInput'), playToggle = $('#uvPlayToggle'), audioPick = $('#uvAudioPick'), audioStop = $('#uvAudioStop'), trackName = $('#uvTrackName');
       const timerFace = $('#uvTimerFace'), timerText = $('#uvTimerText'), timerToggle = $('#uvTimerToggle'), timerReset = $('#uvTimerReset'), timerDone = $('#uvTimerDone'), durations = $('#uvDurations');
       const boardEmpty = $('#uvBoardEmpty'), boardDeck = $('#uvBoardDeck'), boardDots = $('#uvBoardDots');
-      const journalEmpty = $('#uvJournalEmpty'), journalDeck = $('#uvJournalDeck'), journalDots = $('#uvJournalDots');
+      const journalEmpty = $('#uvJournalEmpty'), journalDeck = $('#uvJournalDeck'), journalDots = $('#uvJournalDots'), journalPrev = $('#uvJournalPrev'), journalNext = $('#uvJournalNext');
       const decorateMask = $('#uvDecorateMask'), decorateForm = $('#uvDecorateForm');
       const decorateBtn = $('#uvDecorateBtn'), companionBtn = $('#uvCompanionBtn'), boardEditBtn = $('#uvBoardEditBtn'), boardNewBtn = $('#uvBoardNewBtn'), journalEditBtn = $('#uvJournalEditBtn'), journalNewBtn = $('#uvJournalNewBtn');
       const companionMask = $('#uvCompanionMask'), companionList = $('#uvCompanionList'), companionGoSpace = $('#uvCompanionGoSpace');
@@ -281,7 +300,7 @@
       const boardFile = $('#uvBoardFile');
       const journalMask = $('#uvJournalMask'), journalForm = $('#uvJournalForm'), journalTitle = $('#uvJournalEditorTitle');
       const journalDate = $('#uvJournalDate'), journalTitleInput = $('#uvJournalTitleInput'), journalBody = $('#uvJournalBody'), journalPhotoList = $('#uvJournalPhotoList'), journalPhotoCount = $('#uvJournalPhotoCount'), journalFile = $('#uvJournalFile'), journalDelete = $('#uvJournalDelete');
-      const uvInkOptions = $('#uvInkOptions'), uvFontOptions = $('#uvFontOptions'), uvPhotoLayouts = $('#uvPhotoLayouts'), uvStickerPalette = $('#uvStickerPalette'), uvStickerCurrent = $('#uvStickerCurrent'), uvJournalStickerCount = $('#uvJournalStickerCount');
+      const uvInkOptions = $('#uvInkOptions'), uvFontOptions = $('#uvFontOptions'), uvPhotoLayouts = $('#uvPhotoLayouts'), uvStickerPalette = $('#uvStickerPalette'), uvStickerCurrent = $('#uvStickerCurrent'), uvJournalStickerCount = $('#uvJournalStickerCount'), uvStickerFile = $('#uvStickerFile'), journalContentBtn = $('#uvJournalContentBtn');
       const allMasks = $$('.uv-mask', view);
       const bgInput = $('#uvBgInput'), bgPreview = $('#uvBgPreview'), bgPresets = $('#uvBgPresets'), memberList = $('#uvMemberList'), memberCount = $('#uvMemberCount'), skinList = $('#uvSkinList'), quoteTabs = $('#uvQuoteTabs'), quoteRows = $('#uvQuoteRows'), quoteAdd = $('#uvQuoteAdd'), skinFile = $('#uvSkinFile');
       const bgBtn = $('#uvBgBtn'), bgMask = $('#uvBgMask'), bgGlobalPreview = $('#uvBgGlobalPreview'), bgGlobalPresets = $('#uvBgGlobalPresets'), bgGlobalInput = $('#uvBgGlobalInput');
@@ -301,8 +320,8 @@
       let togetherMode = 'listen';
       let decoratedDraft = null, quoteEditingId = 'me', skinTargetId = '';
       let currentBoard = 0, boardMenuId = '', activeSlot = null, templateCtx = null;
-      let currentJournal = 0, journalEditingId = '', journalDraft = null;
-      let bgEditingPage = 'space', journalStickerDrag = null;
+      let currentJournal = 0, journalEditingId = '', journalDraft = null, journalLayoutEditId = '';
+      let bgEditingPage = 'space', journalElementDrag = null;
       const study = { duration: 1500, remaining: 1500, running: false, done: false, endAt: 0, timer: 0 };
 
       try { if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) space.reduced = true; } catch (_) {}
@@ -769,6 +788,7 @@
       function setPage(next, initial) {
         if (!PAGE_TITLES[next]) next = 'space';
         const prev = page; page = next; view.dataset.page = next;
+        if (prev === 'journal' && next !== 'journal' && journalLayoutEditId) endJournalLayoutEdit(false);
         $$('.uv-page', view).forEach(p => { const on = p.dataset.uvPage === next; p.hidden = !on; p.classList.toggle('is-active', on); });
         $$('#uvNav [data-uv-go]').forEach(b => { const on = b.dataset.uvGo === next; b.classList.toggle('is-active', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
         pageTitle.textContent = PAGE_TITLES[next];
@@ -782,7 +802,10 @@
       nav.addEventListener('click', (e) => { const b = e.target.closest('[data-uv-go]'); if (b) setPage(b.dataset.uvGo); });
       backBtn.addEventListener('click', () => goBack('space'));
       boardEditBtn.addEventListener('click', openBoardMenu);
-      journalEditBtn.addEventListener('click', () => { const p = state.journalPages[currentJournal]; if (p) openJournalEditor(p.id); });
+      journalEditBtn.addEventListener('click', () => {
+        if (journalLayoutEditId) endJournalLayoutEdit(); else beginJournalLayoutEdit();
+      });
+      journalContentBtn.addEventListener('click', () => { const p = state.journalPages[currentJournal]; if (p) openJournalEditor(p.id); });
       boardNewBtn.addEventListener('click', () => openTemplateChooser({ mode: 'new' }));
       journalNewBtn.addEventListener('click', () => openJournalEditor(''));
       $('#uvBoardEmptyNew').addEventListener('click', () => openTemplateChooser({ mode: 'new' }));
@@ -1041,10 +1064,56 @@
       });
 
       /* ── journal ───────────────────────────────────── */
+      function stickerImage(kind) {
+        if (JOURNAL_STICKERS[kind]) return stickerUri(kind);
+        if (kind.startsWith('mood:')) { const x = (window.AIMEMoodStickerIcons || []).find(a => 'mood:' + a.key === kind); return x ? x.image : ''; }
+        if (kind.startsWith('emotion:')) { const x = (window.AIMEGamesStickerIcons || []).find(a => a.key === kind); return x ? x.image : ''; }
+        if (kind.startsWith('custom:')) { const x = state.customStickers.find(a => 'custom:' + a.id === kind); return x ? x.image : ''; }
+        return '';
+      }
+      function stickerName(kind) {
+        if (JOURNAL_STICKERS[kind]) return JOURNAL_STICKERS[kind].name;
+        if (kind.startsWith('mood:')) { const x = (window.AIMEMoodStickerIcons || []).find(a => 'mood:' + a.key === kind); return x ? x.name : '心情'; }
+        if (kind.startsWith('emotion:')) { const x = (window.AIMEGamesStickerIcons || []).find(a => a.key === kind); return x ? x.name : '情绪'; }
+        if (kind.startsWith('custom:')) { const x = state.customStickers.find(a => 'custom:' + a.id === kind); return x ? x.name : '我的贴纸'; }
+        return '贴纸';
+      }
+      function stickerCollections() {
+        const mood = (window.AIMEMoodStickerIcons || []).map(x => ({ kind: 'mood:' + x.key, name: x.name, image: x.image }));
+        const emotion = (window.AIMEGamesStickerIcons || []).map(x => ({ kind: x.key, name: x.name, image: x.image }));
+        const custom = state.customStickers.map(x => ({ kind: 'custom:' + x.id, name: x.name, image: x.image }));
+        return [
+          { title: '手绘', items: STICKER_ORDER.map(kind => ({ kind, name: JOURNAL_STICKERS[kind].name, image: stickerUri(kind) })) },
+          { title: '心情', items: mood }, { title: '情绪', items: emotion }, { title: '导入', items: custom },
+        ];
+      }
+      function syncJournalEditMode() {
+        if (journalLayoutEditId && !state.journalPages.some(p => p.id === journalLayoutEditId)) journalLayoutEditId = '';
+        const editing = !!journalLayoutEditId;
+        view.classList.toggle('is-journal-edit', editing);
+        journalEditBtn.textContent = editing ? '完成' : '编辑';
+        journalEditBtn.setAttribute('aria-label', editing ? '完成排版并锁定' : '编辑排版');
+        journalContentBtn.hidden = !editing;
+        bgBtn.hidden = editing; journalNewBtn.hidden = editing;
+        $$('.uv-journal-slide', journalDeck).forEach(slide => slide.classList.toggle('is-layout-edit', editing && slide.dataset.pageId === journalLayoutEditId));
+      }
+      function beginJournalLayoutEdit() { const p = state.journalPages[currentJournal]; if (!p) return; journalLayoutEditId = p.id; syncJournalEditMode(); }
+      function endJournalLayoutEdit(save = true) { if (!journalLayoutEditId) return; journalLayoutEditId = ''; journalElementDrag = null; syncJournalEditMode(); if (save) persist(); }
+      function updateJournalPager() {
+        const count = state.journalPages.length; const show = count > 1;
+        journalPrev.hidden = !show; journalNext.hidden = !show;
+        if (show) { journalPrev.disabled = currentJournal <= 0; journalNext.disabled = currentJournal >= count - 1; }
+      }
+      function goJournal(index) {
+        const n = state.journalPages.length; if (n < 2) return;
+        const i = clamp(index, 0, n - 1); if (i === currentJournal) return;
+        endJournalLayoutEdit(false); currentJournal = i; updateDots(journalDots, i); updateJournalPager();
+        journalDeck.scrollTo({ left: i * Math.max(1, journalDeck.clientWidth), behavior: 'smooth' });
+      }
       function renderJournalDeck() {
         const pages = state.journalPages; const has = pages.length > 0;
         journalEmpty.hidden = has; journalDeck.hidden = !has; journalDots.hidden = !has; journalEditBtn.hidden = !has;
-        if (!has) { journalDeck.replaceChildren(); journalDots.replaceChildren(); currentJournal = 0; return; }
+        if (!has) { journalDeck.replaceChildren(); journalDots.replaceChildren(); currentJournal = 0; journalLayoutEditId = ''; journalPrev.hidden = true; journalNext.hidden = true; syncJournalEditMode(); return; }
         currentJournal = clamp(currentJournal, 0, pages.length - 1);
         const frag = document.createDocumentFragment();
         pages.forEach((p) => {
@@ -1056,63 +1125,92 @@
           const fontName = p.font === 'serif' ? '--font-serif' : (p.font === 'kai' ? '--font-kai' : '--font-system');
           article.style.setProperty('--uv-journal-font', 'var(' + fontName + ')');
           const inner = document.createElement('div'); inner.className = 'uv-journal-inner';
-          if (p.date) { const d = document.createElement('div'); d.className = 'uv-journal-date'; d.textContent = p.date.replace(/-/g, '.'); inner.append(d); }
-          if (p.title) { const h = document.createElement('h3'); h.className = 'uv-journal-heading'; h.textContent = p.title; inner.append(h); }
-          const body = document.createElement('div'); body.className = 'uv-journal-body'; body.textContent = p.body || ''; inner.append(body);
+          const textWrap = document.createElement('div'); textWrap.className = 'uv-journal-text'; textWrap.dataset.journalText = '1';
+          textWrap.style.setProperty('--uv-dx', (p.textOffset ? p.textOffset.x : 0) + '%'); textWrap.style.setProperty('--uv-dy', (p.textOffset ? p.textOffset.y : 0) + '%');
+          if (p.date) { const d = document.createElement('div'); d.className = 'uv-journal-date'; d.textContent = p.date.replace(/-/g, '.'); textWrap.append(d); }
+          if (p.title) { const h = document.createElement('h3'); h.className = 'uv-journal-heading'; h.textContent = p.title; textWrap.append(h); }
+          const body = document.createElement('div'); body.className = 'uv-journal-body'; body.textContent = p.body || ''; textWrap.append(body);
+          inner.append(textWrap);
           if (p.photos.length) {
             const ph = document.createElement('div'); ph.className = 'uv-journal-photos n' + p.photos.length;
-            p.photos.forEach(src => { const img = document.createElement('img'); img.src = src; img.alt = '手账照片'; img.draggable = false; ph.append(img); });
+            p.photos.forEach((src, i) => {
+              const img = document.createElement('img'); img.src = src; img.alt = '手账照片'; img.draggable = false; img.dataset.photoI = i;
+              const off = p.photoOffsets && p.photoOffsets[i] ? p.photoOffsets[i] : { x: 0, y: 0 };
+              img.style.setProperty('--uv-dx', off.x + '%'); img.style.setProperty('--uv-dy', off.y + '%'); ph.append(img);
+            });
             inner.append(ph);
           }
           article.append(inner);
           (p.stickers || []).forEach((s, i) => {
+            const image = stickerImage(s.kind); if (!image) return;
             const st = document.createElement('button'); st.type = 'button'; st.className = 'uv-journal-sticker'; st.dataset.stickerI = i;
             st.style.left = s.x + '%'; st.style.top = s.y + '%';
             st.style.setProperty('--uv-rot', (Number(s.rot) || 0) + 'deg');
-            st.style.backgroundImage = 'url("' + stickerUri(s.kind) + '")';
-            st.setAttribute('aria-label', (JOURNAL_STICKERS[s.kind] ? JOURNAL_STICKERS[s.kind].name : '贴纸') + '，拖动调整位置');
+            st.style.backgroundImage = 'url("' + image + '")';
+            st.setAttribute('aria-label', stickerName(s.kind) + '，编辑时可拖动');
             article.append(st);
           });
+          if (journalLayoutEditId === p.id) slide.classList.add('is-layout-edit');
           slide.append(article); frag.append(slide);
         });
         journalDeck.replaceChildren(frag); renderDots(journalDots, pages.length, currentJournal);
+        updateJournalPager(); syncJournalEditMode();
         if (page === 'journal' && journalDeck.clientWidth) journalDeck.scrollLeft = currentJournal * journalDeck.clientWidth;
       }
       function syncJournalIndex() {
         const i = clamp(Math.round(journalDeck.scrollLeft / Math.max(1, journalDeck.clientWidth)), 0, Math.max(0, state.journalPages.length - 1));
-        if (i !== currentJournal) { currentJournal = i; updateDots(journalDots, i); }
+        if (i !== currentJournal) { if (journalLayoutEditId) endJournalLayoutEdit(false); currentJournal = i; updateDots(journalDots, i); updateJournalPager(); }
       }
       journalDeck.addEventListener('scroll', () => { if (page === 'journal') requestAnimationFrame(syncJournalIndex); }, { passive: true });
       journalDots.addEventListener('click', (e) => {
-        const b = e.target.closest('button[data-index]'); if (!b) return; const i = Number(b.dataset.index); currentJournal = i; journalDeck.scrollTo({ left: i * journalDeck.clientWidth, behavior: 'smooth' }); updateDots(journalDots, i);
+        const b = e.target.closest('button[data-index]'); if (!b) return; const i = Number(b.dataset.index); if (i === currentJournal) return;
+        endJournalLayoutEdit(false); currentJournal = i; updateDots(journalDots, i); updateJournalPager(); journalDeck.scrollTo({ left: i * journalDeck.clientWidth, behavior: 'smooth' });
       });
+      journalPrev.addEventListener('click', () => goJournal(currentJournal - 1));
+      journalNext.addEventListener('click', () => goJournal(currentJournal + 1));
 
-      function onStickerDown(e) {
-        const el = e.target.closest('.uv-journal-sticker'); if (!el || page !== 'journal') return;
-        const slide = el.closest('.uv-journal-slide'), pageEl = el.closest('.uv-journal-page'); if (!slide || !pageEl) return;
-        const p = state.journalPages.find(x => x.id === slide.dataset.pageId); const i = Number(el.dataset.stickerI); const s = p && p.stickers[i];
-        if (!p || !s) return;
+      function onJournalElementDown(e) {
+        if (page !== 'journal' || !journalLayoutEditId) return;
+        const target = e.target.closest('.uv-journal-sticker, .uv-journal-text, .uv-journal-photos img'); if (!target) return;
+        const slide = target.closest('.uv-journal-slide'), pageEl = target.closest('.uv-journal-page'); if (!slide || !pageEl || slide.dataset.pageId !== journalLayoutEditId) return;
+        const p = state.journalPages.find(x => x.id === journalLayoutEditId); if (!p) return;
+        let kind = 'photo', index = 0, offset = null;
+        if (target.classList.contains('uv-journal-sticker')) { kind = 'sticker'; index = Number(target.dataset.stickerI); offset = p.stickers[index]; }
+        else if (target.classList.contains('uv-journal-text')) { kind = 'text'; offset = p.textOffset; }
+        else { kind = 'photo'; index = Number(target.dataset.photoI); offset = p.photoOffsets[index]; }
+        if (!offset) return;
         e.preventDefault(); e.stopPropagation();
-        const rect = pageEl.getBoundingClientRect();
-        journalStickerDrag = { el, pageId: p.id, index: i, rect, pointerId: e.pointerId, dx: e.clientX - (rect.left + s.x / 100 * rect.width), dy: e.clientY - (rect.top + s.y / 100 * rect.height) };
-        el.classList.add('is-dragging'); try { el.setPointerCapture(e.pointerId); } catch (_) {}
+        const pageRect = pageEl.getBoundingClientRect(), base = target.getBoundingClientRect();
+        let minDx = pageRect.left + 4 - base.left, maxDx = pageRect.right - 4 - base.right;
+        let minDy = pageRect.top + 4 - base.top, maxDy = pageRect.bottom - 4 - base.bottom;
+        if (minDx > maxDx) { const c = (minDx + maxDx) / 2; minDx = c - 6; maxDx = c + 6; }
+        if (minDy > maxDy) { const c = (minDy + maxDy) / 2; minDy = c - 6; maxDy = c + 6; }
+        journalElementDrag = { el: target, pageId: p.id, kind, index, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, minDx, maxDx, minDy, maxDy, pageRect, baseX: Number(offset.x) || 0, baseY: Number(offset.y) || 0 };
+        target.classList.add('is-dragging'); try { target.setPointerCapture(e.pointerId); } catch (_) {}
       }
-      function onStickerMove(e) {
-        if (!journalStickerDrag || e.pointerId !== journalStickerDrag.pointerId) return;
-        const d = journalStickerDrag, p = state.journalPages.find(x => x.id === d.pageId), s = p && p.stickers[d.index]; if (!s) return;
+      function onJournalElementMove(e) {
+        if (!journalElementDrag || e.pointerId !== journalElementDrag.pointerId) return;
+        const d = journalElementDrag, p = state.journalPages.find(x => x.id === d.pageId); if (!p) return;
         e.preventDefault();
-        s.x = clamp((e.clientX - d.dx - d.rect.left) / d.rect.width * 100, 3.5, 96.5);
-        s.y = clamp((e.clientY - d.dy - d.rect.top) / d.rect.height * 100, 3.5, 96.5);
-        d.el.style.left = s.x + '%'; d.el.style.top = s.y + '%';
+        let dx = clamp(e.clientX - d.startX, d.minDx, d.maxDx), dy = clamp(e.clientY - d.startY, d.minDy, d.maxDy);
+        if (d.kind === 'sticker') {
+          const s = p.stickers[d.index]; if (!s) return;
+          s.x = clamp(d.baseX + dx / d.pageRect.width * 100, 3.5, 96.5); s.y = clamp(d.baseY + dy / d.pageRect.height * 100, 3.5, 96.5);
+          d.el.style.left = s.x + '%'; d.el.style.top = s.y + '%';
+        } else {
+          const off = d.kind === 'text' ? p.textOffset : p.photoOffsets[d.index]; if (!off) return;
+          off.x = d.baseX + dx / Math.max(1, d.el.offsetWidth) * 100; off.y = d.baseY + dy / Math.max(1, d.el.offsetHeight) * 100;
+          d.el.style.setProperty('--uv-dx', off.x + '%'); d.el.style.setProperty('--uv-dy', off.y + '%');
+        }
       }
-      function endStickerDrag(e) {
-        if (!journalStickerDrag || e.pointerId !== journalStickerDrag.pointerId) return;
-        const d = journalStickerDrag; journalStickerDrag = null; d.el.classList.remove('is-dragging'); persist();
+      function endJournalElementDrag(e) {
+        if (!journalElementDrag || e.pointerId !== journalElementDrag.pointerId) return;
+        const d = journalElementDrag; journalElementDrag = null; d.el.classList.remove('is-dragging'); persist();
       }
-      journalDeck.addEventListener('pointerdown', onStickerDown);
-      journalDeck.addEventListener('pointermove', onStickerMove);
-      journalDeck.addEventListener('pointerup', endStickerDrag);
-      journalDeck.addEventListener('pointercancel', endStickerDrag);
+      journalDeck.addEventListener('pointerdown', onJournalElementDown);
+      journalDeck.addEventListener('pointermove', onJournalElementMove);
+      journalDeck.addEventListener('pointerup', endJournalElementDrag);
+      journalDeck.addEventListener('pointercancel', endJournalElementDrag);
 
       function syncPaperOptions() {
         $$('.uv-paper-option', $('#uvPaperOptions')).forEach(b => { const on = journalDraft && b.dataset.paper === journalDraft.paper; b.classList.toggle('is-active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
@@ -1151,14 +1249,20 @@
       }
       function renderStickerEditor() {
         uvStickerPalette.replaceChildren(); uvStickerCurrent.replaceChildren(); if (!journalDraft) return;
-        STICKER_ORDER.forEach(kind => {
-          const b = document.createElement('button'); b.type = 'button'; b.className = 'uv-sticker-choice'; b.dataset.stickerAdd = kind;
-          b.style.backgroundImage = 'url("' + stickerUri(kind) + '")'; b.title = JOURNAL_STICKERS[kind].name; b.setAttribute('aria-label', '加一个' + JOURNAL_STICKERS[kind].name);
-          uvStickerPalette.append(b);
+        stickerCollections().forEach(group => {
+          if (!group.items.length) return;
+          const section = document.createElement('div'); section.className = 'uv-sticker-group';
+          const title = document.createElement('span'); title.className = 'uv-sticker-group-title'; title.textContent = group.title; section.append(title);
+          const row = document.createElement('div'); row.className = 'uv-sticker-group-row';
+          group.items.forEach(item => {
+            const b = document.createElement('button'); b.type = 'button'; b.className = 'uv-sticker-choice'; b.dataset.stickerAdd = item.kind;
+            b.style.backgroundImage = 'url("' + item.image + '")'; b.title = item.name; b.setAttribute('aria-label', '加一个' + item.name); row.append(b);
+          });
+          section.append(row); uvStickerPalette.append(section);
         });
         journalDraft.stickers.forEach((s, i) => {
           const chip = document.createElement('span'); chip.className = 'uv-sticker-chip';
-          const pic = document.createElement('span'); pic.className = 'uv-sticker-chip-pic'; pic.style.backgroundImage = 'url("' + stickerUri(s.kind) + '")';
+          const pic = document.createElement('span'); pic.className = 'uv-sticker-chip-pic'; pic.style.backgroundImage = 'url("' + stickerImage(s.kind) + '")';
           const rm = document.createElement('button'); rm.type = 'button'; rm.dataset.stickerDel = i; rm.setAttribute('aria-label', '拿掉贴纸'); rm.textContent = '×';
           chip.append(pic, rm); uvStickerCurrent.append(chip);
         });
@@ -1176,14 +1280,30 @@
         const b = e.target.closest('[data-sticker-del]'); if (!b || !journalDraft) return;
         journalDraft.stickers.splice(Number(b.dataset.stickerDel), 1); renderStickerEditor();
       });
+      uvStickerFile.addEventListener('change', async () => {
+        const files = Array.from(uvStickerFile.files || []); uvStickerFile.value = ''; if (!files.length) return;
+        let added = 0;
+        for (const f of files) {
+          if (state.customStickers.length >= 48) { showToast('导入的贴纸已经很多啦'); break; }
+          try {
+            const image = await compressImage(f, { maxSide: 512, quality: .88, preserveAlpha: true });
+            const name = (f.name.replace(/\.[^.]+$/, '').trim() || '我的贴纸').slice(0, 20);
+            state.customStickers.push({ id: makeId('sticker'), name, image }); added++;
+          } catch (err) { showToast(imageError(err)); }
+        }
+        if (added) { await persist(); if (journalDraft) renderStickerEditor(); }
+      });
 
       function openJournalEditor(pageId) {
+        if (!pageId && journalLayoutEditId) endJournalLayoutEdit(false);
         const existing = pageId ? state.journalPages.find(p => p.id === pageId) : null;
         journalEditingId = existing ? existing.id : '';
         journalDraft = {
           paper: existing ? existing.paper : 'lined', photos: existing ? [...existing.photos] : [],
           photoLayout: existing ? existing.photoLayout : 'polaroid', ink: existing ? existing.ink : 'ink',
           font: existing ? existing.font : 'sans', stickers: existing ? existing.stickers.map(s => ({ ...s })) : [],
+          textOffset: existing ? { ...existing.textOffset } : { x: 0, y: 0 },
+          photoOffsets: existing ? existing.photoOffsets.map(o => ({ ...o })) : [],
         };
         journalTitle.textContent = existing ? '改一页' : '写一页';
         journalDate.value = existing ? existing.date : todayISO();
@@ -1194,7 +1314,7 @@
       }
       journalPhotoList.addEventListener('click', (e) => {
         const b = e.target.closest('[data-phdel]'); if (!b || !journalDraft) return;
-        journalDraft.photos.splice(Number(b.dataset.phdel), 1); renderJournalPhotoList();
+        const i = Number(b.dataset.phdel); journalDraft.photos.splice(i, 1); journalDraft.photoOffsets.splice(i, 1); renderJournalPhotoList();
       });
       journalFile.addEventListener('change', async () => {
         const files = Array.from(journalFile.files || []); journalFile.value = ''; if (!files.length || !journalDraft) return;
@@ -1202,7 +1322,7 @@
         if (room <= 0) { showToast('最多放六张照片'); return; }
         if (files.length > room) showToast('最多放六张照片');
         for (const f of files.slice(0, room)) {
-          try { journalDraft.photos.push(await compressImage(f, { maxSide: 1100, quality: .84 })); }
+          try { journalDraft.photos.push(await compressImage(f, { maxSide: 1100, quality: .84 })); journalDraft.photoOffsets.push({ x: 0, y: 0 }); }
           catch (err) { showToast(imageError(err)); }
         }
         renderJournalPhotoList();
@@ -1214,6 +1334,7 @@
         if (!window.confirm('删掉这页手账？')) return;
         const idx = state.journalPages.findIndex(p => p.id === journalEditingId);
         state.journalPages = state.journalPages.filter(p => p.id !== journalEditingId);
+        if (journalLayoutEditId === journalEditingId) journalLayoutEditId = '';
         currentJournal = clamp(idx < 0 ? 0 : idx, 0, Math.max(0, state.journalPages.length - 1));
         journalEditingId = ''; journalDraft = null; await persist(); closeMask(journalMask); renderJournalDeck();
       });
@@ -1221,7 +1342,11 @@
         e.preventDefault(); if (!journalDraft) return;
         const title = journalTitleInput.value.trim(), body = journalBody.value.trim(), date = journalDate.value || '', paper = journalDraft.paper;
         if (!title && !body && !journalDraft.photos.length && !journalDraft.stickers.length) { showToast('先写一点内容再保存'); return; }
-        const extra = { photoLayout: journalDraft.photoLayout, ink: journalDraft.ink, font: journalDraft.font, stickers: journalDraft.stickers.map(s => ({ ...s })) };
+        const extra = {
+          photoLayout: journalDraft.photoLayout, ink: journalDraft.ink, font: journalDraft.font,
+          stickers: journalDraft.stickers.map(s => ({ ...s })), textOffset: { ...journalDraft.textOffset },
+          photoOffsets: journalDraft.photoOffsets.slice(0, journalDraft.photos.length).map(o => ({ ...o })),
+        };
         if (journalEditingId) {
           const p = state.journalPages.find(x => x.id === journalEditingId); if (!p) return;
           Object.assign(p, { title, body, date, paper, photos: [...journalDraft.photos], ...extra }); currentJournal = Math.max(0, state.journalPages.findIndex(x => x.id === p.id));
@@ -1246,7 +1371,7 @@
       }
       async function enter() {
         active = true; api.active = true; window.AIMEUniverse._active = api;
-        closeAllMasks(); lastQuoteIndex = new Map(); drag = null; tapHold = null;
+        closeAllMasks(); lastQuoteIndex = new Map(); drag = null; tapHold = null; journalLayoutEditId = ''; journalElementDrag = null;
         refreshPeople();
         try {
           state = normalizeState(await dbGet('main'));
@@ -1265,12 +1390,13 @@
       api.enter = enter;
       api.leave = () => {
         active = false; api.active = false; stopLoop();
+        if (journalLayoutEditId) endJournalLayoutEdit(false);
         if (drag) drag = null; tapHold = null; bodies.forEach(b => { b.dragging = false; });
         hideSay(); pauseAudio(); pauseStudy(); closeAllMasks();
       };
       api.state = () => state;
       api.page = () => page;
-      api.debug = () => ({ page, bodies: bodies.map(b => ({ id: b.id, x: Math.round(b.x), y: Math.round(b.y), r: b.r, vx: Math.round(b.vx), vy: Math.round(b.vy) })), study: { duration: study.duration, remaining: study.remaining, running: study.running, done: study.done }, togetherMode, currentBoard, currentJournal });
+      api.debug = () => ({ page, bodies: bodies.map(b => ({ id: b.id, x: Math.round(b.x), y: Math.round(b.y), r: b.r, vx: Math.round(b.vx), vy: Math.round(b.vy) })), study: { duration: study.duration, remaining: study.remaining, running: study.running, done: study.done }, togetherMode, currentBoard, currentJournal, journalLayoutEditId });
       return api;
     },
   };
