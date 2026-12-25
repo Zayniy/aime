@@ -1462,12 +1462,17 @@
         <div class="games-content">
           <a class="corner-back" href="#/home">← 返回主界面</a>
           <h1 class="games-title">小游戏</h1>
+          <div class="games-hub-tools">
+            <button class="games-hub-tool" id="gamesHistoryBtn" type="button">记录</button>
+            <button class="games-hub-tool" id="gamesSettingsBtn" type="button">设置</button>
+          </div>
           <div class="games-grid">
             <button class="game-tile" id="gameTilePinch" type="button">
               <span class="game-tile-art art-pinch" aria-hidden="true">
                 <span class="pa-ball pa-pink"></span><span class="pa-ball pa-yellow"></span>
                 <span class="pa-ball pa-green"></span><span class="pa-ball pa-blue"></span>
                 <span class="pa-spark pa-s1"></span><span class="pa-spark pa-s2"></span><span class="pa-spark pa-s3"></span>
+                <img class="game-tile-icon" id="gameIconPinch" alt="" hidden>
               </span>
               <span class="game-tile-name">捏捏屋</span>
             </button>
@@ -1478,6 +1483,7 @@
                   <span class="ma-ball ma-green"></span><span class="ma-ball ma-yellow"></span>
                   <span class="ma-star ma-st1"></span><span class="ma-star ma-st2"></span>
                 </span>
+                <img class="game-tile-icon" id="gameIconMerge" alt="" hidden>
               </span>
               <span class="game-tile-name">合合罐</span>
             </button>
@@ -1539,10 +1545,11 @@
         </div>
         <div class="game-stage pinch-stage" id="pinchStage">
           <canvas id="pinchCanvas" aria-label="捏捏屋的球"></canvas>
-          <div class="game-coach" id="pinchCoach" aria-hidden="true">轻点弹一下 · 按住 3 秒 · 拉久一点</div>
+          <div class="game-coach" id="pinchCoach" aria-hidden="true">轻点弹一下 · 按住 2 秒 · 拉久一点</div>
           <div class="game-result" id="pinchResult" aria-hidden="true">
             <div class="game-result-card" role="dialog" aria-modal="true" aria-label="捏捏屋结束">
               <h2>都碎完啦</h2>
+              <div class="game-result-meta" id="pinchResultMeta"></div>
               <div class="game-result-actions">
                 <button class="game-secondary" id="pinchAgain" type="button">再捏一屏</button>
                 <button class="game-primary" id="pinchPrepBack" type="button">回准备页</button>
@@ -1588,7 +1595,7 @@
           <canvas id="mergeCanvas" aria-label="合合罐的罐子"></canvas>
           <div class="game-result" id="mergeResult" aria-hidden="true">
             <div class="game-result-card" role="dialog" aria-modal="true" aria-label="合合罐结束">
-              <h2>罐子满啦</h2>
+              <h2 id="mergeResultTitle">罐子满啦</h2>
               <div class="merge-final" id="mergeFinalScore">0</div>
               <div class="merge-final-best">最高 <span id="mergeFinalBest">0</span></div>
               <div class="game-result-actions">
@@ -1662,6 +1669,79 @@
             <button class="game-btn-primary" type="submit">保存</button>
           </div>
         </form>
+      </section>
+
+      <!-- 小游戏设置 -->
+      <section class="game-sheet-mask" id="gamesSettingsMask" aria-hidden="true">
+        <section class="game-sheet games-settings-sheet" role="dialog" aria-modal="true" aria-labelledby="gamesSettingsTitle">
+          <div class="game-sheet-head">
+            <h2 id="gamesSettingsTitle">小游戏设置</h2>
+            <button class="game-sheet-close" id="gamesSettingsClose" type="button" aria-label="收起小游戏设置">×</button>
+          </div>
+          <div class="games-settings-body">
+            <div class="game-field">
+              <span>背景</span>
+              <div class="games-bg-preview" id="gamesBgPreview" aria-hidden="true"></div>
+              <div class="games-bg-actions">
+                <label class="game-btn-ghost gs-file-btn">选择背景图<input id="gamesBgFile" type="file" accept="image/*" hidden></label>
+                <button class="game-btn-ghost" id="gamesBgClear" type="button">去掉背景图</button>
+                <input type="color" id="gamesBgColor" value="#FFF8F2" aria-label="小游戏背景颜色">
+                <button class="game-btn-ghost" id="gamesBgReset" type="button">恢复默认</button>
+              </div>
+            </div>
+            <div class="game-field">
+              <span>图标</span>
+              <div class="games-icons">
+                <div class="gs-icon-card">
+                  <span class="game-tile-art gs-icon-art art-pinch" id="gamesIconPinchPreview" aria-hidden="true">
+                    <span class="pa-ball pa-pink"></span><span class="pa-ball pa-yellow"></span>
+                    <span class="pa-ball pa-green"></span><span class="pa-ball pa-blue"></span>
+                    <span class="pa-spark pa-s1"></span><span class="pa-spark pa-s2"></span><span class="pa-spark pa-s3"></span>
+                    <img class="game-tile-icon" id="gamesIconPinchPreviewImg" alt="" hidden>
+                  </span>
+                  <div class="gs-icon-actions">
+                    <label class="game-btn-ghost gs-file-btn">换图标<input id="gamesIconPinchFile" type="file" accept="image/*" hidden></label>
+                    <button class="game-btn-ghost" id="gamesIconPinchReset" type="button">默认</button>
+                  </div>
+                </div>
+                <div class="gs-icon-card">
+                  <span class="game-tile-art gs-icon-art art-merge" id="gamesIconMergePreview" aria-hidden="true">
+                    <span class="ma-jar">
+                      <span class="ma-ball ma-purple"></span><span class="ma-ball ma-pink"></span>
+                      <span class="ma-ball ma-green"></span><span class="ma-ball ma-yellow"></span>
+                      <span class="ma-star ma-st1"></span><span class="ma-star ma-st2"></span>
+                    </span>
+                    <img class="game-tile-icon" id="gamesIconMergePreviewImg" alt="" hidden>
+                  </span>
+                  <div class="gs-icon-actions">
+                    <label class="game-btn-ghost gs-file-btn">换图标<input id="gamesIconMergeFile" type="file" accept="image/*" hidden></label>
+                    <button class="game-btn-ghost" id="gamesIconMergeReset" type="button">默认</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="game-form-actions">
+            <span class="game-form-spacer"></span>
+            <button class="game-btn-primary" id="gamesSettingsDone" type="button">完成</button>
+          </div>
+        </section>
+      </section>
+
+      <!-- 小游戏历史 -->
+      <section class="game-sheet-mask" id="gamesHistoryMask" aria-hidden="true">
+        <section class="game-sheet games-history-sheet" role="dialog" aria-modal="true" aria-labelledby="gamesHistoryTitle">
+          <div class="game-sheet-head">
+            <h2 id="gamesHistoryTitle">历史记录</h2>
+            <button class="game-sheet-close" id="gamesHistoryClose" type="button" aria-label="收起历史记录">×</button>
+          </div>
+          <div class="games-history-list" id="gamesHistoryList"></div>
+          <div class="game-form-actions">
+            <button class="game-btn-ghost" id="gamesHistoryClear" type="button">清空记录</button>
+            <span class="game-form-spacer"></span>
+            <button class="game-btn-primary" id="gamesHistoryDone" type="button">关闭</button>
+          </div>
+        </section>
       </section>
     </div>
   </section>

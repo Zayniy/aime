@@ -13,45 +13,107 @@
   const STORE_KEY = 'aime.games.v1';
   const PINCH_MAX = { small: 6, medium: 4, large: 2 };
   const PINCH_SIZES = ['small', 'medium', 'large'];
-  const PURE_DEFAULT = ['pure:pink', 'pure:yellow', 'pure:green', 'pure:blue', 'pure:purple', 'pure:cream'];
+  const PURE_DEFAULT = ['pure:pink', 'pure:yellow', 'pure:green', 'pure:blue', 'pure:purple', 'pure:cream',
+    'pure:peach', 'pure:mint', 'pure:dusk', 'pure:berry'];
 
   const PURE_BALLS = [
     ['pink', '浅粉', '#FFE0EA'], ['yellow', '浅黄', '#FFF4C4'], ['green', '浅绿', '#DCF8E9'],
     ['blue', '浅蓝', '#D8EEFF'], ['purple', '浅紫', '#ECE4FF'], ['cream', '米白', '#F7F1E5'],
+    ['peach', '杏桃', '#FFE1D2'], ['mint', '薄荷', '#D6F2ED'], ['dusk', '暮蓝', '#DCE4F4'], ['berry', '莓紫', '#F2DCF2'],
   ].map(([key, name, color]) => ({ id: 'pure:' + key, kind: 'pure', name, color, text: '', lines: [] }));
 
+  function moodIconSvg(kind) {
+    let inner = '';
+    if (kind === 'worry') {
+      inner = `
+        <circle cx="100" cy="108" r="61" fill="#FFFFFF" fill-opacity=".24"/>
+        <g fill="none" stroke="#5C506B" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M64 92 Q77 84 91 90"/><path d="M109 90 Q123 84 136 92"/>
+          <path d="M86 132 Q93 126 100 132 Q107 138 114 132"/>
+        </g>
+        <circle cx="76" cy="107" r="5.7" fill="#5C506B"/><circle cx="124" cy="107" r="5.7" fill="#5C506B"/>
+        <ellipse cx="55" cy="122" rx="15" ry="8" fill="#FFB4C8" opacity=".34"/><ellipse cx="145" cy="122" rx="15" ry="8" fill="#FFB4C8" opacity=".34"/>
+        <path d="M149 58 C158 49 171 52 172 64 C173 76 158 83 153 74 C150 67 158 62 164 67" fill="none" stroke="#9B87C6" stroke-width="4.3" stroke-linecap="round"/>`;
+    } else if (kind === 'luck') {
+      inner = `
+        <circle cx="100" cy="108" r="61" fill="#FFFFFF" fill-opacity=".3"/>
+        <g fill="none" stroke="#665850" stroke-width="6" stroke-linecap="round">
+          <path d="M66 95 L83 112 M83 95 L66 112"/><path d="M117 95 L134 112 M134 95 L117 112"/>
+          <path d="M86 132 Q93 127 100 131 Q107 135 114 130"/>
+        </g>
+        <ellipse cx="56" cy="121" rx="14" ry="7" fill="#FFB4C8" opacity=".27"/><ellipse cx="144" cy="121" rx="14" ry="7" fill="#FFB4C8" opacity=".27"/>
+        <path d="M154 55 C162 67 163 77 154 83 C145 77 146 67 154 55Z" fill="#B5DDFF"/>
+        <path d="M46 61 l3 7 7 3 -7 3 -3 7 -3 -7 -7 -3 7 -3Z" fill="#FFE69A"/>`;
+    } else if (kind === 'down') {
+      inner = `
+        <ellipse cx="100" cy="109" rx="62" ry="54" fill="#FFFFFF" fill-opacity=".28"/>
+        <g fill="none" stroke="#4F4A61" stroke-width="6" stroke-linecap="round">
+          <path d="M67 101 Q79 114 91 101"/><path d="M109 101 Q121 114 133 101"/><path d="M91 130 Q100 126 109 130"/>
+        </g>
+        <ellipse cx="56" cy="122" rx="15" ry="8" fill="#FFB4C8" opacity=".27"/><ellipse cx="144" cy="122" rx="15" ry="8" fill="#FFB4C8" opacity=".27"/>`;
+    } else if (kind === 'anxious') {
+      inner = `
+        <ellipse cx="100" cy="108" rx="62" ry="55" fill="#FFFFFF" fill-opacity=".25"/>
+        <circle cx="76" cy="105" r="13" fill="#FFFEFC" stroke="#5D4F59" stroke-width="4.5"/><circle cx="124" cy="105" r="13" fill="#FFFEFC" stroke="#5D4F59" stroke-width="4.5"/>
+        <circle cx="78" cy="107" r="5.2" fill="#5D4F59"/><circle cx="122" cy="107" r="5.2" fill="#5D4F59"/>
+        <g fill="none" stroke="#5D4F59" stroke-width="5.5" stroke-linecap="round"><path d="M82 132 Q91 124 100 132 Q109 140 118 130"/></g>
+        <ellipse cx="53" cy="120" rx="13" ry="7" fill="#FFB4C8" opacity=".33"/><ellipse cx="147" cy="120" rx="13" ry="7" fill="#FFB4C8" opacity=".33"/>
+        <path d="M153 62 C160 73 160 82 153 88 C146 82 147 73 153 62Z" fill="#B5DDFF"/>
+        <g fill="none" stroke="#756679" stroke-width="3.6" stroke-linecap="round"><path d="M58 82 Q63 79 69 82"/><path d="M131 82 Q137 79 142 82"/></g>`;
+    } else if (kind === 'wronged') {
+      inner = `
+        <circle cx="100" cy="108" r="60" fill="#FFFFFF" fill-opacity=".35"/>
+        <g fill="none" stroke="#4F4862" stroke-width="5" stroke-linecap="round">
+          <path d="M68 98 Q78 104 88 98"/><path d="M112 98 Q122 104 132 98"/><path d="M94 121 Q100 115 106 121"/>
+        </g>
+        <path d="M60 112 C65 120 65 124 60 127 C55 124 55 120 60 112Z" fill="#B6DCFF"/><path d="M140 112 C145 120 145 124 140 127 C135 124 135 120 140 112Z" fill="#B6DCFF"/>
+        <ellipse cx="53" cy="119" rx="14" ry="7" fill="#FFB4C8" opacity=".27"/><ellipse cx="147" cy="119" rx="14" ry="7" fill="#FFB4C8" opacity=".27"/>`;
+    } else {
+      inner = `
+        <ellipse cx="100" cy="109" rx="61" ry="55" fill="#FFFFFF" fill-opacity=".23"/>
+        <g fill="none" stroke="#5A5060" stroke-width="6.2" stroke-linecap="round">
+          <path d="M65 109 Q78 119 92 109"/><path d="M108 109 Q122 119 135 109"/><path d="M92 132 Q100 138 108 132"/>
+        </g>
+        <ellipse cx="57" cy="124" rx="14" ry="7" fill="#FFB4C8" opacity=".25"/><ellipse cx="143" cy="124" rx="14" ry="7" fill="#FFB4C8" opacity=".25"/>
+        <g fill="none" stroke="#8B7B96" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M143 56 h17 l-17 19 h18"/><path d="M167 39 h9 l-9 12 h10"/>
+        </g>`;
+    }
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">' + inner + '</svg>');
+  }
+
   const MOOD_BALLS = [
-    { id: 'mood:worry', name: '烦恼', color: '#E6E0F5', lines: [
+    { id: 'mood:worry', name: '烦恼', color: '#E9E2FA', icon: 'worry', lines: [
       '烦恼碎掉啦，今天轻一点。',
       '先放在这里吧，不用现在就想明白。',
       '把这些先放掉吧，你已经很努力了。',
     ] },
-    { id: 'mood:luck', name: '坏运气', color: '#F6E7D8', lines: [
+    { id: 'mood:luck', name: '坏运气', color: '#FBE7D8', icon: 'luck', lines: [
       '坏运气都跑掉啦，接下来会顺顺利利的。',
       '这一颗碎开，好运正在来的路上。',
       '把这点小倒霉留在这里吧。',
     ] },
-    { id: 'mood:down', name: '沮丧', color: '#E1EAF4', lines: [
+    { id: 'mood:down', name: '沮丧', color: '#DDE7F5', icon: 'down', lines: [
       '没关系，今天先慢慢来。',
       '难过不用马上好起来，我陪你待一会儿。',
       '这一颗碎掉，心里会松一点。',
     ] },
-    { id: 'mood:anxious', name: '焦虑', color: '#F4E1E8', lines: [
+    { id: 'mood:anxious', name: '焦虑', color: '#F8E2EA', icon: 'anxious', lines: [
       '先做好眼前这一小步就够了。',
       '事情会一件一件变好的。',
       '慢一点也没关系，你不用一直紧绷着。',
     ] },
-    { id: 'mood:wronged', name: '委屈', color: '#E8F0DF', lines: [
+    { id: 'mood:wronged', name: '委屈', color: '#E8E0FF', icon: 'wronged', lines: [
       '听见了，今天真的不容易。',
       '委屈也可以说出来的。',
       '抱抱你，不用总是一个人忍着。',
     ] },
-    { id: 'mood:tired', name: '疲惫', color: '#EFE9E2', lines: [
+    { id: 'mood:tired', name: '疲惫', color: '#F1EAE0', icon: 'tired', lines: [
       '今天已经很辛苦了，早点休息吧。',
       '累了就停一停，世界会等你一会儿。',
       '这一颗碎掉，今晚睡个好觉。',
     ] },
-  ].map(b => ({ ...b, kind: 'mood', text: b.name, lines: [...b.lines] }));
+  ].map(b => ({ ...b, kind: 'mood', text: '', image: moodIconSvg(b.icon), lines: [...b.lines] }));
 
   const ROLE_COLORS = ['#CFE8FC', '#E4D8FF', '#FFE0EA', '#FFF4C4', '#DCF8E9', '#F7E5D6', '#E8F0DF', '#E8DCF7'];
   const BALL_SWATCHES = ['#FFE0EA', '#FFF4C4', '#DCF8E9', '#D8EEFF', '#ECE4FF', '#F7F1E5', '#FFD8C8', '#CDEBE8'];
@@ -99,6 +161,15 @@
       const ballDelete = $id('ballDelete');
       const roleLinesMask = $id('roleLinesMask'), roleLinesForm = $id('roleLinesForm'), roleLinesTitle = $id('roleLinesTitle');
       const roleLinesPreview = $id('roleLinesPreview'), roleLinesEditor = $id('roleLinesEditor');
+      const gamesSettingsMask = $id('gamesSettingsMask'), gamesHistoryMask = $id('gamesHistoryMask');
+      const gamesBgPreview = $id('gamesBgPreview'), gamesBgFile = $id('gamesBgFile'), gamesBgColor = $id('gamesBgColor');
+      const gamesBgClear = $id('gamesBgClear'), gamesBgReset = $id('gamesBgReset');
+      const gamesHistoryList = $id('gamesHistoryList'), gamesHistoryClear = $id('gamesHistoryClear');
+      const gameIconPinch = $id('gameIconPinch'), gameIconMerge = $id('gameIconMerge');
+      const gamesIconPinchPreviewImg = $id('gamesIconPinchPreviewImg'), gamesIconMergePreviewImg = $id('gamesIconMergePreviewImg');
+      const gameTilePinchArt = $id('gameTilePinch').querySelector('.game-tile-art');
+      const gameTileMergeArt = $id('gameTileMerge').querySelector('.game-tile-art');
+      const pinchResultMeta = $id('pinchResultMeta'), mergeResultTitle = $id('mergeResultTitle');
 
       const pinchCountEls = { small: $id('pinchCountSmall'), medium: $id('pinchCountMedium'), large: $id('pinchCountLarge') };
       const api = { active: false, enter() {}, leave() {} };
@@ -112,9 +183,12 @@
 
       function defaultState() {
         return {
+          version: 2,
           customBalls: [], roleLines: {},
           pinch: { balls: ['pure:pink', 'pure:yellow', 'pure:green'], small: 3, medium: 1, large: 0 },
           merge: { levels: PURE_DEFAULT.slice(), best: 0 },
+          ui: { bgColor: '', bgImage: '', iconPinch: '', iconMerge: '' },
+          history: [],
           flags: { pinchCoach: false },
         };
       }
@@ -148,11 +222,31 @@
         }
         if (raw.merge && typeof raw.merge === 'object') {
           if (Array.isArray(raw.merge.levels) && raw.merge.levels.length) {
-            out.merge.levels = raw.merge.levels.filter(id => typeof id === 'string').slice(0, 8);
+            out.merge.levels = raw.merge.levels.filter(id => typeof id === 'string').slice(0, 10);
           }
           if (Number.isFinite(Number(raw.merge.best))) out.merge.best = Math.max(0, Math.floor(Number(raw.merge.best)));
         }
+        if (raw.version !== 2 && out.merge.levels.length < 10) {
+          for (let i = out.merge.levels.length; i < 10; i++) out.merge.levels.push(PURE_DEFAULT[i]);
+        }
+        if (raw.ui && typeof raw.ui === 'object') {
+          if (validHex(raw.ui.bgColor)) out.ui.bgColor = raw.ui.bgColor.toLowerCase();
+          ['bgImage', 'iconPinch', 'iconMerge'].forEach(key => {
+            if (typeof raw.ui[key] === 'string' && raw.ui[key]) out.ui[key] = raw.ui[key];
+          });
+        }
+        if (Array.isArray(raw.history)) {
+          out.history = raw.history.filter(r => r && typeof r === 'object' && (r.game === 'pinch' || r.game === 'merge') && Number.isFinite(Number(r.at)))
+            .map(r => ({
+              id: typeof r.id === 'string' ? r.id : makeId('hist:'),
+              game: r.game, at: Number(r.at), score: Math.max(0, Math.floor(Number(r.score) || 0)),
+              won: r.won === true, total: Math.max(0, Math.floor(Number(r.total) || 0)),
+              seconds: Math.max(0, Math.floor(Number(r.seconds) || 0)), level: Math.max(0, Math.floor(Number(r.level) || 0)),
+              levelName: typeof r.levelName === 'string' ? r.levelName : '',
+            })).slice(0, 30);
+        }
         if (raw.flags && raw.flags.pinchCoach === true) out.flags.pinchCoach = true;
+        if (raw.version !== 2) { try { localStorage.setItem(STORE_KEY, JSON.stringify(out)); } catch (_) {} }
         return out;
       }
 
@@ -169,6 +263,42 @@
       function saveState() {
         try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); return true; }
         catch (_) { say('没保存成功，浏览器空间可能不够了'); return false; }
+      }
+
+      function readImageFile(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => reject(new Error('read'));
+          reader.readAsDataURL(file);
+        });
+      }
+      function decodeImage(src) {
+        return new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.onerror = () => reject(new Error('decode'));
+          img.src = src;
+        });
+      }
+      async function compressGameImage(file, { maxSide = 1500, square = false, quality = .82 } = {}) {
+        if (!file || !file.type || file.type.indexOf('image/') !== 0) throw new Error('not-image');
+        if (file.size > 25 * 1024 * 1024) throw new Error('too-big');
+        const img = await decodeImage(await readImageFile(file));
+        if (!img.naturalWidth || !img.naturalHeight) throw new Error('empty');
+        let sx = 0, sy = 0, sw = img.naturalWidth, sh = img.naturalHeight;
+        if (square) {
+          const side = Math.min(sw, sh); sx = (sw - side) / 2; sy = (sh - side) / 2; sw = sh = side;
+        }
+        const scale = Math.min(1, maxSide / Math.max(sw, sh));
+        const cw = Math.max(1, Math.round(sw * scale)), ch = Math.max(1, Math.round(sh * scale));
+        const canvas = document.createElement('canvas'); canvas.width = cw; canvas.height = ch;
+        const ctx = canvas.getContext('2d'); ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, cw, ch);
+        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, cw, ch);
+        return canvas.toDataURL('image/jpeg', quality);
+      }
+      function gameImageError(err) {
+        return err && err.message === 'too-big' ? '这张图太大了，换张小一点的吧' : '这张图片读不出来，换一张试试';
       }
 
       function roleColor(id) { return ROLE_COLORS[hashString(id) % ROLE_COLORS.length]; }
@@ -197,8 +327,101 @@
       function pruneState() {
         state.pinch.balls = [...new Set(state.pinch.balls)].filter(id => getBall(id)).slice(0, 12);
         const levels = state.merge.levels.map((id, index) => getBall(id) ? id : PURE_DEFAULT[index % PURE_DEFAULT.length]);
-        state.merge.levels = levels.slice(0, 8);
+        state.merge.levels = levels.slice(0, 10);
         while (state.merge.levels.length < 3) state.merge.levels.push(PURE_DEFAULT[state.merge.levels.length % PURE_DEFAULT.length]);
+      }
+
+      /* ───────────────────────── 小游戏界面背景 / 图标设置 ───────────────────────── */
+
+      function paintTileIcon(art, img, src) {
+        if (!art || !img) return;
+        art.classList.toggle('has-icon', !!src);
+        img.hidden = !src;
+        if (src) img.src = src; else img.removeAttribute('src');
+      }
+
+      function applyGamesUi() {
+        const ui = state.ui || (state.ui = { bgColor: '', bgImage: '', iconPinch: '', iconMerge: '' });
+        const custom = !!(ui.bgColor || ui.bgImage);
+        view.classList.toggle('has-custom-bg', custom);
+        if (ui.bgImage) {
+          view.style.backgroundColor = ui.bgColor || '#FBF9F5';
+          view.style.backgroundImage = 'url("' + ui.bgImage + '")';
+          view.style.backgroundSize = 'cover'; view.style.backgroundPosition = 'center'; view.style.backgroundRepeat = 'no-repeat';
+        } else if (ui.bgColor) {
+          view.style.backgroundColor = ui.bgColor; view.style.backgroundImage = 'none';
+          view.style.backgroundSize = ''; view.style.backgroundPosition = ''; view.style.backgroundRepeat = '';
+        } else {
+          ['background-color', 'background-image', 'background-size', 'background-position', 'background-repeat'].forEach(key => view.style.removeProperty(key));
+        }
+        paintTileIcon(gameTilePinchArt, gameIconPinch, ui.iconPinch || '');
+        paintTileIcon(gameTileMergeArt, gameIconMerge, ui.iconMerge || '');
+        const pinchPreview = $id('gamesIconPinchPreview'), mergePreview = $id('gamesIconMergePreview');
+        paintTileIcon(pinchPreview, gamesIconPinchPreviewImg, ui.iconPinch || '');
+        paintTileIcon(mergePreview, gamesIconMergePreviewImg, ui.iconMerge || '');
+        syncGamesBgPreview();
+      }
+
+      function syncGamesBgPreview() {
+        if (!gamesBgPreview) return;
+        const ui = state.ui || {};
+        gamesBgColor.value = validHex(ui.bgColor) ? ui.bgColor : '#FBF9F5';
+        if (ui.bgImage) {
+          gamesBgPreview.style.backgroundColor = ui.bgColor || '#FBF9F5';
+          gamesBgPreview.style.backgroundImage = 'url("' + ui.bgImage + '")';
+        } else if (ui.bgColor) {
+          gamesBgPreview.style.backgroundColor = ui.bgColor; gamesBgPreview.style.backgroundImage = 'none';
+        } else {
+          gamesBgPreview.style.removeProperty('background-color'); gamesBgPreview.style.removeProperty('background-image');
+        }
+        gamesBgClear.disabled = !ui.bgImage;
+        gamesBgReset.disabled = !(ui.bgColor || ui.bgImage);
+        $id('gamesIconPinchReset').disabled = !ui.iconPinch;
+        $id('gamesIconMergeReset').disabled = !ui.iconMerge;
+      }
+
+      function openGamesSettings() {
+        syncGamesBgPreview();
+        gamesSettingsMask.classList.add('show'); gamesSettingsMask.setAttribute('aria-hidden', 'false');
+      }
+      function closeGamesSettings() {
+        gamesSettingsMask.classList.remove('show'); gamesSettingsMask.setAttribute('aria-hidden', 'true');
+      }
+
+      /* ───────────────────────── 历史记录 ───────────────────────── */
+
+      function historyTime(ts) {
+        const d = new Date(ts), p = n => String(n).padStart(2, '0');
+        return d.getFullYear() + '.' + p(d.getMonth() + 1) + '.' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+      }
+
+      function renderGamesHistory() {
+        gamesHistoryList.textContent = '';
+        const list = Array.isArray(state.history) ? state.history : [];
+        gamesHistoryClear.disabled = !list.length;
+        if (!list.length) {
+          const empty = document.createElement('div'); empty.className = 'games-history-empty'; empty.textContent = '还没有记录';
+          gamesHistoryList.append(empty); return;
+        }
+        list.forEach(rec => {
+          const row = document.createElement('div'); row.className = 'games-history-row';
+          const main = document.createElement('div'); main.className = 'games-history-main';
+          const name = document.createElement('strong'); name.textContent = rec.game === 'pinch' ? '捏捏屋' : '合合罐';
+          const time = document.createElement('span'); time.className = 'games-history-time'; time.textContent = historyTime(rec.at);
+          main.append(name, time);
+          const result = document.createElement('div'); result.className = 'games-history-result' + (rec.won ? ' is-win' : '');
+          if (rec.game === 'pinch') result.textContent = rec.total + ' 颗 · ' + rec.seconds + ' 秒';
+          else if (rec.won) result.textContent = '合出第 ' + rec.level + ' 阶 · ' + rec.score + ' 分';
+          else result.textContent = '罐子满啦 · ' + rec.score + ' 分';
+          row.append(main, result); gamesHistoryList.append(row);
+        });
+      }
+      function openGamesHistory() {
+        renderGamesHistory();
+        gamesHistoryMask.classList.add('show'); gamesHistoryMask.setAttribute('aria-hidden', 'false');
+      }
+      function closeGamesHistory() {
+        gamesHistoryMask.classList.remove('show'); gamesHistoryMask.setAttribute('aria-hidden', 'true');
       }
 
       /* ───────────────────────── ball visuals ───────────────────────── */
@@ -226,14 +449,6 @@
         return img.complete && img.naturalWidth ? img : null;
       }
 
-      function drawBallShadow(ctx, x, y, r) {
-        ctx.save();
-        ctx.globalAlpha = .085;
-        ctx.fillStyle = '#47372E';
-        ctx.beginPath(); ctx.ellipse(x, y + r * .91, r * .8, r * .19, 0, 0, TAU); ctx.fill();
-        ctx.restore();
-      }
-
       function drawBallBody(ctx, ball, x, y, r) {
         if (!ball) return;
         ctx.save();
@@ -256,7 +471,7 @@
         ctx.restore();
       }
 
-      function drawBall(ctx, ball, x, y, r) { drawBallShadow(ctx, x, y, r); drawBallBody(ctx, ball, x, y, r); }
+      function drawBall(ctx, ball, x, y, r) { drawBallBody(ctx, ball, x, y, r); }
 
       function prepareCanvas(canvas, w, h) {
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -382,6 +597,7 @@
         active = true; api.active = true;
         roles = loadCharacters();
         pruneState();
+        applyGamesUi();
         closeAllSheets();
         if (route === 'game/pinch') showPinchPrep();
         else if (route === 'game/merge') showMergePrep();
@@ -447,7 +663,7 @@
       const pinch = {
         running: false, raf: 0, last: 0, w: 0, h: 0, ctx: null, radii: null,
         balls: [], particles: [], rings: [], drag: null, pointerId: null,
-        resultTimer: 0, finished: false,
+        resultTimer: 0, finished: false, startedAt: 0, total: 0, recorded: false,
       };
 
       function pinchRadii(w, h) {
@@ -492,6 +708,8 @@
           pinch.balls.push({ id: index, slot: spec.size, def: spec.ball, r, x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, held: false, lastLine: '' });
         });
         pinch.running = true; pinch.last = 0; pinch.finished = false;
+        pinch.startedAt = performance.now(); pinch.total = specs.length; pinch.recorded = false;
+        pinchResultMeta.textContent = '';
         pinchCoach.classList.toggle('is-visible', !state.flags.pinchCoach);
         pinchResult.classList.remove('show'); pinchResult.setAttribute('aria-hidden', 'true');
         pinch.raf = requestAnimationFrame(pinchFrame);
@@ -563,7 +781,7 @@
               if (now - d.pullStart >= need) breakPinchBall(b);
             } else {
               d.pullStart = 0;
-              if (now - d.startedAt >= 3000) breakPinchBall(b);
+              if (now - d.startedAt >= 2000) breakPinchBall(b);
             }
           }
         }
@@ -573,7 +791,6 @@
       function drawPinch() {
         const ctx = pinch.ctx; if (!ctx) return;
         ctx.clearRect(0, 0, pinch.w, pinch.h);
-        for (const b of pinch.balls) drawBallShadow(ctx, b.x, b.y, b.r);
         for (const b of pinch.balls) {
           const d = pinch.drag && pinch.drag.ball === b ? pinch.drag : null;
           if (d) {
@@ -598,6 +815,17 @@
           clearTimeout(pinch.resultTimer);
           pinch.resultTimer = setTimeout(() => {
             if (!pinch.running || pinch.balls.length) return;
+            const seconds = Math.max(1, Math.round((performance.now() - pinch.startedAt) / 1000));
+            pinchResultMeta.textContent = pinch.total + ' 颗 · ' + seconds + ' 秒';
+            if (!pinch.recorded) {
+              pinch.recorded = true;
+              state.history.unshift({
+                id: makeId('hist:'), game: 'pinch', at: Date.now(), score: 0, won: true,
+                total: pinch.total, seconds, level: 0, levelName: '',
+              });
+              state.history = state.history.slice(0, 30);
+              saveState();
+            }
             pinchResult.classList.add('show'); pinchResult.setAttribute('aria-hidden', 'false');
           }, 650);
         }
@@ -633,7 +861,7 @@
         const levels = state.merge.levels.map(id => getBall(id) || getBall(PURE_DEFAULT[0]));
         mergeLevelsCount.textContent = String(levels.length);
         mergeLevelsMinus.disabled = levels.length <= 3;
-        mergeLevelsPlus.disabled = levels.length >= 8;
+        mergeLevelsPlus.disabled = levels.length >= 10;
         mergeChain.textContent = '';
         levels.forEach((ball, index) => {
           const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'merge-level'; btn.dataset.level = String(index);
@@ -655,6 +883,7 @@
         left: 0, right: 0, bottom: 0, dangerY: 110, balls: [], particles: [], rings: [],
         score: 0, best: 0, currentLevel: null, nextLevel: null, aimX: 0, lockUntil: 0,
         pointerId: null, dragging: false, ended: false, overSince: 0, seq: 0,
+        winPending: false, winTimer: 0, recorded: false, result: '',
       };
 
       function mergeRadii(w, count) {
@@ -686,6 +915,7 @@
 
       function stopMerge() {
         merge.running = false; merge.dragging = false; merge.pointerId = null;
+        merge.winPending = false; clearTimeout(merge.winTimer); merge.winTimer = 0;
         if (merge.raf) cancelAnimationFrame(merge.raf); merge.raf = 0;
         if (mergeResult) { mergeResult.classList.remove('show'); mergeResult.setAttribute('aria-hidden', 'true'); }
         $$('.game-say', mergeStage).forEach(el => el.remove());
@@ -707,6 +937,8 @@
         merge.score = 0; merge.best = state.merge.best; merge.seq = 0;
         merge.currentLevel = randomMergeLevel(); merge.nextLevel = randomMergeLevel();
         merge.aimX = merge.w / 2; merge.lockUntil = 0; merge.ended = false; merge.overSince = 0;
+        merge.winPending = false; merge.recorded = false; merge.result = '';
+        clearTimeout(merge.winTimer); merge.winTimer = 0;
         merge.last = 0; merge.running = true;
         mergeResult.classList.remove('show'); mergeResult.setAttribute('aria-hidden', 'true');
         updateMergeHud();
@@ -720,7 +952,7 @@
         if (!dt || dt < 0) dt = 1 / 60;
         dt = Math.min(dt, .034);
         if (!merge.ended) {
-          if (merge.currentLevel == null && now >= merge.lockUntil) {
+          if (!merge.winPending && merge.currentLevel == null && now >= merge.lockUntil) {
             merge.currentLevel = merge.nextLevel;
             merge.nextLevel = randomMergeLevel();
             updateMergeHud();
@@ -728,7 +960,7 @@
           const steps = 2;
           for (let i = 0; i < steps; i++) stepMergePhysics(dt / steps, now);
           updateFx(merge, dt);
-          checkMergeGameOver(now);
+          if (!merge.winPending) checkMergeGameOver(now);
         } else updateFx(merge, dt);
         drawMerge();
         if (merge.running) merge.raf = requestAnimationFrame(mergeFrame);
@@ -773,7 +1005,7 @@
           let found = false;
           search: for (let i = 0; i < balls.length; i++) for (let j = i + 1; j < balls.length; j++) {
             const a = balls[i], b = balls[j];
-            if (a.level !== b.level) continue;
+            if (a.level !== b.level || a.level >= merge.radii.length - 1) continue;
             const dx = b.x - a.x, dy = b.y - a.y, rr = a.r + b.r;
             if (dx * dx + dy * dy <= (rr + .9) * (rr + .9)) { mergePair(i, j, now); found = true; break search; }
           }
@@ -787,22 +1019,24 @@
         const oldDef = getBall(state.merge.levels[oldLevel]);
         merge.balls.splice(j, 1); merge.balls.splice(i, 1);
         const ra = merge.radii[oldLevel], rb = merge.radii[oldLevel];
-        emitBurst(merge, midX, midY, Math.max(ra, rb) * .95, oldDef ? oldDef.color : '#FFE0EA', newLevel >= merge.radii.length ? 1.25 : .8);
-        const isTop = newLevel >= merge.radii.length;
-        let gain;
-        if (isTop) {
-          const topDef = oldDef;
-          if (topDef && topDef.lines && topDef.lines.length) showGameSay(mergeStage, pickLine(topDef.lines, ''), midX, midY);
-          gain = 50 * merge.radii.length;
-        } else {
+        const makesTop = newLevel === merge.radii.length - 1;
+        emitBurst(merge, midX, midY, Math.max(ra, rb) * .95, oldDef ? oldDef.color : '#FFE0EA', makesTop ? 1.25 : .8);
+        if (newLevel < merge.radii.length) {
           merge.balls.push({
             id: ++merge.seq, level: newLevel, x: midX, y: midY, vx, vy,
             r: merge.radii[newLevel], bornAt: now, pop: 1,
           });
-          gain = 10 * (newLevel + 1);
         }
+        const gain = 10 * (newLevel + 1);
         merge.score += gain;
         if (merge.score > state.merge.best) { state.merge.best = merge.score; saveState(); }
+        if (makesTop) {
+          const topDef = getBall(state.merge.levels[newLevel]);
+          if (topDef && topDef.lines && topDef.lines.length) showGameSay(mergeStage, pickLine(topDef.lines, ''), midX, midY);
+          merge.winPending = true; merge.currentLevel = null; merge.dragging = false; merge.pointerId = null;
+          clearTimeout(merge.winTimer);
+          merge.winTimer = setTimeout(() => { if (merge.running && !merge.ended) endMergeGame('win'); }, 850);
+        }
         updateMergeHud();
       }
 
@@ -815,14 +1049,28 @@
         } else merge.overSince = 0;
       }
 
-      function endMergeGame() {
+      function endMergeGame(result = 'lose') {
         if (merge.ended) return;
         merge.ended = true; merge.running = false; merge.dragging = false; merge.pointerId = null;
+        merge.result = result;
+        clearTimeout(merge.winTimer); merge.winTimer = 0;
         if (merge.raf) cancelAnimationFrame(merge.raf); merge.raf = 0;
         if (merge.score > state.merge.best) state.merge.best = merge.score;
+        const topIndex = state.merge.levels.length - 1;
+        const topDef = getBall(state.merge.levels[topIndex]);
+        if (!merge.recorded) {
+          merge.recorded = true;
+          state.history.unshift({
+            id: makeId('hist:'), game: 'merge', at: Date.now(), score: merge.score,
+            won: result === 'win', total: 0, seconds: 0, level: state.merge.levels.length,
+            levelName: topDef ? topDef.name : '',
+          });
+          state.history = state.history.slice(0, 30);
+        }
         saveState();
         mergeScore.textContent = String(merge.score); mergeBest.textContent = String(state.merge.best);
         mergeFinalScore.textContent = String(merge.score); mergeFinalBest.textContent = String(state.merge.best);
+        mergeResultTitle.textContent = result === 'win' ? '合出第 ' + state.merge.levels.length + ' 阶啦' : '罐子满啦';
         mergeResult.classList.add('show'); mergeResult.setAttribute('aria-hidden', 'false');
       }
 
@@ -834,8 +1082,6 @@
         ctx.beginPath(); ctx.moveTo(left, 24); ctx.lineTo(left, bottom - br);
         ctx.quadraticCurveTo(left, bottom, left + br, bottom); ctx.lineTo(right - br, bottom);
         ctx.quadraticCurveTo(right, bottom, right, bottom - br); ctx.lineTo(right, 24); ctx.stroke();
-        ctx.setLineDash([4, 8]); ctx.strokeStyle = 'rgba(112,103,93,.17)';
-        ctx.beginPath(); ctx.moveTo(left + 11, dangerY); ctx.lineTo(right - 11, dangerY); ctx.stroke();
         ctx.restore();
       }
 
@@ -843,16 +1089,13 @@
         const ctx = merge.ctx; if (!ctx) return;
         ctx.clearRect(0, 0, merge.w, merge.h);
         drawMergeJar(ctx);
-        if (!merge.ended && merge.currentLevel != null) {
+        if (!merge.ended && !merge.winPending && merge.currentLevel != null) {
           const def = getBall(state.merge.levels[merge.currentLevel]);
           const r = merge.radii[merge.currentLevel];
           const x = clamp(merge.aimX, merge.left + r, merge.right - r);
           const y = r + 16;
-          ctx.save(); ctx.strokeStyle = 'rgba(122,111,99,.18)'; ctx.lineWidth = 1.1; ctx.setLineDash([3, 8]);
-          ctx.beginPath(); ctx.moveTo(x, y + r + 5); ctx.lineTo(x, merge.bottom - 4); ctx.stroke(); ctx.restore();
           if (def) drawBall(ctx, def, x, y, r);
         }
-        for (const b of merge.balls) drawBallShadow(ctx, b.x, b.y, b.r);
         for (const b of merge.balls) {
           const def = getBall(state.merge.levels[b.level]);
           const radius = b.r * (1 + .14 * Math.max(0, b.pop || 0));
@@ -864,13 +1107,13 @@
       function mergePoint(e) { const r = mergeCanvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
 
       function updateMergeAim(e) {
-        if (!merge.running || merge.ended || merge.currentLevel == null) return;
+        if (!merge.running || merge.ended || merge.winPending || merge.currentLevel == null) return;
         const p = mergePoint(e); const r = merge.radii[merge.currentLevel];
         merge.aimX = clamp(p.x, merge.left + r, merge.right - r);
       }
 
       function dropMergeCurrent() {
-        if (!merge.running || merge.ended || merge.currentLevel == null) return;
+        if (!merge.running || merge.ended || merge.winPending || merge.currentLevel == null) return;
         if (performance.now() < merge.lockUntil) return;
         const level = merge.currentLevel, r = merge.radii[level];
         const x = clamp(merge.aimX, merge.left + r, merge.right - r);
@@ -900,6 +1143,7 @@
       function closeAllSheets() {
         closeBallPicker();
         closeBallEditor(); closeRoleLines();
+        closeGamesSettings(); closeGamesHistory();
       }
 
       function isPicked(ball) {
@@ -1059,6 +1303,50 @@
         clearTimeout(soonTimer); soonTimer = setTimeout(() => gamesSoon.classList.remove('is-bumped'), 360);
       });
 
+      $id('gamesSettingsBtn').addEventListener('click', () => { closeAllSheets(); openGamesSettings(); });
+      $id('gamesSettingsClose').addEventListener('click', closeGamesSettings);
+      $id('gamesSettingsDone').addEventListener('click', closeGamesSettings);
+      gamesSettingsMask.addEventListener('click', e => { if (e.target === gamesSettingsMask) closeGamesSettings(); });
+      gamesBgColor.addEventListener('input', () => {
+        state.ui.bgColor = gamesBgColor.value; saveState(); applyGamesUi();
+      });
+      gamesBgFile.addEventListener('change', async e => {
+        const file = e.target.files && e.target.files[0]; e.target.value = '';
+        if (!file) return;
+        try {
+          state.ui.bgImage = await compressGameImage(file, { maxSide: 1500, quality: .82 });
+          saveState(); applyGamesUi();
+        } catch (err) { say(gameImageError(err)); }
+      });
+      gamesBgClear.addEventListener('click', () => {
+        state.ui.bgImage = ''; saveState(); applyGamesUi();
+      });
+      gamesBgReset.addEventListener('click', () => {
+        state.ui.bgColor = ''; state.ui.bgImage = ''; saveState(); applyGamesUi();
+      });
+      [['gamesIconPinchFile', 'iconPinch'], ['gamesIconMergeFile', 'iconMerge']].forEach(([inputId, key]) => {
+        $id(inputId).addEventListener('change', async e => {
+          const file = e.target.files && e.target.files[0]; e.target.value = '';
+          if (!file) return;
+          try {
+            state.ui[key] = await compressGameImage(file, { maxSide: 512, square: true, quality: .86 });
+            saveState(); applyGamesUi();
+          } catch (err) { say(gameImageError(err)); }
+        });
+      });
+      $id('gamesIconPinchReset').addEventListener('click', () => { state.ui.iconPinch = ''; saveState(); applyGamesUi(); });
+      $id('gamesIconMergeReset').addEventListener('click', () => { state.ui.iconMerge = ''; saveState(); applyGamesUi(); });
+
+      $id('gamesHistoryBtn').addEventListener('click', () => { closeAllSheets(); openGamesHistory(); });
+      $id('gamesHistoryClose').addEventListener('click', closeGamesHistory);
+      $id('gamesHistoryDone').addEventListener('click', closeGamesHistory);
+      gamesHistoryMask.addEventListener('click', e => { if (e.target === gamesHistoryMask) closeGamesHistory(); });
+      gamesHistoryClear.addEventListener('click', () => {
+        if (!state.history.length) return;
+        if (!window.confirm('清空所有历史记录？')) return;
+        state.history = []; saveState(); renderGamesHistory();
+      });
+
       pinchPickBtn.addEventListener('click', () => openBallPicker('pinch'));
       pinchCounts.addEventListener('click', e => {
         const btn = e.target.closest('button[data-pinch-size]'); if (!btn || btn.disabled) return;
@@ -1080,7 +1368,7 @@
         state.merge.levels.pop(); saveState(); renderMergePrep();
       });
       mergeLevelsPlus.addEventListener('click', () => {
-        if (state.merge.levels.length >= 8) return;
+        if (state.merge.levels.length >= 10) return;
         const used = new Set(state.merge.levels);
         const next = PURE_DEFAULT.find(id => !used.has(id)) || PURE_DEFAULT[state.merge.levels.length % PURE_DEFAULT.length];
         state.merge.levels.push(next); saveState(); renderMergePrep();
@@ -1168,7 +1456,7 @@
       pinchCanvas.addEventListener('pointercancel', e => endPinchPointer(e, true));
 
       mergeCanvas.addEventListener('pointerdown', e => {
-        if (!merge.running || merge.ended || merge.currentLevel == null) return;
+        if (!merge.running || merge.ended || merge.winPending || merge.currentLevel == null) return;
         if (performance.now() < merge.lockUntil) return;
         if (e.pointerType === 'mouse' && e.button !== 0) return;
         e.preventDefault(); merge.dragging = true; merge.pointerId = e.pointerId; updateMergeAim(e);
@@ -1185,7 +1473,9 @@
 
       document.addEventListener('keydown', e => {
         if (!active || e.key !== 'Escape') return;
-        if (roleLinesMask.classList.contains('show')) { e.preventDefault(); closeRoleLines(); }
+        if (gamesSettingsMask.classList.contains('show')) { e.preventDefault(); closeGamesSettings(); }
+        else if (gamesHistoryMask.classList.contains('show')) { e.preventDefault(); closeGamesHistory(); }
+        else if (roleLinesMask.classList.contains('show')) { e.preventDefault(); closeRoleLines(); }
         else if (ballEditorMask.classList.contains('show')) { e.preventDefault(); closeBallEditor(); }
         else if (ballPickerMask.classList.contains('show')) { e.preventDefault(); closeBallPicker(); }
       });
