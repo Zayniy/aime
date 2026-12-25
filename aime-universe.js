@@ -231,7 +231,9 @@
     }).filter(Boolean) : [];
     const journalPages = Array.isArray(raw.journalPages) ? raw.journalPages.slice(0, MAX_JOURNAL_PAGES).map((p) => {
       if (!p || typeof p !== 'object') return null;
-      const paper = ['lined', 'grid', 'plain', 'kraft'].includes(p.paper) ? p.paper : 'lined';
+      const requestedPaper = ['lined', 'grid', 'plain', 'kraft', 'dot', 'custom'].includes(p.paper) ? p.paper : 'lined';
+      const paperImage = typeof p.paperImage === 'string' && p.paperImage.startsWith('data:image/') ? p.paperImage : '';
+      const paper = requestedPaper === 'custom' && !paperImage ? 'plain' : requestedPaper;
       const photos = Array.isArray(p.photos) ? p.photos.filter(x => typeof x === 'string' && x.startsWith('data:image/')).slice(0, MAX_JOURNAL_PHOTOS) : [];
       const photoLayout = Object.prototype.hasOwnProperty.call(JOURNAL_LAYOUTS, p.photoLayout) ? p.photoLayout : 'polaroid';
       const font = Object.prototype.hasOwnProperty.call(JOURNAL_FONTS, p.font) ? p.font : 'sans';
@@ -268,7 +270,7 @@
       return {
         id: typeof p.id === 'string' && p.id ? p.id : makeId('page'),
         paper,
-        texts, photos, photoLayout, font, ink, stickers, photoOffsets,
+        texts, paperImage, photos, photoLayout, font, ink, stickers, photoOffsets,
       };
     }).filter(Boolean) : [];
     const rawPbs = raw.pageBackgrounds && typeof raw.pageBackgrounds === 'object' ? raw.pageBackgrounds : {};
@@ -322,7 +324,7 @@
       const boardFile = $('#uvBoardFile');
       const journalMask = $('#uvJournalMask'), journalForm = $('#uvJournalForm'), journalTitle = $('#uvJournalEditorTitle');
       const journalTextList = $('#uvJournalTextList'), journalTextAdd = $('#uvJournalTextAdd'), journalPhotoList = $('#uvJournalPhotoList'), journalPhotoCount = $('#uvJournalPhotoCount'), journalFile = $('#uvJournalFile'), journalDelete = $('#uvJournalDelete');
-      const uvInkOptions = $('#uvInkOptions'), uvFontOptions = $('#uvFontOptions'), uvPhotoLayouts = $('#uvPhotoLayouts'), uvStickerPalette = $('#uvStickerPalette'), uvStickerCurrent = $('#uvStickerCurrent'), uvJournalStickerCount = $('#uvJournalStickerCount'), uvStickerFile = $('#uvStickerFile'), journalContentBtn = $('#uvJournalContentBtn');
+      const uvInkOptions = $('#uvInkOptions'), uvFontOptions = $('#uvFontOptions'), uvPhotoLayouts = $('#uvPhotoLayouts'), uvStickerPalette = $('#uvStickerPalette'), uvStickerCurrent = $('#uvStickerCurrent'), uvJournalStickerCount = $('#uvJournalStickerCount'), uvStickerFile = $('#uvStickerFile'), journalContentBtn = $('#uvJournalContentBtn'), journalPaperFile = $('#uvJournalPaperFile'), paperCustomChip = $('#uvPaperCustomChip');
       const allMasks = $$('.uv-mask', view);
       const bgInput = $('#uvBgInput'), bgPreview = $('#uvBgPreview'), bgPresets = $('#uvBgPresets'), memberList = $('#uvMemberList'), memberCount = $('#uvMemberCount'), skinList = $('#uvSkinList'), quoteTabs = $('#uvQuoteTabs'), quoteRows = $('#uvQuoteRows'), quoteAdd = $('#uvQuoteAdd'), skinFile = $('#uvSkinFile');
       const bgBtn = $('#uvBgBtn'), bgMask = $('#uvBgMask'), bgGlobalPreview = $('#uvBgGlobalPreview'), bgGlobalPresets = $('#uvBgGlobalPresets'), bgGlobalInput = $('#uvBgGlobalInput');
@@ -1143,6 +1145,10 @@
           const slide = document.createElement('div'); slide.className = 'uv-journal-slide'; slide.dataset.pageId = p.id;
           const article = document.createElement('article');
           article.className = 'uv-journal-page uv-paper-' + p.paper; article.dataset.pageId = p.id;
+          if (p.paper === 'custom' && p.paperImage) {
+            article.style.backgroundImage = 'url("' + p.paperImage + '")';
+            article.style.backgroundSize = 'cover'; article.style.backgroundPosition = 'center'; article.style.backgroundRepeat = 'no-repeat'; article.style.backgroundColor = '#fff';
+          }
           article.dataset.photoLayout = p.photoLayout || 'polaroid';
           article.style.setProperty('--uv-journal-ink', JOURNAL_INKS[p.ink] || JOURNAL_INKS.ink);
           const fontName = p.font === 'serif' ? '--font-serif' : (p.font === 'kai' ? '--font-kai' : '--font-system');
@@ -1235,6 +1241,11 @@
 
       function syncPaperOptions() {
         $$('.uv-paper-option', $('#uvPaperOptions')).forEach(b => { const on = journalDraft && b.dataset.paper === journalDraft.paper; b.classList.toggle('is-active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+        if (paperCustomChip) {
+          const image = journalDraft && journalDraft.paperImage;
+          paperCustomChip.style.backgroundImage = image ? 'url("' + image + '")' : '';
+          paperCustomChip.classList.toggle('has-image', !!image);
+        }
         $$('[data-ink]', uvInkOptions).forEach(b => { const on = journalDraft && b.dataset.ink === journalDraft.ink; b.classList.toggle('is-active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
         $$('[data-font]', uvFontOptions).forEach(b => { const on = journalDraft && b.dataset.font === journalDraft.font; b.classList.toggle('is-active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
         $$('[data-photo-layout]', uvPhotoLayouts).forEach(b => { const on = journalDraft && b.dataset.photoLayout === journalDraft.photoLayout; b.classList.toggle('is-active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
@@ -1253,7 +1264,19 @@
       buildJournalStyleControls();
       $('#uvPaperOptions').addEventListener('click', (e) => {
         const b = e.target.closest('.uv-paper-option'); if (!b || !journalDraft) return;
+        if (b.dataset.paper === 'custom') {
+          if (journalDraft.paper === 'custom' || !journalDraft.paperImage) { journalPaperFile.click(); return; }
+          journalDraft.paper = 'custom'; syncPaperOptions(); return;
+        }
         journalDraft.paper = b.dataset.paper; syncPaperOptions();
+      });
+      journalPaperFile.addEventListener('change', async () => {
+        const file = journalPaperFile.files && journalPaperFile.files[0]; journalPaperFile.value = ''; if (!file || !journalDraft) return;
+        try {
+          const image = await compressImage(file, { maxSide: 1400, quality: .86 });
+          if (!journalDraft) return;
+          journalDraft.paperImage = image; journalDraft.paper = 'custom'; syncPaperOptions();
+        } catch (err) { showToast(imageError(err)); }
       });
       uvInkOptions.addEventListener('click', (e) => { const b = e.target.closest('[data-ink]'); if (!b || !journalDraft) return; journalDraft.ink = b.dataset.ink; syncPaperOptions(); });
       uvFontOptions.addEventListener('click', (e) => { const b = e.target.closest('[data-font]'); if (!b || !journalDraft) return; journalDraft.font = b.dataset.font; syncPaperOptions(); });
@@ -1368,7 +1391,7 @@
         const existing = pageId ? state.journalPages.find(p => p.id === pageId) : null;
         journalEditingId = existing ? existing.id : '';
         journalDraft = {
-          paper: existing ? existing.paper : 'lined', photos: existing ? [...existing.photos] : [],
+          paper: existing ? existing.paper : 'lined', paperImage: existing ? existing.paperImage || '' : '', photos: existing ? [...existing.photos] : [],
           photoLayout: existing ? existing.photoLayout : 'polaroid', ink: existing ? existing.ink : 'ink',
           font: existing ? existing.font : 'sans', stickers: existing ? existing.stickers.map(s => ({ ...s })) : [],
           photoOffsets: existing ? existing.photoOffsets.map(o => ({ ...o })) : [],
@@ -1412,6 +1435,7 @@
         const extra = {
           photoLayout: journalDraft.photoLayout, ink: journalDraft.ink, font: journalDraft.font,
           stickers: journalDraft.stickers.map(s => ({ ...s })), texts,
+          paperImage: journalDraft.paperImage || '',
           photoOffsets: journalDraft.photoOffsets.slice(0, journalDraft.photos.length).map(o => ({ ...o })),
         };
         if (journalEditingId) {

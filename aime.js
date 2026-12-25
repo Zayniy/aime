@@ -1894,8 +1894,8 @@
     const MOVE_THRESHOLD = 12;
     const notices = {
       notice: `
-        <div class="notice-item"><strong>原创声明</strong>本站为 Zayniy 的个人非营利展示站。除另有注明外，站内角色设定、原创文字与图片均为 Zayniy 创作，版权归 Zayniy 所有。</div>
-        <div class="notice-item"><strong>使用边界</strong>未经授权，请勿搬运、二改、盗用、冒用或用于任何盈利项目。喜欢本站可以收藏、分享原站链接；转载请注明来源和作者。</div>
+        <div class="notice-item"><strong>关于 AIME</strong>记录爱，所有爱都值得被记录。</div>
+        <div class="notice-item"><strong>原创声明</strong>站内角色设定与创作内容主要为 Zayniy 原创或整理，另有注明的以原标注为准。本站不以盈利为目的，也请勿将本站及站内内容用于任何盈利项目。欢迎收藏、分享原站链接；未经授权，请勿搬运、二改、盗用或冒用，转载请注明来源和作者。</div>
         <div class="notice-item"><strong>转载与授权</strong>如需转载、二创或合作，请先通过抖音或小红书联系 Zayniy 取得授权。请不要把站内作品称为自己的原创。</div>
         <div class="zayniy-socials" aria-label="Zayniy 的社交账号">
           <span class="zayniy-social-title">关注 Zayniy</span>
@@ -1905,8 +1905,7 @@
       privacy: `
         <div class="notice-item"><strong>记录只存在你的浏览器里</strong>本站不需要注册或登录。你在站内填写的角色设定、故事、聊天、手账、照片、主题和偏好设置，都只保存在当前设备的浏览器中，不会上传到本站服务器，也不会展示给其他访客。</div>
         <div class="notice-item"><strong>关于 AI 对话</strong>如果你在设置里填写自己的 API 地址和 Key，聊天内容会从你的浏览器直接发送到你选择的服务商；本站不中转，也不会替你保存。API Key 只保存在当前浏览器。</div>
-        <div class="notice-item"><strong>数据清理与备份</strong>清理浏览器数据、换设备或换浏览器，都可能导致记录丢失。建议在「设置 → 备份」里导出备份。「清空所有数据」会删除这台设备上的全部 AIME 数据，且无法恢复。</div>
-        <div class="notice-item"><strong>广告与追踪</strong>站内没有广告，也不接入第三方统计或追踪脚本。</div>`,
+        <div class="notice-item"><strong>数据清理与备份</strong>清理浏览器数据、换设备或换浏览器，都可能导致记录丢失。建议在「设置 → 备份」里导出备份。「清空所有数据」会删除这台设备上的全部 AIME 数据，且无法恢复。</div>`,
     };
 
     function openPanel(key) {

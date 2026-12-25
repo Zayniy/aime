@@ -6,9 +6,9 @@
 <meta name="theme-color" content="#FDFBF8">
 <meta name="robots" content="noindex, nofollow">
 <title>AIME</title>
-<link rel="stylesheet" href="./aime.css?v=20261225k">
-  <link rel="stylesheet" href="./aime-games.css?v=20261225k">
-  <link rel="stylesheet" href="./aime-universe.css?v=20261225k">
+<link rel="stylesheet" href="./aime.css?v=20261225l">
+  <link rel="stylesheet" href="./aime-games.css?v=20261225l">
+  <link rel="stylesheet" href="./aime-universe.css?v=20261225l">
 </head>
 <body data-route="splash">
 <div id="app">
@@ -1354,12 +1354,15 @@
         <button class="uv-close" id="uvJournalClose" type="button" aria-label="收起">×</button>
         <h2 class="uv-sheet-title" id="uvJournalEditorTitle">写一页</h2>
 
-        <div class="uv-paper-options" id="uvPaperOptions" role="group" aria-label="纸张">
+        <div class="uv-paper-options" id="uvPaperOptions" role="group" aria-label="页面">
           <button type="button" class="uv-paper-option" data-paper="lined"><i class="uv-paper-chip uv-paper-lined"></i><span>横线</span></button>
           <button type="button" class="uv-paper-option" data-paper="grid"><i class="uv-paper-chip uv-paper-grid"></i><span>方格</span></button>
           <button type="button" class="uv-paper-option" data-paper="plain"><i class="uv-paper-chip uv-paper-plain"></i><span>空白</span></button>
           <button type="button" class="uv-paper-option" data-paper="kraft"><i class="uv-paper-chip uv-paper-kraft"></i><span>牛皮纸</span></button>
+          <button type="button" class="uv-paper-option" data-paper="dot"><i class="uv-paper-chip uv-paper-dot"></i><span>点阵</span></button>
+          <button type="button" class="uv-paper-option" data-paper="custom"><i class="uv-paper-chip uv-paper-custom" id="uvPaperCustomChip"></i><span>自定义</span></button>
         </div>
+        <input id="uvJournalPaperFile" type="file" accept="image/*" hidden>
         <div class="uv-journal-stylebar">
           <div class="uv-jstyle-group"><span class="uv-jstyle-label">笔色</span><div class="uv-ink-options" id="uvInkOptions" role="group" aria-label="笔色"></div></div>
           <div class="uv-jstyle-group"><span class="uv-jstyle-label">字型</span><div class="uv-font-options" id="uvFontOptions" role="group" aria-label="字型"></div></div>
@@ -2031,17 +2034,17 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <noscript><p class="noscript">这个页面需要启用 JavaScript 才能显示。</p></noscript>
-<script src="./aime-chat.js?v=20261225k" defer></script>
-<script src="./aime-mood.js?v=20261225k" defer></script>
-  <script src="./aime-games.js?v=20261225k" defer></script>
-<script src="./aime-universe.js?v=20261225k" defer></script>
-<script src="./aime-role.js?v=20261225k" defer></script>
-<script src="./aime-crop.js?v=20261225k" defer></script>
-<script src="./aime-appearance.js?v=20261225k" defer></script>
-<script src="./aime-ai.js?v=20261225k" defer></script>
-<script src="./aime-invite.js?v=20261225k" defer></script>
-<script src="./aime-settings.js?v=20261225k" defer></script>
-<script src="./aime-page-bg.js?v=20261225k" defer></script>
-<script src="./aime.js?v=20261225k" defer></script>
+<script src="./aime-chat.js?v=20261225l" defer></script>
+<script src="./aime-mood.js?v=20261225l" defer></script>
+  <script src="./aime-games.js?v=20261225l" defer></script>
+<script src="./aime-universe.js?v=20261225l" defer></script>
+<script src="./aime-role.js?v=20261225l" defer></script>
+<script src="./aime-crop.js?v=20261225l" defer></script>
+<script src="./aime-appearance.js?v=20261225l" defer></script>
+<script src="./aime-ai.js?v=20261225l" defer></script>
+<script src="./aime-invite.js?v=20261225l" defer></script>
+<script src="./aime-settings.js?v=20261225l" defer></script>
+<script src="./aime-page-bg.js?v=20261225l" defer></script>
+<script src="./aime.js?v=20261225l" defer></script>
 </body>
 </html>
