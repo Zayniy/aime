@@ -46,11 +46,13 @@
         <path d="M46 61 l3 7 7 3 -7 3 -3 7 -3 -7 -7 -3 7 -3Z" fill="#FFE69A"/>`;
     } else if (kind === 'down') {
       inner = `
-        <ellipse cx="100" cy="109" rx="62" ry="54" fill="#FFFFFF" fill-opacity=".28"/>
-        <g fill="none" stroke="#4F4A61" stroke-width="6" stroke-linecap="round">
-          <path d="M67 101 Q79 114 91 101"/><path d="M109 101 Q121 114 133 101"/><path d="M91 130 Q100 126 109 130"/>
+        <ellipse cx="100" cy="109" rx="62" ry="54" fill="#FFFFFF" fill-opacity=".26"/>
+        <g fill="none" stroke="#4C5877" stroke-width="4.8" stroke-linecap="round">
+          <path d="M62 88 Q74 91 87 90"/><path d="M138 88 Q126 91 113 90"/><path d="M89 131 Q100 125 111 131"/>
         </g>
-        <ellipse cx="56" cy="122" rx="15" ry="8" fill="#FFB4C8" opacity=".27"/><ellipse cx="144" cy="122" rx="15" ry="8" fill="#FFB4C8" opacity=".27"/>`;
+        <ellipse cx="76" cy="105" rx="11.5" ry="13.5" fill="#FBFEFF" stroke="#4C5877" stroke-width="4"/><ellipse cx="124" cy="105" rx="11.5" ry="13.5" fill="#FBFEFF" stroke="#4C5877" stroke-width="4"/>
+        <circle cx="77" cy="111" r="5" fill="#414C66"/><circle cx="123" cy="111" r="5" fill="#414C66"/>
+        <ellipse cx="53" cy="122" rx="14" ry="7" fill="#FFB4C8" opacity=".28"/><ellipse cx="147" cy="122" rx="14" ry="7" fill="#FFB4C8" opacity=".28"/>`;
     } else if (kind === 'anxious') {
       inner = `
         <ellipse cx="100" cy="108" rx="62" ry="55" fill="#FFFFFF" fill-opacity=".25"/>
@@ -62,17 +64,20 @@
         <g fill="none" stroke="#756679" stroke-width="3.6" stroke-linecap="round"><path d="M58 82 Q63 79 69 82"/><path d="M131 82 Q137 79 142 82"/></g>`;
     } else if (kind === 'wronged') {
       inner = `
-        <circle cx="100" cy="108" r="60" fill="#FFFFFF" fill-opacity=".35"/>
-        <g fill="none" stroke="#4F4862" stroke-width="5" stroke-linecap="round">
-          <path d="M68 98 Q78 104 88 98"/><path d="M112 98 Q122 104 132 98"/><path d="M94 121 Q100 115 106 121"/>
+        <circle cx="100" cy="108" r="60" fill="#FFFFFF" fill-opacity=".24"/>
+        <g fill="none" stroke="#4F4862" stroke-width="4.8" stroke-linecap="round">
+          <path d="M61 93 Q74 93 87 98"/><path d="M139 93 Q126 93 113 98"/><path d="M92 124 Q100 118 108 124"/>
         </g>
+        <circle cx="75" cy="107" r="14" fill="#5D517E"/><circle cx="125" cy="107" r="14" fill="#5D517E"/>
+        <circle cx="70" cy="101" r="4.2" fill="#FFFFFF"/><circle cx="120" cy="101" r="4.2" fill="#FFFFFF"/>
+        <circle cx="80" cy="112" r="2.3" fill="#D9CFFF"/><circle cx="130" cy="112" r="2.3" fill="#D9CFFF"/>
         <path d="M60 112 C65 120 65 124 60 127 C55 124 55 120 60 112Z" fill="#B6DCFF"/><path d="M140 112 C145 120 145 124 140 127 C135 124 135 120 140 112Z" fill="#B6DCFF"/>
         <ellipse cx="53" cy="119" rx="14" ry="7" fill="#FFB4C8" opacity=".27"/><ellipse cx="147" cy="119" rx="14" ry="7" fill="#FFB4C8" opacity=".27"/>`;
     } else {
       inner = `
         <ellipse cx="100" cy="109" rx="61" ry="55" fill="#FFFFFF" fill-opacity=".23"/>
-        <g fill="none" stroke="#5A5060" stroke-width="6.2" stroke-linecap="round">
-          <path d="M65 109 Q78 119 92 109"/><path d="M108 109 Q122 119 135 109"/><path d="M92 132 Q100 138 108 132"/>
+        <g fill="none" stroke="#5A5060" stroke-width="5.6" stroke-linecap="round">
+          <path d="M65 108 Q78 115 92 108"/><path d="M108 108 Q122 115 135 108"/><path d="M94 132 Q100 136 106 132"/>
         </g>
         <ellipse cx="57" cy="124" rx="14" ry="7" fill="#FFB4C8" opacity=".25"/><ellipse cx="143" cy="124" rx="14" ry="7" fill="#FFB4C8" opacity=".25"/>
         <g fill="none" stroke="#8B7B96" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round">
@@ -83,32 +88,32 @@
   }
 
   const MOOD_BALLS = [
-    { id: 'mood:worry', name: '烦恼', color: '#E9E2FA', icon: 'worry', lines: [
+    { id: 'mood:worry', name: '烦恼', color: '#D6C8FF', icon: 'worry', lines: [
       '烦恼碎掉啦，今天轻一点。',
       '先放在这里吧，不用现在就想明白。',
       '把这些先放掉吧，你已经很努力了。',
     ] },
-    { id: 'mood:luck', name: '坏运气', color: '#FBE7D8', icon: 'luck', lines: [
+    { id: 'mood:luck', name: '坏运气', color: '#FFD0B2', icon: 'luck', lines: [
       '坏运气都跑掉啦，接下来会顺顺利利的。',
       '这一颗碎开，好运正在来的路上。',
       '把这点小倒霉留在这里吧。',
     ] },
-    { id: 'mood:down', name: '沮丧', color: '#DDE7F5', icon: 'down', lines: [
+    { id: 'mood:down', name: '沮丧', color: '#BBD5F6', icon: 'down', lines: [
       '没关系，今天先慢慢来。',
       '难过不用马上好起来，我陪你待一会儿。',
       '这一颗碎掉，心里会松一点。',
     ] },
-    { id: 'mood:anxious', name: '焦虑', color: '#F8E2EA', icon: 'anxious', lines: [
+    { id: 'mood:anxious', name: '焦虑', color: '#FFC2D9', icon: 'anxious', lines: [
       '先做好眼前这一小步就够了。',
       '事情会一件一件变好的。',
       '慢一点也没关系，你不用一直紧绷着。',
     ] },
-    { id: 'mood:wronged', name: '委屈', color: '#E8E0FF', icon: 'wronged', lines: [
+    { id: 'mood:wronged', name: '委屈', color: '#BDEBDA', icon: 'wronged', lines: [
       '听见了，今天真的不容易。',
       '委屈也可以说出来的。',
       '抱抱你，不用总是一个人忍着。',
     ] },
-    { id: 'mood:tired', name: '疲惫', color: '#F1EAE0', icon: 'tired', lines: [
+    { id: 'mood:tired', name: '疲惫', color: '#F3E4AE', icon: 'tired', lines: [
       '今天已经很辛苦了，早点休息吧。',
       '累了就停一停，世界会等你一会儿。',
       '这一颗碎掉，今晚睡个好觉。',
@@ -866,7 +871,7 @@
         levels.forEach((ball, index) => {
           const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'merge-level'; btn.dataset.level = String(index);
           const num = document.createElement('span'); num.className = 'merge-level-index'; num.textContent = String(index + 1);
-          const size = levels.length <= 1 ? 46 : Math.round(34 + (index / (levels.length - 1)) * 44);
+          const size = levels.length <= 1 ? 46 : Math.round(30 + (index / (levels.length - 1)) * 70);
           const vis = makeBallVisual(ball, size);
           const name = document.createElement('span'); name.className = 'merge-level-name'; name.textContent = ball.name;
           const arrow = document.createElement('span'); arrow.className = 'merge-level-arrow'; arrow.textContent = '›'; arrow.setAttribute('aria-hidden', 'true');
@@ -887,14 +892,14 @@
       };
 
       function mergeRadii(w, count) {
-        const minR = clamp(w * .047, 19, 27);
-        const maxR = Math.min(w * .185, 86);
+        const minR = clamp(w * .044, 17, 26);
+        const maxR = Math.max(minR + 1, Math.min(w * .25, 100));
         if (count <= 1) return [minR];
         const ratio = Math.pow(maxR / minR, 1 / (count - 1));
         return Array.from({ length: count }, (_, i) => minR * Math.pow(ratio, i));
       }
 
-      function randomMergeLevel() { return Math.random() < .55 ? 0 : 1; }
+      function randomMergeLevel() { return Math.random() < .66 ? 0 : 1; }
       function updateMergeHud() {
         mergeScore.textContent = String(merge.score);
         mergeBest.textContent = String(Math.max(state.merge.best, merge.score));
@@ -932,7 +937,7 @@
         merge.gravity = Math.max(1050, merge.h * 1.72);
         const pad = Math.max(10, Math.min(18, merge.w * .03));
         merge.left = pad; merge.right = merge.w - pad; merge.bottom = merge.h - 8;
-        merge.dangerY = clamp(merge.h * .18, 88, 130);
+        merge.dangerY = clamp(merge.h * .12, 68, 90);
         merge.balls = []; merge.particles = []; merge.rings = [];
         merge.score = 0; merge.best = state.merge.best; merge.seq = 0;
         merge.currentLevel = randomMergeLevel(); merge.nextLevel = randomMergeLevel();
@@ -1506,7 +1511,7 @@
         merge.w = nw; merge.h = nh; merge.ctx = prepareCanvas(mergeCanvas, nw, nh);
         merge.radii = mergeRadii(nw, state.merge.levels.length);
         merge.gravity = Math.max(1050, nh * 1.72);
-        const pad = Math.max(10, Math.min(18, nw * .03)); merge.left = pad; merge.right = nw - pad; merge.bottom = nh - 8; merge.dangerY = clamp(nh * .18, 88, 130);
+        const pad = Math.max(10, Math.min(18, nw * .03)); merge.left = pad; merge.right = nw - pad; merge.bottom = nh - 8; merge.dangerY = clamp(nh * .12, 68, 90);
         merge.balls.forEach(b => { b.r = merge.radii[b.level]; b.x = clamp(b.x * sx, merge.left + b.r, merge.right - b.r); b.y = Math.min(b.y * sy, merge.bottom - b.r); });
         merge.aimX = clamp(merge.aimX * sx, merge.left, merge.right); merge.dragging = false; merge.pointerId = null;
         drawMergeNextPreview();
