@@ -1893,7 +1893,7 @@
     let activeDrag = null;
     const MOVE_THRESHOLD = 12;
     const notices = {
-      notice: `<div class="notice-item">本站为 Zayniy 的个人非营利展示站，禁止将本站及站内内容用于任何盈利项目。</div>`,
+      notice: `<div class="notice-item">本站为 Zayniy 的个人非营利展示站。除另有注明外，站内角色设定、原创文字与图片均为 Zayniy 原创；未经授权，请勿搬运、二改、冒用或用于任何盈利项目。</div>`,
       privacy: `<div class="notice-item">本站无需登录，不收集、不上传你的内容。你的角色、聊天、手账等记录只保存在当前设备的浏览器里；清理浏览器数据或换设备会丢失。</div>`,
     };
 
@@ -1909,7 +1909,7 @@
       panelMask.setAttribute('aria-hidden', 'true');
     }
     function activateZayniyKey(key) {
-      if (key === 'settings') navigate('zayniy/settings');
+      if (key === 'settings') { guardPointerNavigation(); navigate('zayniy/settings'); }
       else if (notices[key]) openPanel(key);
     }
     panelClose.addEventListener('click', closePanel);
@@ -1953,7 +1953,7 @@
         r.scaleX = 1.05; r.scaleY = 0.95;
         clearTimeout(r.bumpTimer);
         r.bumpTimer = setTimeout(() => { r.scaleX = 1; r.scaleY = 1; renderRects(); }, 120);
-        if (!moved && elapsed < 800) {
+        if (e && e.type === 'pointerup' && !moved) {
           activateZayniyKey(r.key);
         } else {
           const maxV = 14, sp = Math.hypot(r.vx, r.vy);

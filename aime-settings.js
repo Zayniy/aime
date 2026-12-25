@@ -265,6 +265,8 @@
       const exitBtn = $('#apeExitBtn');
       const themeNameInput = $('#apeThemeName'), themeSaveBtn = $('#apeThemeSave'), themeListEl = $('#apeThemeList'), themeEmpty = $('#apeThemeEmpty'), themeResetBtn = $('#apeThemeReset');
       const backupExportBtn = $('#apeBackupExport'), backupImportInput = $('#apeBackupImport'), backupStatus = $('#apeBackupStatus');
+      const themeResetConfirm = $('#apeThemeResetConfirm'), themeResetConfirmBtn = $('#apeThemeResetConfirmBtn'), themeResetCancelBtn = $('#apeThemeResetCancelBtn');
+      const storageInfo = $('#apeStorageInfo'), storageRefresh = $('#apeStorageRefresh'), clearDataBtn = $('#apeClearDataBtn'), clearConfirm = $('#apeClearConfirm'), clearConfirmBtn = $('#apeClearConfirmBtn'), clearCancelBtn = $('#apeClearCancelBtn');
       const api = { active: false, enter() {}, leave() {} };
 
       let active = false;
@@ -873,6 +875,7 @@
         catch (_) { showToast('主题没存下，浏览器空间可能满了'); }
       }
       function applyThemeToSettings(model, name) {
+        hideThemeResetConfirm();
         const result = window.AIMEAppearance.saveModel(model);
         if (!result.ok) { showToast('这个主题没套用成功，浏览器空间可能满了'); return false; }
         draft = result.model; dirty = false; syncUiFromDraft(); updateStatus(); showToast('已换到主题「' + name + '」');
@@ -894,14 +897,51 @@
           try { await removeThemeRecord(theme.id); await loadThemeLibrary(); showToast('已删除主题'); } catch (_) { showToast('删除没成功'); }
         }
       });
-      themeResetBtn.addEventListener('click', () => {
-        if (!draft) return;
-        if (dirty && !window.confirm('当前有没保存的改动，套用默认外观会覆盖它们，继续吗？')) return;
+      function hideThemeResetConfirm() { themeResetConfirm.hidden = true; themeResetBtn.hidden = false; }
+      themeResetBtn.addEventListener('click', () => { themeResetConfirm.hidden = false; themeResetBtn.hidden = true; });
+      themeResetCancelBtn.addEventListener('click', hideThemeResetConfirm);
+      themeResetConfirmBtn.addEventListener('click', () => {
+        hideThemeResetConfirm(); if (!draft) return;
         applyThemeToSettings(window.AIMEAppearance.getDefaults(), '默认外观');
       });
 
       /* 保存与导入 */
       let backupBusy = false;
+      function sizeText(bytes) {
+        if (!Number.isFinite(bytes)) return '—';
+        if (bytes < 1024) return Math.max(0, Math.round(bytes)) + ' B';
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+        if (bytes < 1024 * 1024 * 1024) return (bytes / 1024 / 1024).toFixed(1) + ' MB';
+        return (bytes / 1024 / 1024 / 1024).toFixed(2) + ' GB';
+      }
+      async function updateStorageInfo() {
+        if (!storageInfo) return;
+        storageInfo.textContent = '正在读取…';
+        try {
+          let localBytes = 0;
+          for (let i = 0; i < localStorage.length; i++) { const key = localStorage.key(i); if (key && key.startsWith('aime.')) localBytes += (key.length + (localStorage.getItem(key) || '').length) * 2; }
+          let used = localBytes, quota = 0;
+          if (navigator.storage && typeof navigator.storage.estimate === 'function') {
+            const estimate = await navigator.storage.estimate();
+            used = Number(estimate.usage) || localBytes; quota = Number(estimate.quota) || 0;
+          }
+          storageInfo.textContent = '本机占用约 ' + sizeText(used) + (quota ? ' / 可用约 ' + sizeText(quota) : '') + '（浏览器估算）';
+        } catch (_) { storageInfo.textContent = '暂时读不到存储占用。'; }
+      }
+      storageRefresh.addEventListener('click', updateStorageInfo);
+      clearDataBtn.addEventListener('click', () => { clearConfirm.hidden = false; clearDataBtn.hidden = true; });
+      clearCancelBtn.addEventListener('click', () => { clearConfirm.hidden = true; clearDataBtn.hidden = false; });
+      clearConfirmBtn.addEventListener('click', async () => {
+        clearConfirmBtn.disabled = true; clearCancelBtn.disabled = true; clearConfirmBtn.textContent = '正在清空…';
+        try {
+          await restoreFullBackup({ localStorage: {}, databases: {} });
+          backupStatus.textContent = '已清空全部数据，正在刷新…';
+          setTimeout(() => { location.hash = '#/home'; location.reload(); }, 600);
+        } catch (err) {
+          console.error(err); clearConfirmBtn.disabled = false; clearCancelBtn.disabled = false; clearConfirmBtn.textContent = '确认清空';
+          backupStatus.textContent = '清空没有完成，请再试一次。'; showToast('清空没有成功');
+        }
+      });
       backupExportBtn.addEventListener('click', async () => {
         if (backupBusy) return; backupBusy = true; backupExportBtn.disabled = true; backupStatus.textContent = '正在打包…';
         try {
@@ -931,7 +971,14 @@
       });
 
       /* tabs / back / save */
-      tabs.forEach(btn => btn.addEventListener('click', () => showTab(btn.dataset.tab)));
+      tabs.forEach(btn => btn.addEventListener('click', () => {
+        showTab(btn.dataset.tab);
+        if (btn.dataset.tab !== 'themes') hideThemeResetConfirm();
+        if (btn.dataset.tab !== 'backup') {
+          clearConfirm.hidden = true; clearDataBtn.hidden = false;
+          clearConfirmBtn.disabled = false; clearCancelBtn.disabled = false; clearConfirmBtn.textContent = '确认清空';
+        } else updateStorageInfo();
+      }));
       backBtn.addEventListener('click', () => {
         if ((dirty || aiDirty) && !window.confirm('设置有改动没有保存，确定离开吗？')) return;
         const target = backTarget();
@@ -966,9 +1013,13 @@
         loadAiFields();
         themeNameInput.value = '';
         themeLibrary = []; renderThemeList();
+        themeResetConfirm.hidden = true; themeResetBtn.hidden = false;
+        clearConfirm.hidden = true; clearDataBtn.hidden = false;
+        clearConfirmBtn.disabled = false; clearCancelBtn.disabled = false; clearConfirmBtn.textContent = '确认清空';
         backupStatus.textContent = '把外观、主题、角色、聊天、手账等数据导出为一个文件。';
         backupImportInput.disabled = false; backupExportBtn.disabled = false; backupBusy = false;
         loadThemeLibrary();
+        updateStorageInfo();
         updateStatus();
         view.scrollTop = 0;
         const target = backTarget();

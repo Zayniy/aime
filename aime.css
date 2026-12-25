@@ -3949,3 +3949,23 @@ html.invite-locked #app { display: none !important; }
   .ape-tabs { flex-wrap: nowrap; overflow-x: auto; }
   .ape-tabs button { padding: 9px 5px; font-size: 10.5px; letter-spacing: 0; }
 }
+
+/* 设置里的确认条与存储卡片 */
+.ape-inline-confirm { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; width: 100%; box-sizing: border-box; margin-top: 10px; padding: 10px 12px; border: 1px solid #E8D9C9; border-radius: 14px; background: var(--glass-base); }
+.ape-inline-confirm > span { flex: 1 1 160px; color: var(--ink-soft); font-size: 11px; line-height: 1.7; }
+.ape-inline-confirm-actions { display: flex; flex: none; gap: 6px; }
+.ape-inline-ok, .ape-inline-cancel, .ape-inline-danger { padding: 6px 12px; border: 0; border-radius: 999px; font: inherit; font-size: 11px; line-height: 1.4; cursor: pointer; }
+.ape-inline-ok { background: var(--accent); color: var(--accent-ink); }
+.ape-inline-cancel { background: rgba(128, 110, 94, .09); color: var(--ink-soft); }
+.ape-inline-danger { background: #9C5B54; color: #FFF; }
+.ape-storage-card { width: 100%; box-sizing: border-box; margin-top: 22px; padding: 14px 14px 12px; border: 1px solid #EDE3D6; border-radius: 18px; background: var(--glass-base); }
+.ape-storage-head { display: flex; align-items: center; justify-content: space-between; color: var(--ink); font-size: 12.5px; }
+.ape-storage-head .ape-text-button { color: var(--accent-deep); }
+#apeStorageInfo { margin: 8px 0 0; color: var(--ink-soft); font-size: 11.5px; line-height: 1.7; }
+.ape-storage-actions { display: flex; justify-content: flex-end; margin-top: 8px; }
+.ape-danger-button { padding: 6px 12px; border: 1px solid rgba(156, 91, 84, .35); border-radius: 999px; background: transparent; color: #9C5B54; font: inherit; font-size: 11px; line-height: 1.4; cursor: pointer; }
+
+/* 设置页精简：收起重复的说明小字，只保留必要提醒 */
+#view-settings small, #view-settings .ape-kicker, #view-settings .ape-head p, #view-settings .ape-panel-head p, #view-settings .ape-subhead small, #view-settings .ape-ai-field-hint, #view-settings .ape-footnote { display: none; }
+#view-settings .ape-follow-note:not(#apeContrastNote) { display: none; }
+#view-settings .ape-follow-note#apeContrastNote:not([hidden]) { display: block; }
