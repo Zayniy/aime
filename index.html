@@ -6,8 +6,9 @@
 <meta name="theme-color" content="#FDFBF8">
 <meta name="robots" content="noindex, nofollow">
 <title>AIME</title>
-<link rel="stylesheet" href="./aime.css?v=20261225d">
-  <link rel="stylesheet" href="./aime-games.css?v=20261225d">
+<link rel="stylesheet" href="./aime.css?v=20261225e">
+  <link rel="stylesheet" href="./aime-games.css?v=20261225e">
+  <link rel="stylesheet" href="./aime-universe.css?v=20261225e">
 </head>
 <body data-route="splash">
 <div id="app">
@@ -1101,91 +1102,236 @@
   </section>
 
   <!-- ───────────── 爱宇宙 ───────────── -->
-  <section class="aime-view universe-view" id="view-universe" data-view="universe" aria-label="爱宇宙">
-    <div class="universe-shell" id="universeShell">
-      <header class="universe-head">
-        <button class="universe-back" id="universeBack" type="button" aria-label="返回我的空间">← 我的空间</button>
-        <div class="universe-head-title">AIME · 爱宇宙</div>
-        <button class="universe-decorate-btn" id="universeDecorateBtn" type="button">布置</button>
-      </header>
-
-      <div class="universe-scene" id="universeScene">
-        <div class="universe-room-art" id="universeRoomArt" aria-hidden="true"></div>
-        <div class="universe-backdrop" id="universeBackdrop" aria-hidden="true"></div>
-        <div class="universe-empty" id="universeEmpty" hidden>还没有角色住进来<br><button id="universeEmptyInvite" type="button">去布置里邀请一位</button></div>
-        <div class="universe-balls" id="universeBalls"></div>
-      </div>
-
-      <div class="universe-dock">
-        <button class="universe-listen-open" id="universeListenOpen" type="button">♫&nbsp; 一起听</button>
-        <div class="universe-player" id="universePlayer" hidden>
-          <span class="universe-player-icon" aria-hidden="true">♫</span>
-          <div class="universe-player-text"><strong id="universeTrackName"></strong><span id="universeTrackState">一起听</span></div>
-          <button id="universePlayToggle" type="button">暂停</button>
-          <button id="universeListenEnd" type="button">结束</button>
+  <section class="aime-view uv-view" id="view-universe" data-view="universe" data-page="space" aria-label="爱宇宙">
+    <div class="uv-pages">
+      <section class="uv-page uv-page-space is-active" data-uv-page="space" aria-label="小星球">
+        <div class="uv-space-bg" id="uvSpaceBg" aria-hidden="true"></div>
+        <div class="uv-space-stage" id="uvSpaceStage">
+          <div class="uv-balls" id="uvBalls"></div>
+          <div class="uv-say" id="uvSay" role="status" aria-live="polite" aria-hidden="true"></div>
         </div>
-        <p class="universe-hint">轻点小球，听它说一句 · 按住可以挪个位置</p>
-      </div>
-      <audio id="universeAudio" hidden loop preload="metadata"></audio>
-    </div>
+      </section>
 
-    <!-- 布置 -->
-    <section class="universe-sheet-mask" id="universeDecorateMask" aria-hidden="true">
-      <form class="universe-sheet universe-decorate-sheet" id="universeDecorateForm" role="dialog" aria-modal="true" aria-labelledby="universeDecorateTitle">
-        <button class="letter-sheet-close" id="universeDecorateClose" type="button" aria-label="收起布置">×</button>
-        <h2 id="universeDecorateTitle">布置小宇宙</h2>
-        <p class="universe-sheet-lead">不用填满。留一些空白，刚刚好。</p>
+      <section class="uv-page uv-page-together" data-uv-page="together" aria-label="同频" hidden>
+        <div class="uv-together" id="uvTogether">
+          <div class="uv-mode-switch" id="uvModeSwitch" role="tablist" aria-label="同频模式">
+            <button type="button" class="uv-mode-btn is-active" data-mode="listen" role="tab" aria-selected="true">一起听</button>
+            <button type="button" class="uv-mode-btn" data-mode="study" role="tab" aria-selected="false">一起学</button>
+          </div>
 
-        <div class="universe-section">
-          <div class="universe-section-head"><span>房间背景</span><button id="universeBgClear" type="button">用回默认</button></div>
-          <div class="universe-bg-row">
-            <div class="universe-bg-preview" id="universeBgPreview" aria-hidden="true"></div>
-            <label class="universe-file-btn">选择图片<input id="universeBgInput" type="file" accept="image/*" hidden></label>
+          <div class="uv-pair">
+            <div class="uv-person">
+              <div class="uv-person-avatar" id="uvMeAvatar" aria-hidden="true"></div>
+              <div class="uv-person-name" id="uvMeName">我</div>
+            </div>
+            <div class="uv-eq" id="uvEq" aria-hidden="true"><i></i><i></i><i></i></div>
+            <button type="button" class="uv-person uv-buddy-btn" id="uvBuddy" aria-label="换一位同伴">
+              <span class="uv-person-avatar" id="uvBuddyAvatar" aria-hidden="true"></span>
+              <span class="uv-person-name" id="uvBuddyName">同伴</span>
+            </button>
+          </div>
+
+          <div class="uv-mode-panel uv-listen-panel" id="uvListenPanel">
+            <div class="uv-track-row">
+              <span class="uv-track-note" aria-hidden="true">♫</span>
+              <strong class="uv-track-name" id="uvTrackName">还没有选歌</strong>
+            </div>
+            <div class="uv-player-controls">
+              <button class="uv-play-btn" id="uvPlayToggle" type="button" aria-label="播放" disabled>▶</button>
+              <label class="uv-pill-btn" id="uvAudioPick" for="uvAudioInput">选一首歌</label>
+              <button class="uv-text-btn" id="uvAudioStop" type="button" hidden>结束</button>
+            </div>
+            <input id="uvAudioInput" type="file" accept="audio/*" hidden>
+          </div>
+
+          <div class="uv-mode-panel uv-study-panel" id="uvStudyPanel" hidden>
+            <div class="uv-timer-face" id="uvTimerFace">
+              <span id="uvTimerText">25:00</span>
+            </div>
+            <div class="uv-durations" id="uvDurations" role="group" aria-label="学习时长">
+              <button type="button" data-min="15">15 分钟</button>
+              <button type="button" class="is-active" data-min="25">25 分钟</button>
+              <button type="button" data-min="45">45 分钟</button>
+            </div>
+            <div class="uv-study-controls">
+              <button type="button" class="uv-primary-btn" id="uvTimerToggle">开始</button>
+              <button type="button" class="uv-text-btn" id="uvTimerReset">重来</button>
+            </div>
+            <p class="uv-timer-done" id="uvTimerDone" hidden>辛苦啦</p>
           </div>
         </div>
+      </section>
 
-        <div class="universe-section">
-          <div class="universe-section-head"><span>住在这里的角色</span><small id="universeMemberCount"></small></div>
-          <p class="universe-section-note">最多邀请 3 位；他们来自聊天和朋友圈共用的角色库。</p>
-          <div class="universe-member-list" id="universeMemberList"></div>
-          <button class="universe-link-btn" id="universeGoChat" type="button">管理角色 · 去聊天 →</button>
+      <section class="uv-page uv-page-boards" data-uv-page="boards" aria-label="痛板墙" hidden>
+        <div class="uv-deck-area">
+          <div class="uv-empty" id="uvBoardEmpty">
+            <div class="uv-empty-art uv-empty-boards" aria-hidden="true"><i></i><i></i><i></i></div>
+            <button type="button" class="uv-empty-cta" id="uvBoardEmptyNew">＋ 新痛板</button>
+          </div>
+          <div class="uv-deck uv-board-deck" id="uvBoardDeck" hidden></div>
+          <div class="uv-dots" id="uvBoardDots" hidden></div>
+        </div>
+      </section>
+
+      <section class="uv-page uv-page-journal" data-uv-page="journal" aria-label="手账本" hidden>
+        <div class="uv-deck-area">
+          <div class="uv-empty" id="uvJournalEmpty">
+            <div class="uv-empty-art uv-empty-journal" aria-hidden="true"><i></i></div>
+            <button type="button" class="uv-empty-cta" id="uvJournalEmptyNew">＋ 写一页</button>
+          </div>
+          <div class="uv-deck uv-journal-deck" id="uvJournalDeck" hidden></div>
+          <div class="uv-dots" id="uvJournalDots" hidden></div>
+        </div>
+      </section>
+    </div>
+
+    <header class="uv-top">
+      <button class="uv-back" id="uvBack" type="button">← 我的空间</button>
+      <div class="uv-page-title" id="uvPageTitle">小星球</div>
+      <div class="uv-actions">
+        <button type="button" data-for="space" id="uvDecorateBtn">布置</button>
+        <button type="button" data-for="together" id="uvCompanionBtn">换同伴</button>
+        <button type="button" data-for="boards" id="uvBoardEditBtn">编辑</button>
+        <button type="button" data-for="boards" id="uvBoardNewBtn">＋ 新板</button>
+        <button type="button" data-for="journal" id="uvJournalEditBtn">编辑</button>
+        <button type="button" data-for="journal" id="uvJournalNewBtn">＋ 新页</button>
+      </div>
+    </header>
+
+    <nav class="uv-nav" id="uvNav" aria-label="爱宇宙分页">
+      <button type="button" data-uv-go="space" class="is-active" aria-current="page">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M9.3 12h.1M14.6 12h.1"/><path d="M9.3 15c1.7 1.4 3.7 1.4 5.4 0"/></svg>
+        <span>小星球</span>
+      </button>
+      <button type="button" data-uv-go="together">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="7" rx="2"/><rect x="17" y="14" width="4" height="7" rx="2"/></svg>
+        <span>同频</span>
+      </button>
+      <button type="button" data-uv-go="boards">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="12" cy="12" r="4"/></svg>
+        <span>痛板</span>
+      </button>
+      <button type="button" data-uv-go="journal">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h11a2 2 0 0 1 2 2v14H8a2 2 0 0 1-2-2V4Z"/><path d="M6 18a2 2 0 0 0 2 2h11M10 8h5M10 12h5"/></svg>
+        <span>手账</span>
+      </button>
+    </nav>
+
+    <audio id="uvAudio" hidden loop preload="metadata"></audio>
+
+    <!-- 布置小星球：背景、角色球、球面图片与逐句语录 -->
+    <section class="uv-mask" id="uvDecorateMask" aria-hidden="true">
+      <form class="uv-sheet uv-decorate-sheet" id="uvDecorateForm" role="dialog" aria-modal="true" aria-labelledby="uvDecorateTitle">
+        <button class="uv-close" id="uvDecorateClose" type="button" aria-label="收起布置">×</button>
+        <h2 class="uv-sheet-title" id="uvDecorateTitle">布置小星球</h2>
+
+        <div class="uv-block">
+          <div class="uv-block-head"><span>背景</span><button type="button" class="uv-link-btn" id="uvBgDefault">恢复默认</button></div>
+          <div class="uv-bg-preview" id="uvBgPreview" aria-hidden="true"></div>
+          <div class="uv-bg-presets" id="uvBgPresets" role="group" aria-label="背景色"></div>
+          <label class="uv-pill-btn uv-bg-upload">换背景图<input id="uvBgInput" type="file" accept="image/*" hidden></label>
         </div>
 
-        <div class="universe-section">
-          <div class="universe-section-head"><span>小球图片</span></div>
-          <p class="universe-section-note">不换时，小球先用头像；没有头像就是淡色圆球。以后画好的球可以直接放在这里。</p>
-          <div class="universe-skin-list" id="universeSkinList"></div>
+        <div class="uv-block">
+          <div class="uv-block-head"><span>角色球</span><span class="uv-count" id="uvMemberCount"></span></div>
+          <div class="uv-member-list" id="uvMemberList"></div>
+          <button class="uv-link-btn" id="uvGoRoles" type="button">管理我的角色 →</button>
         </div>
 
-        <div class="universe-section">
-          <div class="universe-section-head"><span>小球会说的话</span></div>
-          <div class="universe-quote-tabs" id="universeQuoteTabs" role="group" aria-label="选择要编辑语录的小球"></div>
-          <label class="universe-quote-field"><span id="universeQuoteLabel">我的小球</span><textarea id="universeQuotesInput" rows="4" maxlength="3000" placeholder="每行一句。轻点小球时，会随机出现一句。"></textarea></label>
+        <div class="uv-block">
+          <div class="uv-block-head"><span>小球图片</span></div>
+          <div class="uv-skin-list" id="uvSkinList"></div>
         </div>
 
-        <div class="universe-sheet-actions">
-          <button class="letter-secondary" id="universeDecorateCancel" type="button">取消</button>
-          <button class="letter-primary" id="universeDecorateSave" type="submit">保存布置</button>
+        <div class="uv-block">
+          <div class="uv-block-head"><span>说的话</span></div>
+          <div class="uv-quote-who" id="uvQuoteTabs" role="tablist" aria-label="选择小球"></div>
+          <div class="uv-quote-rows" id="uvQuoteRows"></div>
+          <button class="uv-link-btn" id="uvQuoteAdd" type="button">＋ 加一句</button>
+        </div>
+
+        <div class="uv-sheet-actions">
+          <button type="button" class="uv-btn-ghost" id="uvDecorateCancel">取消</button>
+          <button type="submit" class="uv-btn-primary">保存</button>
         </div>
       </form>
     </section>
+    <input id="uvSkinFile" type="file" accept="image/*" hidden>
 
-    <!-- 一起听 -->
-    <section class="universe-sheet-mask" id="universeListenMask" aria-hidden="true">
-      <div class="universe-sheet universe-listen-sheet" role="dialog" aria-modal="true" aria-labelledby="universeListenTitle">
-        <button class="letter-sheet-close" id="universeListenClose" type="button" aria-label="收起一起听">×</button>
-        <div class="universe-listen-graphic" aria-hidden="true"><span></span><i></i></div>
-        <h2 id="universeListenTitle">一起听</h2>
-        <p class="universe-sheet-lead">选一首本机的歌。我们会靠在一起，慢慢听。</p>
-        <input id="universeAudioInput" type="file" accept="audio/*" hidden>
-        <label class="universe-audio-pick" for="universeAudioInput">选择一首歌</label>
-        <p class="universe-audio-name" id="universeAudioName">还没有选歌</p>
-        <button class="universe-listen-go" id="universeListenGo" type="button">开始一起听</button>
-        <p class="universe-sheet-note">只在这个浏览器播放，不会上传。</p>
+    <!-- 选择同频同伴 -->
+    <section class="uv-mask" id="uvCompanionMask" aria-hidden="true">
+      <div class="uv-sheet uv-companion-sheet" role="dialog" aria-modal="true" aria-labelledby="uvCompanionTitle">
+        <button class="uv-close" id="uvCompanionClose" type="button" aria-label="收起">×</button>
+        <h2 class="uv-sheet-title" id="uvCompanionTitle">选择同伴</h2>
+        <div class="uv-companion-list" id="uvCompanionList"></div>
+        <button class="uv-link-btn" id="uvCompanionGoSpace" type="button" hidden>去小星球添加角色</button>
       </div>
     </section>
-  </section>
 
+    <!-- 痛板：选择背板样式 -->
+    <section class="uv-mask" id="uvTemplateMask" aria-hidden="true">
+      <div class="uv-sheet uv-template-sheet" role="dialog" aria-modal="true" aria-labelledby="uvTemplateTitle">
+        <button class="uv-close" id="uvTemplateClose" type="button" aria-label="收起">×</button>
+        <h2 class="uv-sheet-title" id="uvTemplateTitle">选择背板</h2>
+        <div class="uv-template-grid" id="uvTemplateGrid"></div>
+      </div>
+    </section>
+
+    <!-- 痛板：这块板的操作 -->
+    <section class="uv-mask" id="uvBoardMenuMask" aria-hidden="true">
+      <div class="uv-sheet uv-menu-sheet" role="dialog" aria-modal="true" aria-label="痛板操作">
+        <button class="uv-close" id="uvBoardMenuClose" type="button" aria-label="收起">×</button>
+        <button class="uv-menu-item" id="uvBoardChange" type="button">换一块背板</button>
+        <button class="uv-menu-item uv-danger" id="uvBoardDelete" type="button">删除这块</button>
+      </div>
+    </section>
+
+    <!-- 痛板：当前照片的操作 -->
+    <section class="uv-mask" id="uvSlotMask" aria-hidden="true">
+      <div class="uv-sheet uv-photo-sheet" role="dialog" aria-modal="true" aria-label="照片操作">
+        <button class="uv-close" id="uvSlotClose" type="button" aria-label="收起">×</button>
+        <div class="uv-photo-preview" id="uvSlotPreview" aria-hidden="true"></div>
+        <div class="uv-sheet-actions uv-photo-actions">
+          <button class="uv-btn-primary" id="uvSlotReplace" type="button">换一张</button>
+          <button class="uv-btn-ghost" id="uvSlotClear" type="button">拿掉</button>
+        </div>
+      </div>
+    </section>
+    <input id="uvBoardFile" type="file" accept="image/*" hidden>
+
+    <!-- 手账：写一页 / 改一页 -->
+    <section class="uv-mask" id="uvJournalMask" aria-hidden="true">
+      <form class="uv-sheet uv-journal-sheet" id="uvJournalForm" role="dialog" aria-modal="true" aria-labelledby="uvJournalEditorTitle">
+        <button class="uv-close" id="uvJournalClose" type="button" aria-label="收起">×</button>
+        <h2 class="uv-sheet-title" id="uvJournalEditorTitle">写一页</h2>
+
+        <div class="uv-paper-options" id="uvPaperOptions" role="group" aria-label="纸张">
+          <button type="button" class="uv-paper-option" data-paper="lined"><i class="uv-paper-chip uv-paper-lined"></i><span>横线</span></button>
+          <button type="button" class="uv-paper-option" data-paper="grid"><i class="uv-paper-chip uv-paper-grid"></i><span>方格</span></button>
+          <button type="button" class="uv-paper-option" data-paper="plain"><i class="uv-paper-chip uv-paper-plain"></i><span>空白</span></button>
+          <button type="button" class="uv-paper-option" data-paper="kraft"><i class="uv-paper-chip uv-paper-kraft"></i><span>牛皮纸</span></button>
+        </div>
+
+        <div class="uv-field-flex">
+          <label class="uv-field"><span>日期</span><input type="date" id="uvJournalDate"></label>
+          <label class="uv-field"><span>标题</span><input type="text" id="uvJournalTitleInput" maxlength="40" autocomplete="off"></label>
+        </div>
+        <label class="uv-field"><span>内容</span><textarea id="uvJournalBody" rows="5" maxlength="1500"></textarea></label>
+
+        <div class="uv-block-head"><span>照片</span><span class="uv-count" id="uvJournalPhotoCount"></span></div>
+        <div class="uv-journal-photo-list" id="uvJournalPhotoList"></div>
+        <label class="uv-pill-btn" for="uvJournalFile">＋ 加照片</label>
+        <input id="uvJournalFile" type="file" accept="image/*" multiple hidden>
+
+        <div class="uv-sheet-actions uv-journal-actions">
+          <button class="uv-link-btn uv-danger" id="uvJournalDelete" type="button">删掉这页</button>
+          <span class="uv-actions-spacer"></span>
+          <button class="uv-btn-ghost" id="uvJournalCancel" type="button">取消</button>
+          <button class="uv-btn-primary" type="submit">保存</button>
+        </div>
+      </form>
+    </section>
+  </section>
   <!-- ───────────── 我的角色：吧唧列表 ───────────── -->
   <section class="aime-view roles-view scroll-view" id="view-roles" data-view="roles" aria-label="我的角色">
     <div class="roles-page">
@@ -1825,17 +1971,17 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <noscript><p class="noscript">这个页面需要启用 JavaScript 才能显示。</p></noscript>
-<script src="./aime-chat.js?v=20261225d" defer></script>
-<script src="./aime-mood.js?v=20261225d" defer></script>
-  <script src="./aime-games.js?v=20261225d" defer></script>
-<script src="./aime-universe.js?v=20261225d" defer></script>
-<script src="./aime-role.js?v=20261225d" defer></script>
-<script src="./aime-crop.js?v=20261225d" defer></script>
-<script src="./aime-appearance.js?v=20261225d" defer></script>
-<script src="./aime-ai.js?v=20261225d" defer></script>
-<script src="./aime-invite.js?v=20261225d" defer></script>
-<script src="./aime-settings.js?v=20261225d" defer></script>
-<script src="./aime-page-bg.js?v=20261225d" defer></script>
-<script src="./aime.js?v=20261225d" defer></script>
+<script src="./aime-chat.js?v=20261225e" defer></script>
+<script src="./aime-mood.js?v=20261225e" defer></script>
+  <script src="./aime-games.js?v=20261225e" defer></script>
+<script src="./aime-universe.js?v=20261225e" defer></script>
+<script src="./aime-role.js?v=20261225e" defer></script>
+<script src="./aime-crop.js?v=20261225e" defer></script>
+<script src="./aime-appearance.js?v=20261225e" defer></script>
+<script src="./aime-ai.js?v=20261225e" defer></script>
+<script src="./aime-invite.js?v=20261225e" defer></script>
+<script src="./aime-settings.js?v=20261225e" defer></script>
+<script src="./aime-page-bg.js?v=20261225e" defer></script>
+<script src="./aime.js?v=20261225e" defer></script>
 </body>
 </html>
