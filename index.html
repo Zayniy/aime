@@ -6,9 +6,9 @@
 <meta name="theme-color" content="#FDFBF8">
 <meta name="robots" content="noindex, nofollow">
 <title>AIME</title>
-<link rel="stylesheet" href="./aime.css?v=20261225l">
-  <link rel="stylesheet" href="./aime-games.css?v=20261225l">
-  <link rel="stylesheet" href="./aime-universe.css?v=20261225l">
+<link rel="stylesheet" href="./aime.css?v=20261225m">
+  <link rel="stylesheet" href="./aime-games.css?v=20261225m">
+  <link rel="stylesheet" href="./aime-universe.css?v=20261225m">
 </head>
 <body data-route="splash">
 <div id="app">
@@ -934,13 +934,14 @@
               <label for="chatAiSetting">给 AI 的设定 <small>选填</small></label>
               <button class="chat-text-btn" id="chatAiSettingExpand" type="button">放大</button>
             </div>
-            <textarea id="chatAiSetting" rows="7" spellcheck="false"></textarea>
+            <textarea id="chatAiSetting" rows="7" spellcheck="false" placeholder="补充语气、关系或当前场景；留空也可以只按角色资料聊天。"></textarea>
             <div class="chat-ai-setting-foot">
               <span id="chatAiSettingCount">0 字</span>
               <button class="chat-text-btn" id="chatAiSettingImport" type="button">导入文件</button>
             </div>
             <input type="file" id="chatAiSettingFile" accept=".txt,.md,.markdown,.docx,text/plain,text/markdown" hidden>
             <label class="chat-check-row" id="chatAiHistoryRow"><input id="chatAiIncludeHistory" type="checkbox" checked><span>带上最近聊天</span></label>
+            <label class="chat-check-row" id="chatAiUseRoleRow"><input id="chatAiUseRole" type="checkbox" checked><span>带上角色资料（基本信息与原设定）</span></label>
             <button class="chat-ai-see-link" id="chatAiSeeOpen" type="button"><span>AI 会看到什么</span><span aria-hidden="true">→</span></button>
           </div>
 
@@ -2034,17 +2035,17 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <noscript><p class="noscript">这个页面需要启用 JavaScript 才能显示。</p></noscript>
-<script src="./aime-chat.js?v=20261225l" defer></script>
-<script src="./aime-mood.js?v=20261225l" defer></script>
-  <script src="./aime-games.js?v=20261225l" defer></script>
-<script src="./aime-universe.js?v=20261225l" defer></script>
-<script src="./aime-role.js?v=20261225l" defer></script>
-<script src="./aime-crop.js?v=20261225l" defer></script>
-<script src="./aime-appearance.js?v=20261225l" defer></script>
-<script src="./aime-ai.js?v=20261225l" defer></script>
-<script src="./aime-invite.js?v=20261225l" defer></script>
-<script src="./aime-settings.js?v=20261225l" defer></script>
-<script src="./aime-page-bg.js?v=20261225l" defer></script>
-<script src="./aime.js?v=20261225l" defer></script>
+<script src="./aime-chat.js?v=20261225m" defer></script>
+<script src="./aime-mood.js?v=20261225m" defer></script>
+  <script src="./aime-games.js?v=20261225m" defer></script>
+<script src="./aime-universe.js?v=20261225m" defer></script>
+<script src="./aime-role.js?v=20261225m" defer></script>
+<script src="./aime-crop.js?v=20261225m" defer></script>
+<script src="./aime-appearance.js?v=20261225m" defer></script>
+<script src="./aime-ai.js?v=20261225m" defer></script>
+<script src="./aime-invite.js?v=20261225m" defer></script>
+<script src="./aime-settings.js?v=20261225m" defer></script>
+<script src="./aime-page-bg.js?v=20261225m" defer></script>
+<script src="./aime.js?v=20261225m" defer></script>
 </body>
 </html>

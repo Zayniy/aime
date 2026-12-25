@@ -313,6 +313,7 @@
       replyMode: ['api', 'role', 'direct'].includes(c.replyMode) ? 'api' : 'manual',
       aiSetting: typeof c.aiSetting === 'string' ? c.aiSetting : '',
       aiIncludeHistory: c.aiIncludeHistory !== false,
+      aiUseRole: c.aiUseRole !== false,
     };
   }
 
@@ -382,6 +383,8 @@
       const aiSettingFullImport = $('#chatAiSettingFullImport');
       const aiHistoryRow = $('#chatAiHistoryRow');
       const aiIncludeHistory = $('#chatAiIncludeHistory');
+      const aiUseRoleRow = $('#chatAiUseRoleRow');
+      const aiUseRole = $('#chatAiUseRole');
       const aiSeeOpen = $('#chatAiSeeOpen');
       const aiSeeMask = $('#chatAiSeeMask');
       const aiSeeBack = $('#chatAiSeeBack');
@@ -525,6 +528,9 @@
       function charById(id) { return characters.find(c => c.id === id) || null; }
       function charName(id, fallback) { const c = charById(id); return c ? c.name : (fallback || '角色'); }
       function charAvatar(id, fallback) { const c = charById(id); return c ? c.avatar : (fallback || ''); }
+      function autoAiRole(conv = currentConv) {
+        return conv && conv.kind === 'dm' ? charById(conv.charIds[0]) : null;
+      }
       function conversationTitle(conv) {
         const custom = conv && typeof conv.title === 'string' ? conv.title.trim() : '';
         if (custom) return custom;
@@ -592,7 +598,7 @@
         if (!conv.lastPreview) return '还没有消息，点进去写第一条';
         let who = '';
         if (conv.lastSender === 'me') who = '我：';
-        else if (conv.lastSender === 'ai') who = 'AI：';
+        else if (conv.lastSender === 'ai') who = (conv.kind === 'dm' && autoAiRole(conv) ? autoAiRole(conv).name : 'AI') + '：';
         else if (conv.lastSender === 'system') who = '';
         else who = charName(conv.lastSender, '角色') + '：';
         return who + conv.lastPreview;
@@ -945,18 +951,38 @@
             content = `【${messageSenderName(m)}】${content}`;
           }
           if (history.length && total + content.length > 16000) break;
-          history.unshift({ role: m.sender === 'me' ? 'user' : 'assistant', content });
+          const entry = { role: m.sender === 'me' ? 'user' : 'assistant', content };
+          if (entry.role === 'assistant') entry.speakerName = messageSenderName(m);
+          history.unshift(entry);
           total += content.length;
         }
         return history;
       }
-      function systemContentForSetting(setting) {
-        const text = String(setting || '');
-        return text.trim() ? '请按以下设定和我对话：\n' + text : '';
+      function promptForRole(role) {
+        if (!role) return '';
+        const basics = [
+          ['名字', role.name], ['英文名', role.englishName], ['年龄', role.age], ['身份 / 关系', role.identity],
+          ['性格', role.personality], ['身高', role.height], ['星座', role.zodiac], ['生日', role.birthday],
+        ].map(([label, value]) => [label, String(value || '').trim()]).filter(([, value]) => value).map(([label, value]) => label + '：' + value);
+        const blocks = ['接下来是角色聊天。请代入下面的角色，始终以这个角色的身份和口吻回应我。'];
+        if (me.name && me.name !== '我') blocks.push('正在和你聊天的人叫「' + me.name + '」。');
+        if (basics.length) blocks.push('【角色资料】\n' + basics.join('\n'));
+        const original = String(role.original || '').trim();
+        if (original) blocks.push('【原设定】\n' + original);
+        blocks.push('【聊天方式】\n- 直接用第一人称和我说话，不要以 AI、助手或旁白身份解释。\n- 保持角色设定里的语气、关系和经历；不要替我说话，也不要替我决定行动。\n- 像日常聊天一样自然、简洁，不必每句都称呼我；除非我要求，不写总结、列表或 Markdown。');
+        return blocks.join('\n\n');
+      }
+      function systemContentForSetting(setting, role = null) {
+        const blocks = [];
+        if (role) blocks.push(promptForRole(role));
+        const text = String(setting || '').trim();
+        if (text) blocks.push('【我的补充设定】\n' + text);
+        return blocks.join('\n\n');
       }
       function buildAiMessages(includeHistory = currentConv ? currentConv.aiIncludeHistory !== false : true, setting = currentConv ? currentConv.aiSetting : '', historyMessages = currentMessages) {
         const messages = [];
-        const system = systemContentForSetting(setting);
+        const role = currentConv && currentConv.aiUseRole !== false ? autoAiRole() : null;
+        const system = systemContentForSetting(setting, role);
         if (system) messages.push({ role: 'system', content: system });
         messages.push(...buildHistoryMessages(includeHistory, currentConv && currentConv.kind === 'group', historyMessages));
         return messages;
@@ -964,7 +990,8 @@
       function buildDraftPreviewMessages() {
         const setting = settingsDraft ? settingsDraft.aiSetting : '';
         const messages = [];
-        const system = systemContentForSetting(setting);
+        const role = settingsDraft && settingsDraft.aiUseRole !== false ? autoAiRole() : null;
+        const system = systemContentForSetting(setting, role);
         if (system) messages.push({ role: 'system', content: system });
         if (settingsDraft && settingsDraft.aiIncludeHistory) {
           messages.push(...buildHistoryMessages(true, currentConv && currentConv.kind === 'group'));
@@ -995,7 +1022,7 @@
           const wrap = document.createElement('div'); wrap.className = 'chat-ai-view-history';
           history.forEach(m => {
             const p = document.createElement('p'); p.className = 'chat-ai-view-line';
-            const who = document.createElement('b'); who.textContent = m.role === 'user' ? '我' : 'AI';
+            const who = document.createElement('b'); who.textContent = m.role === 'user' ? '我' : (m.speakerName || options.assistantName || 'AI');
             const text = document.createElement('span'); text.textContent = m.content;
             p.append(who, text); wrap.append(p);
           });
@@ -1024,7 +1051,7 @@
       function openActualAiPreview(msg) {
         if (!msg || !Array.isArray(msg.aiRequest) || !msg.aiRequest.length) return;
         aiSeeCaption.textContent = '本次实际发送';
-        renderAiPreviewMessages(msg.aiRequest, { newIndex: msg.aiRequest.length - 1 });
+        renderAiPreviewMessages(msg.aiRequest, { newIndex: msg.aiRequest.length - 1, assistantName: autoAiRole() ? autoAiRole().name : 'AI' });
         aiSeeMask.classList.add('show'); aiSeeMask.setAttribute('aria-hidden', 'false');
       }
       function closeAiPreview() {
@@ -1039,21 +1066,24 @@
         }
         const convId = currentConv.id;
         const seq = ++aiRequestSeq;
-        aiBusy = true; aiPending = { charId: '', name: 'AI' };
+        const replyRole = autoAiRole();
+        aiBusy = true; aiPending = { charId: replyRole ? replyRole.id : '', name: replyRole ? replyRole.name : 'AI' };
         renderMessages(); updateSendBtn();
         try {
           const messages = buildAiMessages(currentConv.aiIncludeHistory !== false);
           const trigger = currentMessages.find(m => m.id === triggerId);
           if (trigger) {
-            trigger.aiRequest = messages.map(m => ({ role: m.role, content: m.content }));
+            trigger.aiRequest = messages.map(m => ({ role: m.role, content: m.content, ...(m.speakerName ? { speakerName: m.speakerName } : {}) }));
             try { await dbPut('messages', trigger); } catch (err) { console.error('AI request snapshot did not save', err); }
           }
-          const raw = await window.AIMEAI.requestReply({ messages, temperature: 0.88, maxTokens: 900 });
+          const payload = messages.map(m => ({ role: m.role, content: m.content }));
+          const raw = await window.AIMEAI.requestReply({ messages: payload, temperature: 0.88, maxTokens: 900 });
           if (seq !== aiRequestSeq || !active || mode !== 'room' || !currentConv || currentConv.id !== convId) return;
           const text = String(raw || '').trim();
           if (!text) throw new Error('empty-reply');
           await appendMessage({
-            id: newId('msg'), conversationId: convId, sender: 'ai', charId: '', senderName: 'AI', senderAvatar: '',
+            id: newId('msg'), conversationId: convId, sender: replyRole ? 'char' : 'ai', charId: replyRole ? replyRole.id : '',
+            senderName: replyRole ? replyRole.name : 'AI', senderAvatar: replyRole ? replyRole.avatar : '',
             type: 'text', text, replyTo: null, createdAt: Date.now(), via: 'ai',
           });
         } catch (err) {
@@ -1145,6 +1175,18 @@
           if (!raw) { showToast('这段聊天找不到了'); navigate('chat', { replace: true }); return; }
           currentConv = normalizeConversation(raw);
           currentMessages = (await dbMessagesFor(id)).sort((a, b) => (a.createdAt - b.createdAt) || String(a.id).localeCompare(String(b.id)));
+          if (currentConv.kind === 'dm') {
+            const replyRole = autoAiRole();
+            if (replyRole) {
+              for (const msg of currentMessages) {
+                if (msg.sender !== 'ai') continue;
+                msg.sender = 'char'; msg.charId = replyRole.id; msg.senderName = replyRole.name; msg.senderAvatar = replyRole.avatar || '';
+                msg.via = 'ai';
+                await dbPut('messages', msg);
+              }
+              if (currentConv.lastSender === 'ai') { currentConv.lastSender = replyRole.id; await dbPut('conversations', currentConv); }
+            }
+          }
           replyMode = currentConv.replyMode === 'api' ? 'api' : 'manual';
           aiMode = replyMode === 'api';
           currentSender = 'me';
@@ -1513,6 +1555,10 @@
         aiSettingInput.value = settingsDraft.aiSetting;
         aiSettingFullText.value = settingsDraft.aiSetting;
         aiIncludeHistory.checked = settingsDraft.aiIncludeHistory !== false;
+        const contextRole = autoAiRole();
+        aiUseRoleRow.hidden = !contextRole;
+        aiUseRole.checked = settingsDraft.aiUseRole !== false;
+        aiUseRole.disabled = aiBusy || !contextRole;
         updateAiSettingCounts();
         settingsBubbleLayoutLong.setAttribute('aria-pressed', String(settingsDraft.bubbleLayout !== 'split'));
         settingsBubbleLayoutSplit.setAttribute('aria-pressed', String(settingsDraft.bubbleLayout === 'split'));
@@ -1528,7 +1574,7 @@
         refreshSharedPeople();
         settingsDraft = {
           groupTitle: currentConv.title || '', subtitle: currentConv.subtitle || '', groupAvatar: currentConv.avatar || '',
-          replyMode: replyMode === 'api' ? 'api' : 'manual', aiSetting: currentConv.aiSetting || '', aiIncludeHistory: currentConv.aiIncludeHistory !== false,
+          replyMode: replyMode === 'api' ? 'api' : 'manual', aiSetting: currentConv.aiSetting || '', aiIncludeHistory: currentConv.aiIncludeHistory !== false, aiUseRole: currentConv.aiUseRole !== false,
           bg: a.bg || '', bgOpacity: a.bgOpacity ?? 100, meColor: a.meColor || DEFAULT_APPEARANCE.meColor, otherColor: a.otherColor || DEFAULT_APPEARANCE.otherColor,
           bubbleStyle: a.bubbleStyle || 'round', bubbleLayout: a.bubbleLayout === 'split' ? 'split' : 'long', bubbleCss: a.bubbleCss || '', bubbleCssName: a.bubbleCssName || '',
         };
@@ -1604,6 +1650,7 @@
         modeManualBtn.addEventListener('click', () => { if (settingsDraft) { settingsDraft.replyMode = 'manual'; syncSettingsUi(); } });
         modeApiBtn.addEventListener('click', () => { if (settingsDraft) { settingsDraft.replyMode = 'api'; syncSettingsUi(); } });
         aiIncludeHistory.addEventListener('change', () => { if (settingsDraft) settingsDraft.aiIncludeHistory = aiIncludeHistory.checked; });
+        aiUseRole.addEventListener('change', () => { if (settingsDraft) settingsDraft.aiUseRole = aiUseRole.checked; });
         aiSeeOpen.addEventListener('click', openSettingsAiPreview);
         aiSeeBack.addEventListener('click', closeAiPreview);
         aiSeeMask.addEventListener('click', e => { if (e.target === aiSeeMask) closeAiPreview(); });
@@ -1683,6 +1730,7 @@
           currentConv.replyMode = settingsDraft.replyMode === 'api' ? 'api' : 'manual';
           currentConv.aiSetting = settingsDraft.aiSetting;
           currentConv.aiIncludeHistory = settingsDraft.aiIncludeHistory !== false;
+          currentConv.aiUseRole = settingsDraft.aiUseRole !== false;
           currentConv.appearance = normalizeChatAppearance({
             bg: settingsDraft.bg || '', bgOpacity: settingsDraft.bgOpacity,
             meColor: settingsDraft.meColor, otherColor: settingsDraft.otherColor,
