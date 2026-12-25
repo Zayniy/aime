@@ -54,6 +54,12 @@
         { x: 11, y: 53, w: 35, h: 35, round: true }, { x: 54, y: 53, w: 35, h: 35, round: true },
       ],
     },
+    art: {
+      name: 'AIME花框', shape: 'art', slots: [
+        { x: 13.2, y: 11.75, w: 32.8, h: 31.0 },
+        { x: 58.55, y: 53.7, w: 31.0, h: 33.3, round: true },
+      ],
+    },
     moon: {
       name: '月相圆盘', shape: 'circle', slots: [
         { x: 38, y: 38, w: 24, h: 24, round: true }, { x: 39.5, y: 8.5, w: 21, h: 21, round: true },
@@ -70,7 +76,7 @@
       ],
     },
   };
-  const BOARD_ORDER = ['kraft', 'polaroid', 'check'];
+  const BOARD_ORDER = ['kraft', 'polaroid', 'check', 'art'];
   const PAGE_TITLES = { space: '小星球', together: '同频', boards: '痛板墙', journal: '手账本' };
   const AVATAR_BG = ['#D4E5E0', '#EDDCD0', '#DCDCF0', '#F2E3BC', '#E1E8D0', '#F0D8E0', '#D5E2EF', '#E7D7E7'];
   const JOURNAL_INKS = { ink: '#4b4138', brown: '#6d5042', rose: '#a36773', green: '#48685c', blue: '#4e6681' };
@@ -79,6 +85,9 @@
   const JOURNAL_FONT_ORDER = ['sans', 'serif', 'kai'];
   const JOURNAL_LAYOUTS = { polaroid: '白边', soft: '圆角', round: '圆片' };
   const JOURNAL_LAYOUT_ORDER = ['polaroid', 'soft', 'round'];
+  const JOURNAL_TEXT_KINDS = { date: '日期', title: '标题', body: '正文' };
+  const JOURNAL_TEXT_ORDER = ['date', 'title', 'body'];
+  const JOURNAL_TEXT_DEFAULT = { date: { x: 68.5, y: 6.1 }, title: { x: 13.5, y: 10.9 }, body: { x: 13.5, y: 19.8 } };
   const STICKER_SPOTS = [[9, 6, -9], [86, 26, 10], [7, 45, -7], [91, 75, -8], [50, 47, 4], [15, 58, -12], [85, 58, 11], [50, 92, -5]];
   const JOURNAL_STICKERS = {
     heart: { name: '爱心', svg: '<path d="M32 55S9 41 9 24.5C9 15.5 16.5 10 24 13.5c3.6 1.7 6.3 4.6 8 7 1.7-2.4 4.4-5.3 8-7C47.5 10 55 15.5 55 24.5 55 41 32 55 32 55Z" fill="#e9a2a9" stroke="#fff9ef" stroke-width="3"/><path d="M20 23c1-4 5-5 8-4" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".72"/>' },
@@ -234,7 +243,23 @@
         rot: clamp(Number.isFinite(Number(s.rot)) ? Number(s.rot) : 0, -45, 45),
       })) : [];
       const tr = p.textOffset && typeof p.textOffset === 'object' ? p.textOffset : {};
-      const textOffset = { x: clamp(Number.isFinite(Number(tr.x)) ? Number(tr.x) : 0, -100, 100), y: clamp(Number.isFinite(Number(tr.y)) ? Number(tr.y) : 0, -100, 100) };
+      const legacyOffX = Number.isFinite(Number(tr.x)) ? Number(tr.x) : 0, legacyOffY = Number.isFinite(Number(tr.y)) ? Number(tr.y) : 0;
+      let texts = [];
+      if (Array.isArray(p.texts) && p.texts.length) {
+        texts = p.texts.slice(0, 40).map(t => {
+          if (!t || typeof t !== 'object') return null;
+          const kind = Object.prototype.hasOwnProperty.call(JOURNAL_TEXT_KINDS, t.kind) ? t.kind : 'body';
+          const text = typeof t.text === 'string' ? t.text.slice(0, 1800) : '';
+          if (!text.trim()) return null;
+          const d = JOURNAL_TEXT_DEFAULT[kind];
+          return { id: typeof t.id === 'string' && t.id ? t.id : makeId('txt'), kind, text,
+            x: clamp(Number.isFinite(Number(t.x)) ? Number(t.x) : d.x, 0, 100), y: clamp(Number.isFinite(Number(t.y)) ? Number(t.y) : d.y, 0, 100) };
+        }).filter(Boolean);
+      } else {
+        if (typeof p.date === 'string' && p.date.trim()) texts.push({ id: makeId('txt'), kind: 'date', text: p.date.trim().slice(0, 20).replace(/-/g, '.'), x: clamp(68.5 + legacyOffX * .78, 0, 100), y: clamp(6.1 + legacyOffY * .7, 0, 100) });
+        if (typeof p.title === 'string' && p.title.trim()) texts.push({ id: makeId('txt'), kind: 'title', text: p.title.trim().slice(0, 80), x: clamp(13.5 + legacyOffX * .78, 0, 100), y: clamp(10.9 + legacyOffY * .7, 0, 100) });
+        if (typeof p.body === 'string' && p.body.trim()) texts.push({ id: makeId('txt'), kind: 'body', text: p.body.trim().slice(0, 2200), x: clamp(13.5 + legacyOffX * .78, 0, 100), y: clamp(19.8 + legacyOffY * .7, 0, 100) });
+      }
       const rawOffsets = Array.isArray(p.photoOffsets) ? p.photoOffsets : [];
       const photoOffsets = photos.map((_, i) => {
         const o = rawOffsets[i] && typeof rawOffsets[i] === 'object' ? rawOffsets[i] : {};
@@ -243,10 +268,7 @@
       return {
         id: typeof p.id === 'string' && p.id ? p.id : makeId('page'),
         paper,
-        date: typeof p.date === 'string' ? p.date.slice(0, 20) : '',
-        title: typeof p.title === 'string' ? p.title.slice(0, 80) : '',
-        body: typeof p.body === 'string' ? p.body.slice(0, 2200) : '',
-        photos, photoLayout, font, ink, stickers, textOffset, photoOffsets,
+        texts, photos, photoLayout, font, ink, stickers, photoOffsets,
       };
     }).filter(Boolean) : [];
     const rawPbs = raw.pageBackgrounds && typeof raw.pageBackgrounds === 'object' ? raw.pageBackgrounds : {};
@@ -299,7 +321,7 @@
       const slotMask = $('#uvSlotMask'), slotPreview = $('#uvSlotPreview'), slotReplace = $('#uvSlotReplace'), slotClear = $('#uvSlotClear');
       const boardFile = $('#uvBoardFile');
       const journalMask = $('#uvJournalMask'), journalForm = $('#uvJournalForm'), journalTitle = $('#uvJournalEditorTitle');
-      const journalDate = $('#uvJournalDate'), journalTitleInput = $('#uvJournalTitleInput'), journalBody = $('#uvJournalBody'), journalPhotoList = $('#uvJournalPhotoList'), journalPhotoCount = $('#uvJournalPhotoCount'), journalFile = $('#uvJournalFile'), journalDelete = $('#uvJournalDelete');
+      const journalTextList = $('#uvJournalTextList'), journalTextAdd = $('#uvJournalTextAdd'), journalPhotoList = $('#uvJournalPhotoList'), journalPhotoCount = $('#uvJournalPhotoCount'), journalFile = $('#uvJournalFile'), journalDelete = $('#uvJournalDelete');
       const uvInkOptions = $('#uvInkOptions'), uvFontOptions = $('#uvFontOptions'), uvPhotoLayouts = $('#uvPhotoLayouts'), uvStickerPalette = $('#uvStickerPalette'), uvStickerCurrent = $('#uvStickerCurrent'), uvJournalStickerCount = $('#uvJournalStickerCount'), uvStickerFile = $('#uvStickerFile'), journalContentBtn = $('#uvJournalContentBtn');
       const allMasks = $$('.uv-mask', view);
       const bgInput = $('#uvBgInput'), bgPreview = $('#uvBgPreview'), bgPresets = $('#uvBgPresets'), memberList = $('#uvMemberList'), memberCount = $('#uvMemberCount'), skinList = $('#uvSkinList'), quoteTabs = $('#uvQuoteTabs'), quoteRows = $('#uvQuoteRows'), quoteAdd = $('#uvQuoteAdd'), skinFile = $('#uvSkinFile');
@@ -999,8 +1021,9 @@
           const tpl = BOARD_TEMPLATES[key];
           const card = document.createElement('button'); card.type = 'button'; card.className = 'uv-template-card'; card.dataset.template = key;
           const preview = makeBoardNode(key, [], true); preview.classList.add('uv-template-board');
+          const frame = document.createElement('div'); frame.className = 'uv-template-frame'; frame.append(preview);
           const nm = document.createElement('span'); nm.className = 'uv-template-name'; nm.textContent = tpl.name;
-          card.append(preview, nm); templateGrid.append(card);
+          card.append(frame, nm); templateGrid.append(card);
         });
         openMask(templateMask);
       }
@@ -1125,12 +1148,10 @@
           const fontName = p.font === 'serif' ? '--font-serif' : (p.font === 'kai' ? '--font-kai' : '--font-system');
           article.style.setProperty('--uv-journal-font', 'var(' + fontName + ')');
           const inner = document.createElement('div'); inner.className = 'uv-journal-inner';
-          const textWrap = document.createElement('div'); textWrap.className = 'uv-journal-text'; textWrap.dataset.journalText = '1';
-          textWrap.style.setProperty('--uv-dx', (p.textOffset ? p.textOffset.x : 0) + '%'); textWrap.style.setProperty('--uv-dy', (p.textOffset ? p.textOffset.y : 0) + '%');
-          if (p.date) { const d = document.createElement('div'); d.className = 'uv-journal-date'; d.textContent = p.date.replace(/-/g, '.'); textWrap.append(d); }
-          if (p.title) { const h = document.createElement('h3'); h.className = 'uv-journal-heading'; h.textContent = p.title; textWrap.append(h); }
-          const body = document.createElement('div'); body.className = 'uv-journal-body'; body.textContent = p.body || ''; textWrap.append(body);
-          inner.append(textWrap);
+          (p.texts || []).forEach((t, i) => {
+            const tb = document.createElement('div'); tb.className = 'uv-journal-textblock kind-' + t.kind; tb.dataset.textI = i;
+            tb.style.left = t.x + '%'; tb.style.top = t.y + '%'; tb.textContent = t.text; inner.append(tb);
+          });
           if (p.photos.length) {
             const ph = document.createElement('div'); ph.className = 'uv-journal-photos n' + p.photos.length;
             p.photos.forEach((src, i) => {
@@ -1171,12 +1192,12 @@
 
       function onJournalElementDown(e) {
         if (page !== 'journal' || !journalLayoutEditId) return;
-        const target = e.target.closest('.uv-journal-sticker, .uv-journal-text, .uv-journal-photos img'); if (!target) return;
+        const target = e.target.closest('.uv-journal-sticker, .uv-journal-textblock, .uv-journal-photos img'); if (!target) return;
         const slide = target.closest('.uv-journal-slide'), pageEl = target.closest('.uv-journal-page'); if (!slide || !pageEl || slide.dataset.pageId !== journalLayoutEditId) return;
         const p = state.journalPages.find(x => x.id === journalLayoutEditId); if (!p) return;
         let kind = 'photo', index = 0, offset = null;
         if (target.classList.contains('uv-journal-sticker')) { kind = 'sticker'; index = Number(target.dataset.stickerI); offset = p.stickers[index]; }
-        else if (target.classList.contains('uv-journal-text')) { kind = 'text'; offset = p.textOffset; }
+        else if (target.classList.contains('uv-journal-textblock')) { kind = 'textblock'; index = Number(target.dataset.textI); offset = p.texts[index]; }
         else { kind = 'photo'; index = Number(target.dataset.photoI); offset = p.photoOffsets[index]; }
         if (!offset) return;
         e.preventDefault(); e.stopPropagation();
@@ -1193,12 +1214,12 @@
         const d = journalElementDrag, p = state.journalPages.find(x => x.id === d.pageId); if (!p) return;
         e.preventDefault();
         let dx = clamp(e.clientX - d.startX, d.minDx, d.maxDx), dy = clamp(e.clientY - d.startY, d.minDy, d.maxDy);
-        if (d.kind === 'sticker') {
-          const s = p.stickers[d.index]; if (!s) return;
-          s.x = clamp(d.baseX + dx / d.pageRect.width * 100, 3.5, 96.5); s.y = clamp(d.baseY + dy / d.pageRect.height * 100, 3.5, 96.5);
+        if (d.kind === 'sticker' || d.kind === 'textblock') {
+          const s = d.kind === 'sticker' ? p.stickers[d.index] : p.texts[d.index]; if (!s) return;
+          s.x = clamp(d.baseX + dx / d.pageRect.width * 100, 0, 100); s.y = clamp(d.baseY + dy / d.pageRect.height * 100, 0, 100);
           d.el.style.left = s.x + '%'; d.el.style.top = s.y + '%';
         } else {
-          const off = d.kind === 'text' ? p.textOffset : p.photoOffsets[d.index]; if (!off) return;
+          const off = p.photoOffsets[d.index]; if (!off) return;
           off.x = d.baseX + dx / Math.max(1, d.el.offsetWidth) * 100; off.y = d.baseY + dy / Math.max(1, d.el.offsetHeight) * 100;
           d.el.style.setProperty('--uv-dx', off.x + '%'); d.el.style.setProperty('--uv-dy', off.y + '%');
         }
@@ -1294,6 +1315,54 @@
         if (added) { await persist(); if (journalDraft) renderStickerEditor(); }
       });
 
+      function defaultJournalTexts() {
+        const d = JOURNAL_TEXT_DEFAULT;
+        return [
+          { id: makeId('txt'), kind: 'date', text: todayISO().replace(/-/g, '.'), x: d.date.x, y: d.date.y },
+          { id: makeId('txt'), kind: 'title', text: '', x: d.title.x, y: d.title.y },
+          { id: makeId('txt'), kind: 'body', text: '', x: d.body.x, y: d.body.y },
+        ];
+      }
+      function renderJournalTextEditor() {
+        journalTextList.replaceChildren(); if (!journalDraft) return;
+        journalDraft.texts.forEach((t, i) => {
+          const card = document.createElement('div'); card.className = 'uv-jtext-card kind-' + t.kind;
+          const tools = document.createElement('div'); tools.className = 'uv-jtext-tools';
+          const sel = document.createElement('select'); sel.className = 'uv-jtext-kind'; sel.dataset.textKind = i; sel.setAttribute('aria-label', '文字样式');
+          JOURNAL_TEXT_ORDER.forEach(kind => { const o = document.createElement('option'); o.value = kind; o.textContent = JOURNAL_TEXT_KINDS[kind]; sel.append(o); });
+          sel.value = t.kind;
+          const del = document.createElement('button'); del.type = 'button'; del.className = 'uv-jtext-del'; del.dataset.textDel = i; del.setAttribute('aria-label', '删掉这段文本'); del.textContent = '×';
+          tools.append(sel, del);
+          const ta = document.createElement('textarea'); ta.className = 'uv-jtext-input'; ta.dataset.textInput = i; ta.rows = t.kind === 'body' ? 2 : 1; ta.maxLength = 1800;
+          ta.placeholder = t.kind === 'date' ? '日期' : (t.kind === 'title' ? '标题' : '写点什么…'); ta.value = t.text; ta.setAttribute('aria-label', JOURNAL_TEXT_KINDS[t.kind] + '文本');
+          card.append(tools, ta); journalTextList.append(card);
+        });
+        journalTextAdd.disabled = journalDraft.texts.length >= 40;
+      }
+      journalTextList.addEventListener('input', (e) => {
+        const ta = e.target.closest('[data-text-input]'); if (!ta || !journalDraft) return;
+        const t = journalDraft.texts[Number(ta.dataset.textInput)]; if (t) t.text = ta.value;
+      });
+      journalTextList.addEventListener('change', (e) => {
+        const sel = e.target.closest('[data-text-kind]'); if (!sel || !journalDraft) return;
+        const t = journalDraft.texts[Number(sel.dataset.textKind)]; if (!t) return;
+        t.kind = sel.value; const card = sel.closest('.uv-jtext-card'); if (card) card.className = 'uv-jtext-card kind-' + t.kind;
+        const ta = card && card.querySelector('[data-text-input]');
+        if (ta) { ta.rows = t.kind === 'body' ? 2 : 1; ta.placeholder = t.kind === 'date' ? '日期' : (t.kind === 'title' ? '标题' : '写点什么…'); ta.setAttribute('aria-label', JOURNAL_TEXT_KINDS[t.kind] + '文本'); }
+      });
+      journalTextList.addEventListener('click', (e) => {
+        const button = e.target.closest('[data-text-del]'); if (!button || !journalDraft) return;
+        journalDraft.texts.splice(Number(button.dataset.textDel), 1); renderJournalTextEditor();
+      });
+      journalTextAdd.addEventListener('click', () => {
+        if (!journalDraft) return;
+        if (journalDraft.texts.length >= 40) { showToast('文本框已经很多啦'); return; }
+        const n = journalDraft.texts.length;
+        const step = Math.max(0, n - 3);
+        journalDraft.texts.push({ id: makeId('txt'), kind: 'body', text: '', x: 18, y: clamp(32 + (step % 4) * 6, 10, 56) });
+        renderJournalTextEditor();
+        const fields = $$('[data-text-input]', journalTextList); if (fields.length) fields[fields.length - 1].focus();
+      });
       function openJournalEditor(pageId) {
         if (!pageId && journalLayoutEditId) endJournalLayoutEdit(false);
         const existing = pageId ? state.journalPages.find(p => p.id === pageId) : null;
@@ -1302,15 +1371,12 @@
           paper: existing ? existing.paper : 'lined', photos: existing ? [...existing.photos] : [],
           photoLayout: existing ? existing.photoLayout : 'polaroid', ink: existing ? existing.ink : 'ink',
           font: existing ? existing.font : 'sans', stickers: existing ? existing.stickers.map(s => ({ ...s })) : [],
-          textOffset: existing ? { ...existing.textOffset } : { x: 0, y: 0 },
           photoOffsets: existing ? existing.photoOffsets.map(o => ({ ...o })) : [],
+          texts: existing ? existing.texts.map(t => ({ ...t })) : defaultJournalTexts(),
         };
         journalTitle.textContent = existing ? '改一页' : '写一页';
-        journalDate.value = existing ? existing.date : todayISO();
-        journalTitleInput.value = existing ? existing.title : '';
-        journalBody.value = existing ? existing.body : '';
         journalDelete.hidden = !existing;
-        syncPaperOptions(); renderJournalPhotoList(); renderStickerEditor(); openMask(journalMask);
+        syncPaperOptions(); renderJournalTextEditor(); renderJournalPhotoList(); renderStickerEditor(); openMask(journalMask);
       }
       journalPhotoList.addEventListener('click', (e) => {
         const b = e.target.closest('[data-phdel]'); if (!b || !journalDraft) return;
@@ -1340,19 +1406,20 @@
       });
       journalForm.addEventListener('submit', async (e) => {
         e.preventDefault(); if (!journalDraft) return;
-        const title = journalTitleInput.value.trim(), body = journalBody.value.trim(), date = journalDate.value || '', paper = journalDraft.paper;
-        if (!title && !body && !journalDraft.photos.length && !journalDraft.stickers.length) { showToast('先写一点内容再保存'); return; }
+        const paper = journalDraft.paper;
+        const texts = journalDraft.texts.map(t => ({ ...t, text: t.text.trim() })).filter(t => t.text);
+        if (!texts.some(t => t.kind !== 'date') && !journalDraft.photos.length && !journalDraft.stickers.length) { showToast('先写一点内容再保存'); return; }
         const extra = {
           photoLayout: journalDraft.photoLayout, ink: journalDraft.ink, font: journalDraft.font,
-          stickers: journalDraft.stickers.map(s => ({ ...s })), textOffset: { ...journalDraft.textOffset },
+          stickers: journalDraft.stickers.map(s => ({ ...s })), texts,
           photoOffsets: journalDraft.photoOffsets.slice(0, journalDraft.photos.length).map(o => ({ ...o })),
         };
         if (journalEditingId) {
           const p = state.journalPages.find(x => x.id === journalEditingId); if (!p) return;
-          Object.assign(p, { title, body, date, paper, photos: [...journalDraft.photos], ...extra }); currentJournal = Math.max(0, state.journalPages.findIndex(x => x.id === p.id));
+          Object.assign(p, { paper, photos: [...journalDraft.photos], ...extra }); currentJournal = Math.max(0, state.journalPages.findIndex(x => x.id === p.id));
         } else {
           if (state.journalPages.length >= MAX_JOURNAL_PAGES) { showToast('手账本已经满啦'); return; }
-          state.journalPages.push({ id: makeId('page'), title, body, date, paper, photos: [...journalDraft.photos], ...extra });
+          state.journalPages.push({ id: makeId('page'), paper, photos: [...journalDraft.photos], ...extra });
           currentJournal = state.journalPages.length - 1;
         }
         journalEditingId = ''; journalDraft = null; await persist(); closeMask(journalMask); renderJournalDeck(); if (page === 'journal') journalDeck.scrollLeft = currentJournal * journalDeck.clientWidth;
