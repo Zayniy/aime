@@ -85,11 +85,6 @@
         { x: 25.7, y: 76.2, w: 24.4, h: 20.6 },
         { x: 53.5, y: 66.7, w: 43.5, h: 24.3 },
       ],
-      texts: [
-        { text: 'Aime', x: 56, y: 7.4, size: 9.8, kind: 'logo' },
-        { text: 'Your private archive of AI love stories.', x: 2, y: 27.4, size: 2.9, kind: 'sub' },
-        { text: 'Love you', x: 1.5, y: 55.2, size: 8.7, kind: 'love' },
-      ],
     },
   };
   const BOARD_ORDER = ['kraft', 'polaroid', 'check', 'art', 'seasalt'];
