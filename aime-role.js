@@ -150,6 +150,62 @@
   function writeCharacters(list) {
     try { localStorage.setItem('aime.characters.v1', JSON.stringify(list)); return true; } catch (_) { return false; }
   }
+  function firstImportField(obj, keys) {
+    for (const key of keys) {
+      const value = obj ? obj[key] : undefined;
+      if ((typeof value === 'string' && value.trim()) || typeof value === 'number') return String(value).trim();
+    }
+    return '';
+  }
+  function importedRoleFromObject(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const name = firstImportField(raw, ['name', '角色名', '姓名', '名字', 'characterName']).slice(0, 30);
+    if (!name) return null;
+    const avatar = typeof raw.avatar === 'string' && raw.avatar.startsWith('data:image/') ? raw.avatar : '';
+    const data = {
+      id: newId('char'), createdAt: Date.now(), name, avatar,
+      original: firstImportField(raw, ['original', '原设定', '设定', 'description', 'setting', '设定正文']),
+      englishName: firstImportField(raw, ['englishName', '英文名', '英语名']),
+      zodiac: firstImportField(raw, ['zodiac', '星座']),
+      birthday: firstImportField(raw, ['birthday', '生日']),
+      height: firstImportField(raw, ['height', '身高']),
+      age: firstImportField(raw, ['age', '年龄']),
+      identity: firstImportField(raw, ['identity', '身份', '身份关系', '身份 / 关系', 'occupation']),
+      personality: firstImportField(raw, ['personality', '性格']),
+      metDate: firstImportField(raw, ['metDate', '相识日']),
+      ifLines: Array.isArray(raw.ifLines) ? raw.ifLines : [],
+      stories: Array.isArray(raw.stories) ? raw.stories : [],
+    };
+    return normalizeCharacter(data);
+  }
+  function importedRoleFromText(text, fileName) {
+    let clean = String(text || '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').trim();
+    if (!clean) return null;
+    const lines = clean.split('\n');
+    let name = '';
+    const heading = /^#{1,3}\s+(.+?)\s*#*$/.exec(lines[0].trim());
+    if (heading) { name = heading[1].trim(); lines.shift(); }
+    const fieldKeys = {
+      '姓名': 'name', '名字': 'name', '角色名': 'name', 'name': 'name',
+      '英文名': 'englishName', '英语名': 'englishName', 'englishname': 'englishName',
+      '年龄': 'age', 'age': 'age', '身份': 'identity', '身份关系': 'identity', '身份/关系': 'identity', 'occupation': 'identity',
+      '性格': 'personality', 'personality': 'personality', '身高': 'height', 'height': 'height',
+      '星座': 'zodiac', 'zodiac': 'zodiac', '生日': 'birthday', 'birthday': 'birthday',
+    };
+    const fields = {};
+    for (const line of lines) {
+      const match = /^\s*(?:[-*]\s*)?([^:：]{1,16})\s*[:：]\s*(.+?)\s*$/.exec(line);
+      if (!match) continue;
+      const key = fieldKeys[match[1].trim().toLowerCase()] || fieldKeys[match[1].trim()];
+      if (key && match[2].trim()) fields[key] = match[2].trim();
+    }
+    if (fields.name) name = fields.name;
+    if (!name) name = String(fileName || '').replace(/\.(txt|md|markdown|json)$/i, '').trim() || '导入的角色';
+    const original = lines.join('\n').trim();
+    const data = { id: newId('char'), createdAt: Date.now(), name: name.slice(0, 30), original };
+    ['englishName', 'age', 'identity', 'personality', 'height', 'zodiac', 'birthday'].forEach(key => { if (fields[key]) data[key] = fields[key].slice(0, key === 'personality' ? 60 : 40); });
+    return normalizeCharacter(data);
+  }
   function localDateKey(date) {
     const pad = n => String(n).padStart(2, '0');
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
@@ -232,6 +288,8 @@
       const rolesEmpty = $('#rolesEmpty');
       const createBtn = $('#rolesCreateBtn');
       const emptyCreateBtn = $('#rolesEmptyCreateBtn');
+      const importBtn = $('#rolesImportBtn');
+      const importFile = $('#rolesImportFile');
       const detailBadge = $('#roleDetailBadge');
       const detailName = $('#roleDetailName');
       const daysCard = $('#roleDaysCard');
@@ -631,6 +689,47 @@
       function closeEdit() { closeMask(editMask); editCharId = null; editOnSaved = null; }
       createBtn.addEventListener('click', () => openEdit(null));
       emptyCreateBtn.addEventListener('click', () => openEdit(null));
+      importBtn.addEventListener('click', () => importFile.click());
+      importFile.addEventListener('change', async () => {
+        const file = importFile.files && importFile.files[0]; importFile.value = '';
+        if (!file) return;
+        if (file.size > 1024 * 1024) { showToast('文件太大了，请选 1 MB 以内的角色文件'); return; }
+        try {
+          const text = await file.text();
+          let imported = [];
+          if (/\.json$/i.test(file.name) || /json/i.test(file.type || '')) {
+            const parsed = JSON.parse(text.replace(/^\uFEFF/, ''));
+            const list = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.characters) ? parsed.characters : [parsed]);
+            imported = list.map(importedRoleFromObject).filter(Boolean);
+          } else {
+            const role = importedRoleFromText(text, file.name);
+            if (role) imported = [role];
+          }
+          if (!active) return;
+          if (!imported.length) { showToast('这个文件里没有找到角色资料'); return; }
+          imported = imported.slice(0, 20);
+          if (imported.length > 1 && !window.confirm('这个文件里有 ' + imported.length + ' 位角色，全部导入到我的角色吗？')) return;
+          const next = [...characters];
+          imported.forEach(role => {
+            const base = role.name.slice(0, 30);
+            let name = base, n = 2;
+            while (next.some(c => c.name === name)) {
+              const suffix = '（' + n + '）';
+              name = base.slice(0, Math.max(1, 30 - suffix.length)) + suffix;
+              n++;
+            }
+            role.name = name;
+            next.push(role);
+          });
+          if (!writeCharacters(next)) { showToast('角色没存下，浏览器本地空间可能满了'); return; }
+          characters = next;
+          renderRoles();
+          showToast('已导入 ' + imported.length + ' 个角色');
+        } catch (err) {
+          console.error('AIME role import failed', err);
+          showToast('这个文件读不出来，支持 .json / .txt / .md');
+        }
+      });
       editClose.addEventListener('click', closeEdit);
       editCancel.addEventListener('click', closeEdit);
       editMask.addEventListener('click', (e) => { if (e.target === editMask) closeEdit(); });

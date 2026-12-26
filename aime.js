@@ -40,10 +40,11 @@
     more: { title: '更多', parent: 'home', parentLabel: '主界面' },
   };
 
-  const SIMPLE_ROUTES = new Set(['home', 'space', 'settings', 'letter', 'mood', 'moments', 'chat', 'universe', 'role', 'zayniy', 'zayniy/settings', 'game']);
+  const SIMPLE_ROUTES = new Set(['home', 'space', 'settings', 'letter', 'mood', 'moments', 'chat', 'story', 'universe', 'role', 'zayniy', 'zayniy/settings', 'game']);
   const GAME_ROUTE_RE = /^game\/(?:pinch|merge)$/;
   const DETAIL_RE = /^zayniy\/settings\/([a-z]+)$/;
   const CHAT_ROOM_RE = /^chat\/[A-Za-z0-9_-]+$/;
+  const STORY_ROOM_RE = /^story\/[A-Za-z0-9_-]+$/;
   const CHARACTER_ROUTE_RE = /^character\/[A-Za-z0-9_-]+$/;
   const ROLE_DETAIL_RE = /^role\/[A-Za-z0-9_-]+$/;
   let currentRoute = 'splash';
@@ -54,6 +55,7 @@
   let moodAPI = null;
   let momentsAPI = null;
   let chatAPI = null;
+  let storyAPI = null;
   let universeAPI = null;
   let roleAPI = null;
   let gamesAPI = null;
@@ -65,7 +67,7 @@
     if (!raw) return null;
     if (SIMPLE_ROUTES.has(raw)) return raw;
     if (DETAIL_RE.test(raw)) return raw;
-    if (CHAT_ROOM_RE.test(raw) || CHARACTER_ROUTE_RE.test(raw) || ROLE_DETAIL_RE.test(raw)) return raw;
+    if (CHAT_ROOM_RE.test(raw) || STORY_ROOM_RE.test(raw) || CHARACTER_ROUTE_RE.test(raw) || ROLE_DETAIL_RE.test(raw)) return raw;
     if (GAME_ROUTE_RE.test(raw)) return raw;
     if (SKELETON[raw]) return raw;
     return 'home';
@@ -82,6 +84,7 @@
     if (route === 'role') return 'view-roles';
     if (ROLE_DETAIL_RE.test(route)) return 'view-role-detail';
     if (route === 'chat' || CHAT_ROOM_RE.test(route)) return 'view-chat';
+    if (route === 'story' || STORY_ROOM_RE.test(route)) return 'view-story';
     if (CHARACTER_ROUTE_RE.test(route)) return 'view-character';
     if (route === 'game' || GAME_ROUTE_RE.test(route)) return 'view-games';
     if (route === 'zayniy') return 'view-zayniy';
@@ -152,6 +155,7 @@
     goBack(href.slice(2));
   });
   $('#homeExitBtn').addEventListener('click', exitSite);
+  $('#chatStoryOpen').addEventListener('click', () => navigate('story'));
 
   function leaveModules() {
     if (homeAPI?.active) homeAPI.leave();
@@ -161,6 +165,7 @@
     if (moodAPI?.active) moodAPI.leave();
     if (momentsAPI?.active) momentsAPI.leave();
     if (chatAPI?.active) chatAPI.leave();
+    if (storyAPI?.active) storyAPI.leave();
     if (universeAPI?.active) universeAPI.leave();
     if (roleAPI?.active) roleAPI.leave();
     if (gamesAPI?.active) gamesAPI.leave();
@@ -230,6 +235,16 @@
       } else {
         document.title = 'AIME · 聊天';
         chatAPI.enterList();
+      }
+    } else if (route === 'story' || STORY_ROOM_RE.test(route)) {
+      $('#view-story').classList.add('is-active');
+      if (!storyAPI) storyAPI = window.AIMEStory.create({ navigate, showToast, goBack });
+      if (STORY_ROOM_RE.test(route)) {
+        document.title = 'AIME · 剧情';
+        storyAPI.enterRoom(route.slice('story/'.length));
+      } else {
+        document.title = 'AIME · 剧情';
+        storyAPI.enterList();
       }
     } else if (CHARACTER_ROUTE_RE.test(route)) {
       $('#view-character').classList.add('is-active');

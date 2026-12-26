@@ -69,6 +69,7 @@
     ] },
     { name: 'aime-role', version: 1, stores: [{ name: 'favorites', keyPath: 'charId' }] },
     { name: 'aime-universe', version: 1, stores: [{ name: 'state', keyPath: 'id' }] },
+    { name: 'aime-story', version: 1, stores: [{ name: 'stories', keyPath: 'id' }] },
     { name: THEME_DB, version: THEME_DB_VERSION, stores: [{ name: THEME_STORE, keyPath: 'id' }] },
   ];
   let themeDbPromise = null;
