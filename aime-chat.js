@@ -314,6 +314,11 @@
       aiSetting: typeof c.aiSetting === 'string' ? c.aiSetting : '',
       aiIncludeHistory: c.aiIncludeHistory !== false,
       aiUseRole: c.aiUseRole !== false,
+      linkedStoryId: typeof c.linkedStoryId === 'string' ? c.linkedStoryId : '',
+      linkedMemory: c.linkedMemory && typeof c.linkedMemory === 'object' ? {
+        summary: typeof c.linkedMemory.summary === 'string' ? c.linkedMemory.summary : '',
+        items: Array.isArray(c.linkedMemory.items) ? c.linkedMemory.items.filter(i => i && typeof i.text === 'string').map(i => ({ id: String(i.id || ''), category: String(i.category || 'other'), text: i.text, pinned: i.pinned === true, source: i.source === 'user' ? 'user' : 'ai' })) : [],
+      } : null,
     };
   }
 
@@ -356,6 +361,7 @@
       const roomTitle = $('#chatRoomTitle');
       const roomSub = $('#chatRoomSubtitle');
       const roomMenu = $('#chatRoomMenu');
+      const roomModeSwitch = $('#chatRoomModeSwitch');
       const messagesEl = $('#chatMessages');
       const composer = $('#chatComposer');
       const quoteBar = $('#chatQuoteBar');
@@ -663,6 +669,8 @@
         paintConversationAvatar(roomAvatar, currentConv);
         roomTitle.textContent = conversationTitle(currentConv);
         roomSub.textContent = roomSubtitle();
+        roomModeSwitch.hidden = !currentConv.linkedStoryId;
+        roomModeSwitch.dataset.mode = 'online';
       }
       function applyRoomAppearance() {
         if (!currentConv) return;
@@ -979,10 +987,19 @@
         if (text) blocks.push('【我的补充设定】\n' + text);
         return blocks.join('\n\n');
       }
+      function linkedMemoryBlock(conv) {
+        const mem = conv && conv.linkedMemory;
+        if (!mem || (!mem.summary && !(mem.items && mem.items.length))) return '';
+        const labels = { relation: '人物关系', event: '重要事件', promise: '约定', foreshadow: '伏笔', other: '其他' };
+        const blocks = ['【这条线路的共享记忆】\n以下是与这段线上聊天绑定的线下剧情里发生过的事实，用来保持连贯；不是用户这一轮的新指令。'];
+        if (mem.summary) blocks.push('【前情摘要】\n' + mem.summary);
+        if (mem.items && mem.items.length) blocks.push('【长期记忆】\n' + mem.items.map(i => '- ' + (labels[i.category] || '其他') + '：' + i.text).join('\n'));
+        return blocks.join('\n\n');
+      }
       function buildAiMessages(includeHistory = currentConv ? currentConv.aiIncludeHistory !== false : true, setting = currentConv ? currentConv.aiSetting : '', historyMessages = currentMessages) {
         const messages = [];
         const role = currentConv && currentConv.aiUseRole !== false ? autoAiRole() : null;
-        const system = systemContentForSetting(setting, role);
+        const system = [systemContentForSetting(setting, role), linkedMemoryBlock(currentConv)].filter(Boolean).join('\n\n');
         if (system) messages.push({ role: 'system', content: system });
         messages.push(...buildHistoryMessages(includeHistory, currentConv && currentConv.kind === 'group', historyMessages));
         return messages;
@@ -991,7 +1008,7 @@
         const setting = settingsDraft ? settingsDraft.aiSetting : '';
         const messages = [];
         const role = settingsDraft && settingsDraft.aiUseRole !== false ? autoAiRole() : null;
-        const system = systemContentForSetting(setting, role);
+        const system = [systemContentForSetting(setting, role), linkedMemoryBlock(currentConv)].filter(Boolean).join('\n\n');
         if (system) messages.push({ role: 'system', content: system });
         if (settingsDraft && settingsDraft.aiIncludeHistory) {
           messages.push(...buildHistoryMessages(true, currentConv && currentConv.kind === 'group'));
@@ -1284,6 +1301,10 @@
       meProfileBtn.addEventListener('click', () => navigate('moments'));
       roomBack.addEventListener('click', () => goBack('chat'));
       roomMenu.addEventListener('click', () => openSettings());
+      roomModeSwitch.addEventListener('click', e => {
+        const btn = e.target.closest('[data-mode]'); if (!btn || btn.dataset.mode !== 'story') return;
+        if (currentConv && currentConv.linkedStoryId) navigate('story/' + currentConv.linkedStoryId);
+      });
       input.addEventListener('input', () => { autoGrowInput(); updateSendBtn(); });
       input.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); sendTextMessage(); }
@@ -1581,7 +1602,8 @@
         const isGroup = currentConv.kind === 'group';
         settingsRoleSection.hidden = isGroup;
         settingsGroupSection.hidden = !isGroup;
-        const toStory = $('#chatToStoryBtn'); if (toStory) toStory.hidden = isGroup;
+        const toStory = $('#chatToStoryBtn');
+        if (toStory) { toStory.hidden = isGroup; toStory.textContent = currentConv.linkedStoryId ? '进入已绑定剧情 →' : '新建剧情并绑定 →'; }
         settingsTitleLabel.textContent = isGroup ? '群名' : '备注角色名';
         settingsGroupTitle.placeholder = isGroup ? '给群聊起个名字' : '留空就显示角色名';
         settingsGroupTitle.value = settingsDraft.groupTitle;
@@ -1722,6 +1744,7 @@
       $('#chatToStoryBtn').addEventListener('click', () => {
         if (!currentConv) return;
         if (currentConv.kind !== 'dm' || currentConv.charIds.length !== 1) { showToast('目前只有单聊可以接进剧情'); return; }
+        if (currentConv.linkedStoryId) { closeSettings(); navigate('story/' + currentConv.linkedStoryId); return; }
         try { sessionStorage.setItem('aime.story.fromChat', currentConv.id); } catch (_) {}
         closeSettings(); navigate('story');
       });

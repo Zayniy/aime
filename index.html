@@ -6,10 +6,10 @@
 <meta name="theme-color" content="#FDFBF8">
 <meta name="robots" content="noindex, nofollow">
 <title>AIME</title>
-<link rel="stylesheet" href="./aime.css?v=20261225p">
-<link rel="stylesheet" href="./aime-story.css?v=20261225p">
-  <link rel="stylesheet" href="./aime-games.css?v=20261225p">
-  <link rel="stylesheet" href="./aime-universe.css?v=20261225p">
+<link rel="stylesheet" href="./aime.css?v=20261225q">
+<link rel="stylesheet" href="./aime-story.css?v=20261225q">
+  <link rel="stylesheet" href="./aime-games.css?v=20261225q">
+  <link rel="stylesheet" href="./aime-universe.css?v=20261225q">
 </head>
 <body data-route="splash">
 <div id="app">
@@ -795,6 +795,11 @@
           </div>
           <button class="chat-room-menu" id="chatRoomMenu" type="button" aria-label="打开聊天设置">⋯</button>
         </header>
+        <div class="aime-mode-switch room-line-switch" id="chatRoomModeSwitch" data-mode="online" hidden role="group" aria-label="这条线路的模式">
+          <span class="aime-mode-thumb" aria-hidden="true"></span>
+          <button type="button" data-mode="online" aria-pressed="true">线上聊天</button>
+          <button type="button" data-mode="story" aria-pressed="false">线下剧情</button>
+        </div>
 
         <main class="chat-messages" id="chatMessages" aria-live="polite"></main>
 
@@ -1109,6 +1114,11 @@
           <button class="story-room-menu" id="storyRoomMenu" type="button" aria-label="剧情设置">⋯</button>
           <input id="storyBgFile" type="file" accept="image/*" hidden>
         </header>
+        <div class="aime-mode-switch room-line-switch" id="storyRoomModeSwitch" data-mode="story" hidden role="group" aria-label="这条线路的模式">
+          <span class="aime-mode-thumb" aria-hidden="true"></span>
+          <button type="button" data-mode="online" aria-pressed="false">线上聊天</button>
+          <button type="button" data-mode="story" aria-pressed="true">线下剧情</button>
+        </div>
         <div class="story-clock-bar" aria-label="故事时间">
           <span class="story-clock-mode" id="storyClockMode">现实时间</span>
           <span class="story-clock-date" id="storyClockDate"></span>
@@ -1143,6 +1153,13 @@
 
         <label class="story-field"><span>故事名（选填）</span><input id="storyTitleInput" type="text" maxlength="60" placeholder="与角色名的故事" autocomplete="off"></label>
         <label class="story-field"><span>故事背景（选填）</span><textarea id="storyWorldInput" rows="3" maxlength="4000" placeholder="高中校园、开学第一天；或多年后重逢的雨夜。"></textarea></label>
+        <div class="story-field-label" style="margin-top:13px">描写字数</div>
+        <div class="story-range-row">
+          <input id="storyMinChars" type="number" min="100" max="3000" step="50" value="500" inputmode="numeric" aria-label="最少字数">
+          <span>—</span>
+          <input id="storyMaxChars" type="number" min="100" max="3000" step="50" value="1200" inputmode="numeric" aria-label="最多字数">
+          <span>字</span>
+        </div>
 
         <div class="story-field-label" style="margin-top:13px">时间怎么走</div>
         <div class="story-segment" role="group" aria-label="剧情时间模式">
@@ -2217,18 +2234,18 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <noscript><p class="noscript">这个页面需要启用 JavaScript 才能显示。</p></noscript>
-<script src="./aime-chat.js?v=20261225p" defer></script>
-<script src="./aime-mood.js?v=20261225p" defer></script>
-  <script src="./aime-games.js?v=20261225p" defer></script>
-<script src="./aime-universe.js?v=20261225p" defer></script>
-<script src="./aime-role.js?v=20261225p" defer></script>
-<script src="./aime-crop.js?v=20261225p" defer></script>
-<script src="./aime-appearance.js?v=20261225p" defer></script>
-<script src="./aime-ai.js?v=20261225p" defer></script>
-<script src="./aime-story.js?v=20261225p" defer></script>
-<script src="./aime-invite.js?v=20261225p" defer></script>
-<script src="./aime-settings.js?v=20261225p" defer></script>
-<script src="./aime-page-bg.js?v=20261225p" defer></script>
-<script src="./aime.js?v=20261225p" defer></script>
+<script src="./aime-chat.js?v=20261225q" defer></script>
+<script src="./aime-mood.js?v=20261225q" defer></script>
+  <script src="./aime-games.js?v=20261225q" defer></script>
+<script src="./aime-universe.js?v=20261225q" defer></script>
+<script src="./aime-role.js?v=20261225q" defer></script>
+<script src="./aime-crop.js?v=20261225q" defer></script>
+<script src="./aime-appearance.js?v=20261225q" defer></script>
+<script src="./aime-ai.js?v=20261225q" defer></script>
+<script src="./aime-story.js?v=20261225q" defer></script>
+<script src="./aime-invite.js?v=20261225q" defer></script>
+<script src="./aime-settings.js?v=20261225q" defer></script>
+<script src="./aime-page-bg.js?v=20261225q" defer></script>
+<script src="./aime.js?v=20261225q" defer></script>
 </body>
 </html>
