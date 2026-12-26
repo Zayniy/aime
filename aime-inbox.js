@@ -102,10 +102,28 @@
     const btn = composeEl.querySelector('#inboxSend'); btn.disabled = false; btn.textContent = '放进收件箱';
     composeEl.classList.add('show'); composeEl.setAttribute('aria-hidden', 'false');
   }
+  function decorateJournalReplies() {
+    const deck = document.querySelector('#uvJournalDeck'); if (!deck) return;
+    deck.querySelectorAll('.uv-journal-slide').forEach(slide => {
+      slide.querySelectorAll('.inbox-journal-reply').forEach(x => x.remove());
+      const id = slide.dataset.pageId; if (!id) return;
+      const replies = listRecent(200).filter(i => i.sourceKind === 'journal' && i.sourceId === id).flatMap(i => i.replies || []).filter(r => r && r.text);
+      if (!replies.length) return;
+      const wrap = document.createElement('div'); wrap.className = 'inbox-journal-reply';
+      replies.slice(-3).forEach(r => { const line = document.createElement('p'); const b = document.createElement('strong'); b.textContent = (r.roleName || 'TA') + '：'; line.append(b, document.createTextNode(r.text)); wrap.append(line); });
+      slide.append(wrap);
+    });
+  }
   function attachSendButtons() {
-    const actions = document.querySelector('.letter-reader-actions'); if (actions && !actions.querySelector('#inboxLetterSend')) {
-      const btn = document.createElement('button'); btn.type = 'button'; btn.id = 'inboxLetterSend'; btn.textContent = '发给 TA'; btn.addEventListener('click', () => { const rd = document.querySelector('#letterReader'); const id = rd && rd.dataset.letterId; const t = document.querySelector('#letterReaderTitle'); const body = document.querySelector('#letterReaderBody'); const to = document.querySelector('#letterReaderTo'); if (!id) return; openComposer('letter', [t && t.textContent.trim(), body && body.textContent.trim()].filter(Boolean).join('\n\n'), { sourceKind: 'letter', sourceId: id, roleName: to ? to.textContent.trim() : '' }); }); actions.insertBefore(btn, actions.firstChild);
-    }
+    const q = s => document.querySelector(s);
+    const btn = q('#uvJournalSendBtn'); if (btn) btn.addEventListener('click', () => {
+      const deck = q('#uvJournalDeck'); if (!deck) return; const slides = [...deck.querySelectorAll('.uv-journal-slide')]; if (!slides.length) return;
+      const index = Math.max(0, Math.min(slides.length - 1, Math.round(deck.scrollLeft / Math.max(1, deck.clientWidth)))); const slide = slides[index];
+      const text = [...slide.querySelectorAll('.uv-journal-textblock')].map(x => String(x.textContent || '').trim()).filter(Boolean).join('\n').trim() || '这一页手账。';
+      openComposer('journal', text, { sourceKind: 'journal', sourceId: slide.dataset.pageId || '' });
+    });
+    const deck = q('#uvJournalDeck'); if (deck) { new MutationObserver(decorateJournalReplies).observe(deck, { childList: true }); decorateJournalReplies(); }
+    window.addEventListener('aime:inbox-reply', decorateJournalReplies);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', attachSendButtons, { once: true });
   else attachSendButtons();
