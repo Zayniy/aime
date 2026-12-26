@@ -329,7 +329,7 @@
       otherColor: typeof appearance.otherColor === 'string' ? appearance.otherColor : DEFAULT_APPEARANCE.otherColor,
       shape: appearance.shape === 'square' ? 'square' : 'round',
       bubbleStyle,
-      bubbleLayout: 'split',
+      bubbleLayout: 'long',
       bubbleCss: typeof appearance.bubbleCss === 'string' ? appearance.bubbleCss : '',
       bubbleCssName: typeof appearance.bubbleCssName === 'string' ? appearance.bubbleCssName : '',
     };
@@ -681,7 +681,7 @@
         room.style.setProperty('--bubble-other-text', contrastColor(a.otherColor));
         room.style.setProperty('--bubble-radius', a.bubbleStyle === 'square' ? '5px' : '19px');
         room.dataset.bubbleStyle = a.bubbleStyle || 'round';
-        room.dataset.bubbleLayout = 'split';
+        room.dataset.bubbleLayout = 'long';
         let customStyle = document.getElementById('chatRoomBubbleCustomStyle');
         if (!customStyle) { customStyle = document.createElement('style'); customStyle.id = 'chatRoomBubbleCustomStyle'; document.head.append(customStyle); }
         const safe = sanitizeBubbleCss(a.bubbleCss || '');
@@ -1121,7 +1121,7 @@
           line = line.replace(/^[-*•]\s+/, '').trim();
           if (line) out.push(line);
         });
-        return out.length ? out.slice(0, 5) : [String(raw || '').trim()].filter(Boolean);
+        return out.length ? [out.join('\n')] : [String(raw || '').trim()].filter(Boolean);
       }
 
       async function generateAiReply(triggerId = '') {
