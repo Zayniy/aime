@@ -1031,7 +1031,7 @@
         const system = systemContentForSetting(setting, role);
         if (system) messages.push({ role: 'system', content: system });
         messages.push(...buildHistoryMessages(includeHistory, currentConv && currentConv.kind === 'group', historyMessages));
-        const live = await linkedMemoryBlock(currentConv);
+        const live = [await linkedMemoryBlock(currentConv), window.AIMEInbox && currentConv ? window.AIMEInbox.blockFor(currentConv.charIds || [], 8) : ''].filter(Boolean).join('\n\n');
         if (live) messages.push({ role: 'system', content: live });
         return messages;
       }
@@ -1044,7 +1044,7 @@
         if (settingsDraft && settingsDraft.aiIncludeHistory) {
           messages.push(...buildHistoryMessages(true, currentConv && currentConv.kind === 'group'));
         }
-        const live = await linkedMemoryBlock(currentConv);
+        const live = [await linkedMemoryBlock(currentConv), window.AIMEInbox && currentConv ? window.AIMEInbox.blockFor(currentConv.charIds || [], 8) : ''].filter(Boolean).join('\n\n');
         if (live) messages.push({ role: 'system', content: live });
         const fresh = input.value.trim();
         if (fresh) messages.push({ role: 'user', content: fresh });
