@@ -9,6 +9,7 @@
   const $ = (selector, root = document) => root.querySelector(selector);
   const OLD_KEY = 'aime.mood.v1';
   const STORAGE_KEY = 'aime.mood.v2';
+  const ROLE_MOOD_KEY = 'aime.mood.roles.v1';
   const OLD_MOOD_MAP = { happy: 'happy', calm: 'calm', flutter: 'happyLove', tired: 'depressed', sad: 'wronged' };
 
 const S = '#4A4038';
@@ -216,6 +217,15 @@ const S = '#4A4038';
       const modalNote = $('#moodModalNote');
       const modalReplies = $('#moodModalReplies');
       const modalSend = $('#moodModalSend');
+      const sideSwitch = $('#moodSideSwitch');
+      const themPanel = $('#moodThemPanel');
+      const themRole = $('#moodThemRole');
+      const themDate = $('#moodThemDate');
+      const themGenerate = $('#moodThemGenerate');
+      const themStatus = $('#moodThemStatus');
+      const themPreview = $('#moodThemPreview');
+      const calendarSection = $('.mp-calendar');
+      const editorSection = $('#moodEditorSection');
       const api = { active: false, enter() {}, leave() {} };
 
       let active = false;
@@ -227,6 +237,39 @@ const S = '#4A4038';
       let selectedKey = makeKey(viewYear, viewMonth, todayDate.getDate());
       let editing = { mood: 'happy', image: '', note: '', bg: MOOD_MAP.happy.photoBg };
       let modalOpen = false;
+      let moodSide = 'me';
+      let themBusy = false;
+      let roleMoods = loadRoleMoods();
+
+      function loadRoleMoods() { try { const raw = JSON.parse(localStorage.getItem(ROLE_MOOD_KEY) || '{}'); return raw && typeof raw === 'object' ? raw : {}; } catch (_) { return {}; } }
+      function saveRoleMoods() { try { localStorage.setItem(ROLE_MOOD_KEY, JSON.stringify(roleMoods)); return true; } catch (_) { return false; } }
+      function loadThemRoles() { try { const raw = JSON.parse(localStorage.getItem('aime.characters.v1') || '[]'); return Array.isArray(raw) ? raw.filter(r => r && r.id && r.name) : []; } catch (_) { return []; } }
+      function populateThemRoles(selectedId) {
+        const roles = loadThemRoles(); const keep = selectedId || themRole.value; themRole.textContent = '';
+        const empty = document.createElement('option'); empty.value = ''; empty.textContent = '选择一名角色'; themRole.append(empty);
+        roles.forEach(r => { const o = document.createElement('option'); o.value = r.id; o.textContent = r.name; themRole.append(o); });
+        if (roles.some(r => r.id === keep)) themRole.value = keep;
+        if (!themDate.value) { const d = new Date(); themDate.value = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+        populateThemRoles.roles = roles;
+      }
+      function readRoleStories() {
+        return new Promise(resolve => {
+          let req; try { req = indexedDB.open('aime-story'); } catch (_) { resolve([]); return; }
+          req.onupgradeneeded = () => { const db = req.result; if (!db.objectStoreNames.contains('stories')) db.createObjectStore('stories', { keyPath: 'id' }); };
+          req.onsuccess = () => { const db = req.result; try { if (!db.objectStoreNames.contains('stories')) { db.close(); resolve([]); return; } const tx = db.transaction('stories', 'readonly'); const q = tx.objectStore('stories').getAll(); tx.oncomplete = () => { db.close(); resolve(q.result || []); }; tx.onerror = () => { db.close(); resolve([]); }; } catch (_) { try { db.close(); } catch (_) {} resolve([]); } };
+          req.onerror = () => resolve([]);
+        });
+      }
+      async function appendRoleMoodToMemory(roleId, text) {
+        try {
+          const stories = (await readRoleStories()).filter(s => s && s.roleId === roleId).sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
+          const line = stories[0]; if (!line) return;
+          line.memory = line.memory || { summary: '', items: [], coveredCount: 0, updatedAt: 0 }; line.memory.items = Array.isArray(line.memory.items) ? line.memory.items : [];
+          line.memory.items.push({ id: 'mem_' + Date.now().toString(36), category: 'other', text, source: 'ai', pinned: false, createdAt: Date.now(), updatedAt: Date.now() }); line.memory.updatedAt = Date.now(); line.updatedAt = Date.now();
+          const db = await new Promise((resolve, reject) => { const r = indexedDB.open('aime-story'); r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
+          await new Promise((resolve, reject) => { const tx = db.transaction('stories', 'readwrite'); tx.objectStore('stories').put(line); tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); }); db.close();
+        } catch (err) { console.error('role mood memory write failed', err); }
+      }
 
       function loadRecords() {
         try {
@@ -359,8 +402,55 @@ const S = '#4A4038';
         modalReplies.textContent = ''; modalReplies.hidden = list.length === 0;
         list.forEach(r => { const box = document.createElement('div'); box.className = 'mp-modal-reply'; const who = document.createElement('strong'); who.textContent = (r.roleName || 'TA') + ' 的回应'; const p = document.createElement('p'); p.textContent = r.content || ''; box.append(who, p); modalReplies.append(box); });
       }
+      function renderThemCurrent() {
+        const key = themDate.value, rec = roleMoods[key], selected = themRole.value;
+        themPreview.textContent = '';
+        if (!rec || (selected && rec.roleId !== selected)) { themStatus.textContent = selected ? '选好角色后会自动写这一天的心情。' : '先选一名角色。'; return; }
+        themStatus.textContent = '角色拍立得已保存，点开可以看详情。';
+        const card = document.createElement('button'); card.type = 'button'; card.className = 'mp-them-card';
+        const face = document.createElement('div'); face.className = 'mp-them-face'; face.innerHTML = buildMoodSvg(rec.mood);
+        const date = document.createElement('div'); date.className = 'mp-them-date'; date.textContent = key.replace(/-/g, '.') + ' · ' + (MOOD_MAP[rec.mood] || MOODS[0]).name;
+        const name = document.createElement('div'); name.className = 'mp-them-name'; name.textContent = rec.roleName || '角色';
+        const note = document.createElement('p'); note.textContent = rec.note || '';
+        card.append(face, date, name, note);
+        card.addEventListener('click', () => {
+          const [y, m, d] = key.split('-').map(Number); openDetailModal(key, y, m - 1, d, rec);
+          modalDate.textContent = modalDate.textContent + ' · ' + (rec.roleName || '角色');
+          modalReplies.hidden = true; modalReplies.textContent = ''; modalSend.hidden = true;
+        });
+        themPreview.append(card);
+      }
+      function setMoodSide(side) {
+        moodSide = side === 'them' ? 'them' : 'me';
+        $$('[data-mood-side]', sideSwitch).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.moodSide === moodSide)));
+        themPanel.hidden = moodSide !== 'them'; calendarSection.hidden = moodSide === 'them'; editorSection.hidden = moodSide === 'them';
+        if (moodSide === 'them') { populateThemRoles(); renderThemCurrent(); } else { renderCalendar(); }
+      }
+      async function generateThemMood() {
+        if (themBusy) return;
+        const roleId = themRole.value, key = themDate.value, role = loadThemRoles().find(r => r.id === roleId);
+        if (!role || !key) { themStatus.textContent = '先选日期和角色。'; return; }
+        if (!window.AIMEAI || !window.AIMEAI.isConfigured()) { themStatus.textContent = '先在 设置 → AI 里配好模型。'; return; }
+        const old = roleMoods[key]; if (old && old.roleId !== role.id && !window.confirm('这一天已经记录了「' + old.roleName + '」的心情，换成「' + role.name + '」吗？')) { themRole.value = old.roleId; renderThemCurrent(); return; }
+        themBusy = true; themGenerate.disabled = true; themStatus.textContent = 'TA 正在写这一天的心情…';
+        try {
+          const stories = (await readRoleStories()).filter(s => s && s.roleId === role.id).sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0)); const line = stories[0];
+          let context = ''; if (line) { const mem = line.memory || {}; if (mem.summary) context += '\n前情摘要：' + mem.summary; if (Array.isArray(mem.items) && mem.items.length) context += '\n长期记忆：' + mem.items.slice(-10).map(i => i.text).join('；'); const last = (line.messages || []).slice(-3).map(m => m.text).join('\n'); if (last) context += '\n最近剧情：' + last.slice(0, 1200); }
+          const keys = MOODS.map(m => m.key + '（' + m.name + '）').join('、');
+          const system = '你是「' + role.name + '」。请严格按角色身份、性格与经历，写你在 ' + key + ' 这天自己的心情。\n' + [role.identity ? '身份：' + role.identity : '', role.personality ? '性格：' + role.personality : '', role.original ? '原设定：' + String(role.original).slice(0, 2200) : ''].filter(Boolean).join('\n') + (context ? '\n这条线路的实时记忆：' + context : '') + '\n\n只输出 JSON，不要代码块：{"mood":"六种之一","note":"角色当天第一人称心情，30到80字，自然具体，不要旁白和解释"}。mood 只能是：' + keys;
+          const raw = await window.AIMEAI.requestReply({ messages: [{ role: 'system', content: system }], scene: 'mood', temperature: 0.85, maxTokens: 500 });
+          const clean = String(raw || '').replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim(); const from = clean.indexOf('{'), to = clean.lastIndexOf('}');
+          if (from < 0 || to <= from) throw new Error('bad-mood-json'); const parsed = JSON.parse(clean.slice(from, to + 1));
+          if (!MOOD_MAP[parsed.mood]) throw new Error('bad-mood-key'); const note = String(parsed.note || '').trim().slice(0, 180); if (!note) throw new Error('empty-mood-note');
+          roleMoods[key] = { roleId: role.id, roleName: role.name, mood: parsed.mood, note, createdAt: Date.now() }; saveRoleMoods(); renderThemCurrent();
+          await appendRoleMoodToMemory(role.id, key + ' · ' + role.name + '的心情：' + MOOD_MAP[parsed.mood].name + '。' + note);
+        } catch (err) { console.error('AIME role mood failed', err); themStatus.textContent = '这次没有写成功，稍后再试。'; }
+        finally { themBusy = false; themGenerate.disabled = false; }
+      }
+
       function openDetailModal(key, y, m, d, rec) {
         detailModal.dataset.moodKey = key;
+        modalSend.hidden = !!rec.roleName;
         const mood = MOOD_MAP[rec.mood] || MOODS[0];
         paintPhotoBg(modalPhoto, rec.bg || mood.photoBg);
         modalPhoto.textContent = '';
@@ -467,6 +557,10 @@ const S = '#4A4038';
         openDetailModal(selectedKey, y, m - 1, d, { mood: editing.mood, image: editing.image, note: noteTextarea.value.trim(), bg: editing.bg });
       });
       $('#moodModalCloseBtn').addEventListener('click', closeDetailModal);
+      sideSwitch.addEventListener('click', e => { const btn = e.target.closest('[data-mood-side]'); if (btn) setMoodSide(btn.dataset.moodSide); });
+      themDate.addEventListener('change', () => { const rec = roleMoods[themDate.value]; if (rec) { populateThemRoles(rec.roleId); themRole.value = rec.roleId; } renderThemCurrent(); });
+      themRole.addEventListener('change', () => { if (!themRole.value) { renderThemCurrent(); return; } const rec = roleMoods[themDate.value]; if (!rec || rec.roleId !== themRole.value) generateThemMood(); else renderThemCurrent(); });
+      themGenerate.addEventListener('click', generateThemMood);
       modalSend.addEventListener('click', () => { const key = detailModal.dataset.moodKey; const rec = records[key]; if (!key || !rec || !window.AIMEInbox) return; window.AIMEInbox.openComposer('mood', rec.note || '这一天只留下了心情。', { sourceKind: 'mood', sourceId: key }); });
       window.addEventListener('aime:inbox-reply', e => { const d = e.detail || {}; if (d.sourceKind !== 'mood') return; const rec = records[d.sourceId]; if (!rec) return; rec.replies = Array.isArray(rec.replies) ? rec.replies : []; rec.replies.push({ content: d.reply || '', createdAt: Date.now(), roleName: d.roleName || '' }); saveRecords(); if (detailModal.classList.contains('show') && detailModal.dataset.moodKey === d.sourceId) renderMoodReplies(d.sourceId); });
       detailModal.addEventListener('click', e => { if (e.target === detailModal) closeDetailModal(); });
