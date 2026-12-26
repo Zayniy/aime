@@ -923,7 +923,7 @@
           const story = normalizeStory({
             id, roleId: role.id, title: baseTitle ? '接续 · ' + baseTitle : ('接着' + role.name + '的聊天'),
             world: '', timeMode: 'realtime', rate: 1, linkedChatId: conv.id, virtualTime: now, virtualRealAt: now,
-            createdAt: now, updatedAt: now, messages: [], memory: { summary, items: [], coveredCount: 0, updatedAt: now },
+            createdAt: now, updatedAt: now, messages: [], memory: { summary, items: [], coveredCount: 0, chatCoveredCount: (conv.messages || []).filter(m => m && m.sender !== 'system' && typeof m.text === 'string' && m.text.trim()).length, updatedAt: now },
           });
           await dbPut(story); stories.push(story);
           conv.linkedStoryId = id; delete conv.linkedMemory;

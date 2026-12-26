@@ -9,6 +9,7 @@
   const KEY = 'aime.ai.v1';
   const PROFILES_KEY = 'aime.ai.profiles.v1';
   const USAGE_KEY = 'aime.ai.usage.v1';
+  const ASSIGN_KEY = 'aime.ai.assign.v1';
   const PROVIDERS = {
     custom: { name: '自定义', endpoint: '', models: [] },
     deepseek: { name: 'DeepSeek', endpoint: 'https://api.deepseek.com/chat/completions', models: ['deepseek-flash', 'deepseek-v4-pro'] },
@@ -87,6 +88,9 @@
   }
   function deleteProfile(id) { const store = readProfileStore(); if (store.profiles.length <= 1) throw new Error('last-profile'); store.profiles = store.profiles.filter(p => p.id !== id); if (store.defaultId === id) store.defaultId = store.profiles[0].id; writeProfileStore(store); const cur = store.profiles.find(x => x.id === store.defaultId); if (cur) localStorage.setItem(KEY, JSON.stringify(normalize(cur))); }
   function setDefaultProfile(id) { const store = readProfileStore(); if (!store.profiles.some(p => p.id === id)) throw new Error('profile-missing'); store.defaultId = id; writeProfileStore(store); const cur = store.profiles.find(p => p.id === id); localStorage.setItem(KEY, JSON.stringify(normalize(cur))); }
+  function getAssignments() { try { const raw = JSON.parse(localStorage.getItem(ASSIGN_KEY) || '{}'); return { chat: raw && raw.chat || '', story: raw && raw.story || '', memory: raw && raw.memory || '' }; } catch (_) { return { chat: '', story: '', memory: '' }; } }
+  function setAssignment(purpose, profileId) { if (!['chat', 'story', 'memory'].includes(purpose)) return; const a = getAssignments(); a[purpose] = profileId && getProfile(profileId) ? profileId : ''; try { localStorage.setItem(ASSIGN_KEY, JSON.stringify(a)); } catch (_) {} }
+  function getAssignedProfileId(purpose) { const a = getAssignments(); return a[purpose] && getProfile(a[purpose]) ? a[purpose] : ''; }
   function readUsage() { try { const raw = JSON.parse(localStorage.getItem(USAGE_KEY) || '[]'); return Array.isArray(raw) ? raw : []; } catch (_) { return []; } }
   function recordUsage(entry) {
     try {
@@ -122,7 +126,8 @@
   }
 
   async function requestReply({ messages, config, profileId, scene = 'other', temperature = 0.88, maxTokens = 900 } = {}) {
-    const profile = profileId ? getProfile(profileId) : null;
+    const assigned = ['chat', 'story', 'memory'].includes(scene) ? getAssignedProfileId(scene) : '';
+    const profile = profileId ? getProfile(profileId) : (assigned ? getProfile(assigned) : null);
     const cfg = normalize(config || profile || getConfig());
     if (!cfg.endpoint) throw makeError('missing-endpoint', '还没有填写 API 地址（设置 → AI 通道）。');
     if (!cfg.model) throw makeError('missing-model', '还没有填写模型名（设置 → AI 通道）。');
@@ -226,5 +231,5 @@
     return unique;
   }
 
-  window.AIMEAI = { PROVIDERS, getConfig, saveConfig, isConfigured, requestReply, describeError, testConnection, listModels, modelsUrl, listProfiles, getProfile, saveProfile, deleteProfile, setDefaultProfile, getDefaultProfileId, getUsage, clearUsage, usageSummary };
+  window.AIMEAI = { PROVIDERS, getConfig, saveConfig, isConfigured, requestReply, describeError, testConnection, listModels, modelsUrl, listProfiles, getProfile, saveProfile, deleteProfile, setDefaultProfile, getDefaultProfileId, getAssignments, setAssignment, getAssignedProfileId, getUsage, clearUsage, usageSummary };
 })();

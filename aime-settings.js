@@ -413,6 +413,17 @@
         const def = window.AIMEAI.getDefaultProfileId();
         profiles.forEach(p => { const o = document.createElement('option'); o.value = p.id; o.textContent = p.name + (p.id === def ? '（默认）' : '') + ' · ' + (p.model || '未填模型'); aiProfileSelect.append(o); });
         aiProfileSelect.value = profiles.some(p => p.id === selectedId) ? selectedId : (def || profiles[0].id);
+        renderAiAssignments();
+      }
+      function renderAiAssignments() {
+        const profiles = window.AIMEAI.listProfiles(), a = window.AIMEAI.getAssignments();
+        const map = { apeAiAssignChat: 'chat', apeAiAssignStory: 'story', apeAiAssignMemory: 'memory' };
+        Object.keys(map).forEach(id => {
+          const sel = $('#' + id); if (!sel) return; const cur = a[map[id]] || ''; sel.textContent = '';
+          const auto = document.createElement('option'); auto.value = ''; auto.textContent = '跟随默认配置'; sel.append(auto);
+          profiles.forEach(p => { const o = document.createElement('option'); o.value = p.id; o.textContent = p.name + ' · ' + (p.model || '未填模型'); sel.append(o); });
+          sel.value = profiles.some(p => p.id === cur) ? cur : '';
+        });
       }
       function renderAiUsage() {
         const el = $('#apeAiUsage'); if (!el || !window.AIMEAI) return;
@@ -432,7 +443,9 @@
           input += Number(e.inputTokens) || 0; output += Number(e.outputTokens) || 0; cached += Number(e.cacheTokens) || 0; if (e.ok !== false) ok++;
           const p = profiles.get(e.profileId); if (p) cost += ((Number(e.inputTokens) || 0) - (Number(e.cacheTokens) || 0)) / 1e6 * (Number(p.priceIn) || 0) + (Number(e.outputTokens) || 0) / 1e6 * (Number(p.priceOut) || 0);
         });
-        sumEl.textContent = all.length ? ('调用 ' + all.length + ' 次 · 成功 ' + ok + ' · 输入 ' + input + ' · 输出 ' + output + ' · 缓存 ' + cached + ' tokens · 估算 ¥' + cost.toFixed(2)) : '这个范围内没有调用记录';
+        const cacheRate = input ? (cached / input * 100).toFixed(1) + '%' : '—';
+        const priced = profiles.size && [...profiles.values()].some(p => Number(p.priceIn) > 0 || Number(p.priceOut) > 0);
+        sumEl.textContent = all.length ? ('调用 ' + all.length + ' 次 · 成功 ' + ok + ' · 输入 ' + input + ' · 输出 ' + output + ' · 缓存 ' + cached + ' tokens · 缓存率 ' + cacheRate + ' · ' + (priced ? '估算 ¥' + cost.toFixed(2) : '未填单价，不算费用')) : '这个范围内没有调用记录';
         listEl.textContent = '';
         [...all].reverse().slice(0, 200).forEach(e => {
           const row = document.createElement('div'); row.className = 'ape-usage-row';
@@ -803,6 +816,9 @@
         if (!aiProfileId || !window.confirm('删除当前这条 AI 配置？')) return;
         try { window.AIMEAI.deleteProfile(aiProfileId); aiProfileId = ''; loadAiFields(); showToast('配置已删除'); }
         catch (err) { showToast('至少要保留一条 AI 配置'); }
+      });
+      [['apeAiAssignChat', 'chat'], ['apeAiAssignStory', 'story'], ['apeAiAssignMemory', 'memory']].forEach(([id, purpose]) => {
+        const sel = $('#' + id); if (sel) sel.addEventListener('change', () => { window.AIMEAI.setAssignment(purpose, sel.value); setAiStatus(sel.value ? '默认用途已分配' : '这个用途跟随默认配置', 'ok'); });
       });
       $('#apeUsageRange').addEventListener('change', renderUsagePanel);
       $('#apeUsageScene').addEventListener('change', renderUsagePanel);

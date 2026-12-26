@@ -4020,3 +4020,7 @@ html.invite-locked #app { display: none !important; }
 .inbox-note { min-height: 18px; margin: 10px 0 0; color: var(--ink-soft, #776a5d); font-size: 11px; line-height: 1.6; }
 .inbox-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 @media (min-width: 700px) { .inbox-compose-mask { align-items: center; } }
+.ape-ai-assign { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+.ape-ai-assign .ape-ai-field { margin-top: 0; min-width: 0; }
+.ape-ai-assign select { width: 100%; min-width: 0; height: 42px; border: 1px solid var(--ink-line); border-radius: 12px; background: var(--glass-base); color: var(--ink); font: inherit; font-size: 12px; }
+@media (max-width: 560px) { .ape-ai-assign { grid-template-columns: 1fr; } }

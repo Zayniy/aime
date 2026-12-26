@@ -6,10 +6,10 @@
 <meta name="theme-color" content="#FDFBF8">
 <meta name="robots" content="noindex, nofollow">
 <title>AIME</title>
-<link rel="stylesheet" href="./aime.css?v=20261226a">
-<link rel="stylesheet" href="./aime-story.css?v=20261226a">
-  <link rel="stylesheet" href="./aime-games.css?v=20261226a">
-  <link rel="stylesheet" href="./aime-universe.css?v=20261226a">
+<link rel="stylesheet" href="./aime.css?v=20261226b">
+<link rel="stylesheet" href="./aime-story.css?v=20261226b">
+  <link rel="stylesheet" href="./aime-games.css?v=20261226b">
+  <link rel="stylesheet" href="./aime-universe.css?v=20261226b">
 </head>
 <body data-route="splash">
 <div id="app">
@@ -359,8 +359,8 @@
               <input id="apeAiProfileName" type="text" maxlength="30" autocomplete="off" placeholder="例如：DeepSeek 日常 / Claude 剧情">
             </div>
             <div class="ape-ai-price-row">
-              <div class="ape-ai-field"><label for="apeAiPriceIn">输入价格（元 / 百万 tokens）</label><input id="apeAiPriceIn" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0"></div>
-              <div class="ape-ai-field"><label for="apeAiPriceOut">输出价格（元 / 百万 tokens）</label><input id="apeAiPriceOut" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0"></div>
+              <div class="ape-ai-field"><label for="apeAiPriceIn">输入价格（可选，元 / 百万 tokens）</label><input id="apeAiPriceIn" type="number" min="0" step="0.01" inputmode="decimal" placeholder="不知道可以不填"></div>
+              <div class="ape-ai-field"><label for="apeAiPriceOut">输出价格（可选，元 / 百万 tokens）</label><input id="apeAiPriceOut" type="number" min="0" step="0.01" inputmode="decimal" placeholder="不知道可以不填"></div>
             </div>
             <div class="ape-ai-field">
               <label for="apeAiProvider">常用服务商</label>
@@ -392,6 +392,11 @@
           <div class="ape-ai-actions">
             <button class="letter-secondary" id="apeAiTestBtn" type="button">测试连接</button>
             <button class="letter-primary" id="apeAiSaveBtn" type="button">保存 AI 通道</button>
+          </div>
+          <div class="ape-ai-assign">
+            <div class="ape-ai-field"><label for="apeAiAssignChat">默认用途 · 线上聊天</label><select id="apeAiAssignChat"></select></div>
+            <div class="ape-ai-field"><label for="apeAiAssignStory">默认用途 · 线下剧情</label><select id="apeAiAssignStory"></select></div>
+            <div class="ape-ai-field"><label for="apeAiAssignMemory">默认用途 · 记忆整理</label><select id="apeAiAssignMemory"></select></div>
           </div>
           <p class="ape-ai-status" id="apeAiStatus" role="status">还没有配置</p>
           <p class="ape-ai-usage" id="apeAiUsage" role="status"></p>
@@ -2268,19 +2273,19 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <noscript><p class="noscript">这个页面需要启用 JavaScript 才能显示。</p></noscript>
-<script src="./aime-chat.js?v=20261226a" defer></script>
-<script src="./aime-mood.js?v=20261226a" defer></script>
-  <script src="./aime-games.js?v=20261226a" defer></script>
-<script src="./aime-universe.js?v=20261226a" defer></script>
-<script src="./aime-role.js?v=20261226a" defer></script>
-<script src="./aime-crop.js?v=20261226a" defer></script>
-<script src="./aime-appearance.js?v=20261226a" defer></script>
-  <script src="./aime-ai.js?v=20261226a" defer></script>
-  <script src="./aime-inbox.js?v=20261226a" defer></script>
-  <script src="./aime-story.js?v=20261226a" defer></script>
-<script src="./aime-invite.js?v=20261226a" defer></script>
-<script src="./aime-settings.js?v=20261226a" defer></script>
-<script src="./aime-page-bg.js?v=20261226a" defer></script>
-<script src="./aime.js?v=20261226a" defer></script>
+<script src="./aime-chat.js?v=20261226b" defer></script>
+<script src="./aime-mood.js?v=20261226b" defer></script>
+  <script src="./aime-games.js?v=20261226b" defer></script>
+<script src="./aime-universe.js?v=20261226b" defer></script>
+<script src="./aime-role.js?v=20261226b" defer></script>
+<script src="./aime-crop.js?v=20261226b" defer></script>
+<script src="./aime-appearance.js?v=20261226b" defer></script>
+  <script src="./aime-ai.js?v=20261226b" defer></script>
+  <script src="./aime-inbox.js?v=20261226b" defer></script>
+  <script src="./aime-story.js?v=20261226b" defer></script>
+<script src="./aime-invite.js?v=20261226b" defer></script>
+<script src="./aime-settings.js?v=20261226b" defer></script>
+<script src="./aime-page-bg.js?v=20261226b" defer></script>
+<script src="./aime.js?v=20261226b" defer></script>
 </body>
 </html>
