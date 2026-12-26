@@ -88,8 +88,9 @@
   }
   function deleteProfile(id) { const store = readProfileStore(); if (store.profiles.length <= 1) throw new Error('last-profile'); store.profiles = store.profiles.filter(p => p.id !== id); if (store.defaultId === id) store.defaultId = store.profiles[0].id; writeProfileStore(store); const cur = store.profiles.find(x => x.id === store.defaultId); if (cur) localStorage.setItem(KEY, JSON.stringify(normalize(cur))); }
   function setDefaultProfile(id) { const store = readProfileStore(); if (!store.profiles.some(p => p.id === id)) throw new Error('profile-missing'); store.defaultId = id; writeProfileStore(store); const cur = store.profiles.find(p => p.id === id); localStorage.setItem(KEY, JSON.stringify(normalize(cur))); }
-  function getAssignments() { try { const raw = JSON.parse(localStorage.getItem(ASSIGN_KEY) || '{}'); return { chat: raw && raw.chat || '', story: raw && raw.story || '', memory: raw && raw.memory || '' }; } catch (_) { return { chat: '', story: '', memory: '' }; } }
-  function setAssignment(purpose, profileId) { if (!['chat', 'story', 'memory'].includes(purpose)) return; const a = getAssignments(); a[purpose] = profileId && getProfile(profileId) ? profileId : ''; try { localStorage.setItem(ASSIGN_KEY, JSON.stringify(a)); } catch (_) {} }
+  const ASSIGN_PURPOSES = ['chat', 'story', 'memory', 'letter', 'mood', 'moments', 'journal'];
+  function getAssignments() { try { const raw = JSON.parse(localStorage.getItem(ASSIGN_KEY) || '{}'); const out = {}; ASSIGN_PURPOSES.forEach(k => out[k] = raw && raw[k] || ''); return out; } catch (_) { const out = {}; ASSIGN_PURPOSES.forEach(k => out[k] = ''); return out; } }
+  function setAssignment(purpose, profileId) { if (!ASSIGN_PURPOSES.includes(purpose)) return; const a = getAssignments(); a[purpose] = profileId && getProfile(profileId) ? profileId : ''; try { localStorage.setItem(ASSIGN_KEY, JSON.stringify(a)); } catch (_) {} }
   function getAssignedProfileId(purpose) { const a = getAssignments(); return a[purpose] && getProfile(a[purpose]) ? a[purpose] : ''; }
   function readUsage() { try { const raw = JSON.parse(localStorage.getItem(USAGE_KEY) || '[]'); return Array.isArray(raw) ? raw : []; } catch (_) { return []; } }
   function recordUsage(entry) {

@@ -39,7 +39,7 @@
       }
     } catch (_) {}
     const system = '你是「' + role.name + '」。下面是这个角色的设定，请严格按人设回应。\n' + [role.identity ? '身份/关系：' + role.identity : '', role.personality ? '性格：' + role.personality : '', role.original ? '原设定：' + String(role.original).slice(0, 2200) : ''].filter(Boolean).join('\n') + (lineContext ? '\n\n' + lineContext : '') + '\n\n用户刚把一条' + kindLabel + '寄到你的站内收件箱：\n' + item.text + '\n\n' + instruction;
-    const profileId = window.AIMEAI.getAssignedProfileId ? window.AIMEAI.getAssignedProfileId('chat') : '';
+    const profileId = window.AIMEAI.getAssignedProfileId ? (window.AIMEAI.getAssignedProfileId(item.kind) || window.AIMEAI.getAssignedProfileId('chat')) : '';
     return (await window.AIMEAI.requestReply({ messages: [{ role: 'system', content: system }, { role: 'user', content: '请回应。' }], scene: 'inbox', profileId: profileId || undefined, temperature: 0.82, maxTokens: 600 })).trim();
   }
   function listForRole(roleId, limit = 8) { return readAll().filter(i => i.roleId === roleId).slice(-limit); }

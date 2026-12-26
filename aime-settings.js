@@ -417,7 +417,7 @@
       }
       function renderAiAssignments() {
         const profiles = window.AIMEAI.listProfiles(), a = window.AIMEAI.getAssignments();
-        const map = { apeAiAssignChat: 'chat', apeAiAssignStory: 'story', apeAiAssignMemory: 'memory' };
+        const map = { apeAiAssignChat: 'chat', apeAiAssignStory: 'story', apeAiAssignMemory: 'memory', apeAiAssignLetter: 'letter', apeAiAssignMood: 'mood', apeAiAssignMoments: 'moments', apeAiAssignJournal: 'journal' };
         Object.keys(map).forEach(id => {
           const sel = $('#' + id); if (!sel) return; const cur = a[map[id]] || ''; sel.textContent = '';
           const auto = document.createElement('option'); auto.value = ''; auto.textContent = '跟随默认配置'; sel.append(auto);
@@ -817,7 +817,7 @@
         try { window.AIMEAI.deleteProfile(aiProfileId); aiProfileId = ''; loadAiFields(); showToast('配置已删除'); }
         catch (err) { showToast('至少要保留一条 AI 配置'); }
       });
-      [['apeAiAssignChat', 'chat'], ['apeAiAssignStory', 'story'], ['apeAiAssignMemory', 'memory']].forEach(([id, purpose]) => {
+      [['apeAiAssignChat', 'chat'], ['apeAiAssignStory', 'story'], ['apeAiAssignMemory', 'memory'], ['apeAiAssignLetter', 'letter'], ['apeAiAssignMood', 'mood'], ['apeAiAssignMoments', 'moments'], ['apeAiAssignJournal', 'journal']].forEach(([id, purpose]) => {
         const sel = $('#' + id); if (sel) sel.addEventListener('change', () => { window.AIMEAI.setAssignment(purpose, sel.value); setAiStatus(sel.value ? '默认用途已分配' : '这个用途跟随默认配置', 'ok'); });
       });
       $('#apeUsageRange').addEventListener('change', renderUsagePanel);
