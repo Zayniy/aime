@@ -515,3 +515,14 @@
   .uv-page.is-active, .uv-mode-panel, .uv-together.is-playing .uv-person-avatar, .uv-together.is-playing .uv-eq i { animation: none !important; }
   .uv-mask, .uv-sheet, .uv-ball, .uv-slot, .uv-dot { transition-duration: .01ms !important; }
 }
+
+/* header layout fix: keep page titles clear of action buttons */
+.uv-top { grid-template-columns: auto minmax(0, 1fr) auto; }
+.uv-page-title { justify-self: start; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; text-align: left; padding-left: 4px; }
+.uv-actions { flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 620px) {
+  .uv-top { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "back title" "actions actions"; row-gap: 8px; }
+  .uv-back { grid-area: back; }
+  .uv-page-title { grid-area: title; }
+  .uv-actions { grid-area: actions; justify-self: stretch; justify-content: flex-end; }
+}
