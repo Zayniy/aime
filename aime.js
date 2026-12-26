@@ -1261,9 +1261,6 @@
     const composeClose = $('#momentComposeClose');
     const composeCancel = $('#momentComposeCancel');
     const postText = $('#momentPostText');
-    const composeTitle = $('#momentComposeTitle');
-    const authorSelect = $('#momentAuthorSelect');
-    const authorAi = $('#momentAuthorAi');
     const postImagesEl = $('#momentPostImages');
     const postImageInput = $('#momentPostImageInput');
     const postSubmit = $('#momentPostSubmit');
@@ -1295,9 +1292,23 @@
     let replyingToComment = null;
     let userCommenting = false;
     let selectedCharId = '';
-    let postingAsRoleId = '';
     let newRoleAvatarData = '';
     window.addEventListener('aime:inbox-reply', e => { const d = e.detail || {}; if (active && d.sourceKind === 'moments') renderFeed(); });
+    function migrateMisplacedRoleMoments() {
+      const moved = state.posts.filter(p => p && p.charId); if (!moved.length) return;
+      try {
+        let all = JSON.parse(localStorage.getItem('aime.characterMoments.v1') || '{}'); if (!all || typeof all !== 'object' || Array.isArray(all)) all = {};
+        moved.forEach(p => {
+          const base = all[p.charId] && typeof all[p.charId] === 'object' ? all[p.charId] : { cover: '', bgColor: '#FFFFFF', bgImage: '', posts: [] };
+          base.posts = Array.isArray(base.posts) ? base.posts : [];
+          if (!base.posts.some(item => item && item.id === p.id)) base.posts.push({ id: p.id, text: p.text || '', images: Array.isArray(p.images) ? p.images : [], createdAt: p.createdAt || Date.now(), comments: Array.isArray(p.comments) ? p.comments : [] });
+          all[p.charId] = base;
+        });
+        localStorage.setItem('aime.characterMoments.v1', JSON.stringify(all));
+        state.posts = state.posts.filter(p => !(p && p.charId)); persistState();
+      } catch (err) { console.error('AIME role Moments migration failed', err); }
+    }
+    migrateMisplacedRoleMoments();
 
     function newId(prefix) {
       return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
@@ -1540,8 +1551,9 @@
 
     function renderFeed() {
       feedEl.textContent = '';
-      state.posts.forEach(post => feedEl.appendChild(buildPostCard(post)));
-      emptyEl.classList.toggle('is-hidden', state.posts.length > 0);
+      const visiblePosts = state.posts.filter(post => !post.charId);
+      visiblePosts.forEach(post => feedEl.appendChild(buildPostCard(post)));
+      emptyEl.classList.toggle('is-hidden', visiblePosts.length > 0);
     }
 
     function buildPrompt(post) {
@@ -1651,15 +1663,7 @@
       postImageInput.disabled = draftImages.length >= 4;
     }
 
-    function openPostComposer(roleId) {
-      if (typeof roleId !== 'string') roleId = '';
-      characters = loadCharacters();
-      authorSelect.textContent = '';
-      const meOption = document.createElement('option'); meOption.value = ''; meOption.textContent = state.profile.name.trim() || '我'; authorSelect.append(meOption);
-      characters.forEach(role => { const option = document.createElement('option'); option.value = role.id; option.textContent = role.name; authorSelect.append(option); });
-      postingAsRoleId = characters.some(role => role.id === roleId) ? roleId : '';
-      authorSelect.value = postingAsRoleId;
-      syncPostAuthorUI();
+    function openPostComposer() {
       postText.value = '';
       draftImages = [];
       renderDraftImages();
@@ -1675,13 +1679,6 @@
       renderDraftImages();
     }
 
-    function syncPostAuthorUI() {
-      const role = characters.find(c => c.id === postingAsRoleId);
-      composeTitle.textContent = role ? ('以 ' + role.name + ' 的身份发朋友圈') : '发朋友圈';
-      authorAi.hidden = !role;
-      postText.placeholder = role ? ('写下 ' + role.name + ' 这一刻想发的话……') : '写下这一刻想说的话……';
-    }
-    authorSelect.addEventListener('change', () => { postingAsRoleId = authorSelect.value; syncPostAuthorUI(); });
     addBtn.addEventListener('click', openPostComposer);
     emptyAddBtn.addEventListener('click', openPostComposer);
     composeClose.addEventListener('click', closePostComposer);
@@ -1705,8 +1702,7 @@
       e.preventDefault();
       const text = postText.value.trim();
       if (!text && !draftImages.length) { showToast('写点文字或选一张图片再发吧'); postText.focus(); return; }
-      const role = characters.find(c => c.id === postingAsRoleId);
-      const post = { id: newId('post'), text, images: draftImages.slice(), createdAt: Date.now(), comments: [], ...(role ? { charId: role.id, charName: role.name, charAvatar: role.avatar || '' } : {}) };
+      const post = { id: newId('post'), text, images: draftImages.slice(), createdAt: Date.now(), comments: [] };
       state.posts.unshift(post);
       if (!persistState()) {
         state.posts.shift();
@@ -1715,19 +1711,10 @@
       }
       closePostComposer();
       renderFeed();
-      showToast(role ? ('已用 ' + role.name + ' 的身份发朋友圈') : '已发到我的朋友圈');
+      showToast('已发到我的朋友圈');
       const first = feedEl.firstElementChild;
       if (first) first.scrollIntoView({ block: 'center', behavior: 'smooth' });
-      if (role) recordRolePostMemory(role, post).catch(err => console.error('AIME role moment memory write failed', err));
     });
-    async function recordRolePostMemory(role, post) {
-      if (!role || !window.AIMEInbox || !window.AIMEInbox.appendLineMemory) return;
-      try {
-        const stories = await new Promise(resolve => { const req = indexedDB.open('aime-story'); req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains('stories')) req.result.createObjectStore('stories', { keyPath: 'id' }); }; req.onsuccess = () => { const db = req.result; if (!db.objectStoreNames.contains('stories')) { db.close(); resolve([]); return; } const tx = db.transaction('stories', 'readonly'); const q = tx.objectStore('stories').getAll(); tx.oncomplete = () => { db.close(); resolve(q.result || []); }; tx.onerror = () => { db.close(); resolve([]); }; }; req.onerror = () => resolve([]); });
-        const line = stories.filter(st => st && st.roleId === role.id).sort((a,b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0))[0]; if (!line) return;
-        await window.AIMEInbox.appendLineMemory(line.id, '【朋友圈】' + role.name + '发了：「' + String(post.text || '（图片动态）').replace(/\s+/g, ' ').trim().slice(0, 420) + '」', { category: 'event' });
-      } catch (err) { console.error('AIME role moment memory write failed', err); }
-    }
 
     /* comment composer + shared character library */
     function renderRolePicker() {
@@ -1881,28 +1868,6 @@
       if (profileMask.classList.contains('show')) closeProfileEditor();
       else if (composeMask.classList.contains('show')) closePostComposer();
       else if (commentMask.classList.contains('show')) closeComment();
-    });
-    let authorAiBusy = false;
-    async function generateCharacterPostDraft() {
-      const role = characters.find(c => c.id === postingAsRoleId); if (!role) { showToast('先选择一个角色'); return; }
-      if (authorAiBusy) return;
-      if (!window.AIMEAI || !window.AIMEAI.isConfigured()) { showToast('先到 设置 → AI 配好模型'); return; }
-      let rawRole = null; try { rawRole = JSON.parse(localStorage.getItem(CHAR_KEY) || '[]').find(r => r.id === role.id); } catch (_) {}
-      let memory = '';
-      try { const stories = await new Promise(resolve => { const req = indexedDB.open('aime-story'); req.onsuccess = () => { const db = req.result; if (!db.objectStoreNames.contains('stories')) { db.close(); resolve([]); return; } const tx = db.transaction('stories', 'readonly'); const q = tx.objectStore('stories').getAll(); tx.oncomplete = () => { db.close(); resolve(q.result || []); }; tx.onerror = () => { db.close(); resolve([]); }; }; req.onerror = () => resolve([]); }); const line = stories.filter(st => st.roleId === role.id).sort((a,b)=>(Number(b.updatedAt)||0)-(Number(a.updatedAt)||0))[0]; if (line && line.memory) { if (line.memory.summary) memory += '\n前情摘要：' + line.memory.summary; if (Array.isArray(line.memory.items)) memory += '\n长期记忆：' + line.memory.items.slice(-8).map(i => i.text).join('；'); } } catch (_) {}
-      authorAiBusy = true; authorAi.disabled = true; showToast(role.name + ' 正在写朋友圈草稿…');
-      try {
-        const system = '你是「' + role.name + '」。请以角色本人身份，写一条发在自己朋友圈里的短动态。像微信朋友圈一样自然、简短、有生活感，40到100字；可以是心情、刚发生的事或一句想说的话。不要旁白，不要动作括号，不要写标题或解释。\n' + [rawRole && rawRole.identity ? '身份：' + rawRole.identity : '', rawRole && rawRole.personality ? '性格：' + rawRole.personality : '', rawRole && rawRole.original ? '原设定：' + String(rawRole.original).slice(0,1800) : ''].filter(Boolean).join('\n') + memory;
-        const text = (await window.AIMEAI.requestReply({ messages: [{role:'system',content:system},{role:'user',content:'请写一条你的朋友圈。'}], scene:'moments', temperature:0.9, maxTokens:320 })).trim();
-        if (text) { postText.value = text; postText.dispatchEvent(new Event('input', { bubbles: true })); showToast('已写一版，可以修改后发布'); postText.focus(); }
-      } catch (err) { console.error('AIME character moment draft failed', err); showToast(window.AIMEAI ? window.AIMEAI.describeError(err) : '角色朋友圈草稿生成失败'); }
-      finally { authorAiBusy = false; authorAi.disabled = false; }
-    }
-    authorAi.addEventListener('click', generateCharacterPostDraft);
-    const rolePostBtn = $('#momentsRolePostBtn'); if (rolePostBtn) rolePostBtn.addEventListener('click', () => {
-      if (!characters.length) { showToast('还没有角色，先去角色库新建一个'); return; }
-      let last = ''; try { last = localStorage.getItem(LAST_CHAR_KEY) || ''; } catch (_) {}
-      openPostComposer(characters.some(c => c.id === last) ? last : characters[0].id);
     });
     api.enter = () => {
       active = true; api.active = true;

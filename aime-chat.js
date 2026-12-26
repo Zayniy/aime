@@ -1880,6 +1880,7 @@
       const characterMomentClose = $('#characterMomentClose');
       const characterMomentCancel = $('#characterMomentCancel');
       const characterMomentSubmit = $('#characterMomentSubmit');
+      const characterMomentAi = $('#characterMomentAi');
       const CHARACTER_MOMENTS_KEY = 'aime.characterMoments.v1';
       let characterId = '';
       let characterMoment = null;
@@ -1898,6 +1899,18 @@
           images: Array.isArray(post.images) ? post.images.filter(src => typeof src === 'string').slice(0, 4) : [],
           createdAt: Number(post.createdAt) || Date.now(),
           updatedAt: Number(post.updatedAt) || 0,
+          comments: Array.isArray(post.comments) ? post.comments.slice(0, 100).filter(cm => cm && typeof cm === 'object' && typeof cm.text === 'string').map((cm, ci) => ({
+            id: typeof cm.id === 'string' && cm.id ? cm.id : 'ccm_restored_' + index + '_' + ci,
+            charId: typeof cm.charId === 'string' ? cm.charId : '',
+            name: typeof cm.name === 'string' ? cm.name : '角色',
+            avatar: typeof cm.avatar === 'string' ? cm.avatar : '',
+            text: cm.text,
+            createdAt: Number(cm.createdAt) || Date.now(),
+            byMe: cm.byMe === true,
+            replyToId: typeof cm.replyToId === 'string' ? cm.replyToId : '',
+            replyToName: typeof cm.replyToName === 'string' ? cm.replyToName : '',
+            storyId: typeof cm.storyId === 'string' ? cm.storyId : '',
+          })) : [],
         }));
         return base;
       }
@@ -1985,8 +1998,67 @@
           characterMoment.posts = characterMoment.posts.filter(item => item.id !== post.id);
           if (saveCharacterMoment()) { renderCharacterPage(); showToast('朋友圈已删除'); }
         });
-        actions.append(edit, del); article.append(actions);
+        const commentBtn = document.createElement('button'); commentBtn.type = 'button'; commentBtn.className = 'moment-action'; commentBtn.textContent = '评论';
+        commentBtn.addEventListener('click', () => openCharacterCommentBox(post, null));
+        actions.append(edit, del, commentBtn); article.append(actions);
+        if (post.comments.length) {
+          const comments = document.createElement('div'); comments.className = 'moment-comments character-moment-comments';
+          post.comments.forEach(cm => {
+            const live = cm.charId ? charById(cm.charId) : null; const cname = cm.byMe ? (cm.name || '我') : ((live ? live.name : cm.name) || '角色');
+            const row = document.createElement('div'); row.className = 'moment-comment' + (cm.replyToName ? ' is-reply' : '') + (cm.byMe ? ' is-me' : '');
+            const avEl = document.createElement('span'); avEl.className = 'moment-comment-avatar'; paintAvatar(avEl, cname, cm.byMe ? (cm.avatar || '') : (live ? live.avatar : cm.avatar), cm.byMe ? 'me' : (cm.charId || cname));
+            const main = document.createElement('div'); main.className = 'moment-comment-main';
+            const nameEl = document.createElement('div'); nameEl.className = 'moment-comment-name'; nameEl.textContent = cm.replyToName ? (cname + ' 回复 ' + cm.replyToName) : cname;
+            const textEl = document.createElement('p'); textEl.className = 'moment-comment-text'; textEl.textContent = cm.text;
+            main.append(nameEl, textEl);
+            if (!cm.byMe) { const rb = document.createElement('button'); rb.type = 'button'; rb.className = 'moment-reply-btn'; rb.textContent = '回复'; rb.addEventListener('click', () => openCharacterCommentBox(post, cm)); main.append(rb); }
+            row.append(avEl, main); comments.append(row);
+          });
+          article.append(comments);
+        }
         return article;
+      }
+      function characterMomentMe() { try { const d = JSON.parse(localStorage.getItem('aime.moments.v1') || 'null'); const p = d && d.profile ? d.profile : {}; return { name: typeof p.name === 'string' && p.name.trim() ? p.name.trim() : '我', avatar: typeof p.avatar === 'string' ? p.avatar : '' }; } catch (_) { return { name: '我', avatar: '' }; } }
+      function closeCharacterCommentBoxes() { characterFeed.querySelectorAll('.character-comment-box').forEach(el => el.remove()); }
+      function openCharacterCommentBox(post, target) {
+        const article = [...characterFeed.querySelectorAll('.moment-card')].find(el => el.dataset.id === post.id); if (!article) return;
+        closeCharacterCommentBoxes();
+        const form = document.createElement('form'); form.className = 'character-comment-box';
+        if (target) { const hint = document.createElement('div'); hint.className = 'character-comment-replying'; hint.textContent = '回复 ' + (target.name || '角色'); form.append(hint); }
+        const ta = document.createElement('textarea'); ta.rows = 2; ta.maxLength = 1000; ta.placeholder = target ? ('回复 ' + (target.name || '角色') + '…') : '写评论…';
+        const bar = document.createElement('div'); bar.className = 'character-comment-box-actions';
+        const cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'letter-secondary'; cancel.textContent = '取消'; cancel.addEventListener('click', () => form.remove());
+        const send = document.createElement('button'); send.type = 'submit'; send.className = 'letter-primary'; send.textContent = target ? '发送回复' : '发送评论';
+        bar.append(cancel, send); form.append(ta, bar); article.append(form); setTimeout(() => ta.focus(), 60);
+        form.addEventListener('submit', ev => {
+          ev.preventDefault(); const text = ta.value.trim(); if (!text) { showToast('写点内容再发送'); ta.focus(); return; }
+          const me = characterMomentMe(); const cm = { id: newId('cm'), charId: '', name: me.name, avatar: me.avatar, text, createdAt: Date.now(), byMe: true, ...(target ? { replyToId: target.id, replyToName: target.name || '角色' } : {}) };
+          post.comments.push(cm); if (!saveCharacterMoment()) { post.comments.pop(); return; }
+          renderCharacterPage(); if (target || characterId) generateCharacterCommentFollowUp(post, cm, target).catch(err => console.error('AIME character comment followup failed', err));
+        });
+      }
+      async function generateCharacterCommentFollowUp(post, userComment, target) {
+        if (!window.AIMEAI || !window.AIMEAI.isConfigured()) return;
+        const targetRoleId = (target && target.charId) || characterId || '';
+        let raw = null; try { raw = JSON.parse(localStorage.getItem('aime.characters.v1') || '[]').find(r => r && r.id === targetRoleId); } catch (_) {}
+        const role = charById(targetRoleId) || (raw ? { id: raw.id, name: raw.name, avatar: raw.avatar || '' } : null); if (!role) return;
+        const selectedStoryId = (target && target.storyId) || ''; let memory = ''; let memoryStoryId = '';
+        try {
+          const stories = await new Promise(resolve => { const req = indexedDB.open('aime-story'); req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains('stories')) req.result.createObjectStore('stories', { keyPath: 'id' }); }; req.onsuccess = () => { const db = req.result; if (!db.objectStoreNames.contains('stories')) { db.close(); resolve([]); return; } const tx = db.transaction('stories', 'readonly'); const q = tx.objectStore('stories').getAll(); tx.oncomplete = () => { db.close(); resolve(q.result || []); }; tx.onerror = () => { db.close(); resolve([]); }; }; req.onerror = () => resolve([]); });
+          const own = stories.filter(st => st && st.roleId === role.id); const line = own.find(st => st.id === selectedStoryId) || own.sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0))[0];
+          if (line) { memoryStoryId = line.id; const m = line.memory || {}; if (line.title) memory += '\n当前线路：' + line.title; if (m.summary) memory += '\n前情摘要：' + m.summary; if (Array.isArray(m.items) && m.items.length) memory += '\n长期记忆：' + m.items.slice(-12).map(i => i.text).join('；'); const recent = (line.messages || []).slice(-3).map(m => (m.role === 'assistant' ? role.name : '用户') + '：' + m.text).join('\n'); if (recent) memory += '\n最近剧情：\n' + recent.slice(0, 1200); }
+        } catch (_) {}
+        const thread = post.comments.slice(-10).map(cm => (cm.byMe ? (cm.name || '用户') : cm.name || '角色') + (cm.replyToName ? ' 回复 ' + cm.replyToName : '') + '：' + cm.text).join('\n');
+        const system = '你是「' + role.name + '」。你正在自己的朋友圈评论区回复用户。请严格按照角色身份、性格、原设定和这条线路的实时记忆说话。只看你能知道的信息，不写旁白、动作、括号或场景描写。回复要短，一到两句，直接写评论正文。\n' + [raw && raw.identity ? '身份：' + raw.identity : '', raw && raw.personality ? '性格：' + raw.personality : '', raw && raw.original ? '原设定：' + String(raw.original).slice(0, 1800) : ''].filter(Boolean).join('\n') + memory + '\n\n【朋友圈正文】\n' + (post.text.trim() || '（只有图片，没有配文字）') + '\n\n【评论区】\n' + thread;
+        const reply = (await window.AIMEAI.requestReply({ messages: [{ role: 'system', content: system }, { role: 'user', content: '请回复我。' }], scene: 'moments', temperature: 0.84, maxTokens: 300 })).trim(); if (!reply) return;
+        const latest = characterMoment.posts.find(p => p.id === post.id); if (!latest || !latest.comments.some(cm => cm.id === userComment.id)) return;
+        latest.comments.push({ id: newId('cm'), charId: role.id, name: role.name, avatar: role.avatar || '', text: reply, createdAt: Date.now(), replyToId: userComment.id, replyToName: userComment.name || '我', storyId: selectedStoryId });
+        saveCharacterMoment(); renderCharacterPage();
+        if (memoryStoryId && window.AIMEInbox && window.AIMEInbox.appendLineMemory) { const clip = t => String(t || '').replace(/\s+/g, ' ').trim().slice(0, 180); window.AIMEInbox.appendLineMemory(memoryStoryId, '【朋友圈评论】在' + role.name + '的朋友圈「' + clip(post.text || '（图片动态）') + '」下，' + (userComment.name || '用户') + '说：「' + clip(userComment.text) + '」；' + role.name + '回复：「' + clip(reply) + '」', { category: 'event' }).catch(err => console.error('AIME character comment memory failed', err)); }
+      }
+      async function recordCharacterMomentMemory(role, post) {
+        if (!role || !window.AIMEInbox || !window.AIMEInbox.appendLineMemory) return;
+        try { const stories = await new Promise(resolve => { const req = indexedDB.open('aime-story'); req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains('stories')) req.result.createObjectStore('stories', { keyPath: 'id' }); }; req.onsuccess = () => { const db = req.result; if (!db.objectStoreNames.contains('stories')) { db.close(); resolve([]); return; } const tx = db.transaction('stories', 'readonly'); const q = tx.objectStore('stories').getAll(); tx.oncomplete = () => { db.close(); resolve(q.result || []); }; tx.onerror = () => { db.close(); resolve([]); }; }; req.onerror = () => resolve([]); }); const line = stories.filter(st => st && st.roleId === role.id).sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0))[0]; if (!line) return; await window.AIMEInbox.appendLineMemory(line.id, '【朋友圈】' + role.name + '发了：「' + String(post.text || '（图片动态）').replace(/\s+/g, ' ').trim().slice(0, 420) + '」', { category: 'event' }); } catch (err) { console.error('AIME character moment memory write failed', err); }
       }
       function renderCharacterPage() {
         if (!characterId || !characterView) return;
@@ -2051,18 +2123,38 @@
         const text = characterMomentText.value.trim();
         if (!text && !characterMomentDraftImages.length) { showToast('写点什么，或者放张图片'); characterMomentText.focus(); return; }
         const images = characterMomentDraftImages.slice();
+        let newPost = null;
         if (characterMomentEditingId) {
           const post = characterMoment.posts.find(p => p.id === characterMomentEditingId);
           if (!post) { closeCharacterMomentComposer(); return; }
           post.text = text; post.images = images; post.updatedAt = Date.now();
         } else {
-          characterMoment.posts.unshift({ id: newId('mpost'), text, images, createdAt: Date.now() });
+          newPost = { id: newId('mpost'), text, images, createdAt: Date.now(), comments: [] };
+          characterMoment.posts.unshift(newPost);
         }
         if (!saveCharacterMoment()) return;
         const wasEdit = !!characterMomentEditingId;
         closeCharacterMomentComposer(); renderCharacterPage();
         showToast(wasEdit ? '朋友圈已更新' : '已发出去');
+        if (newPost) recordCharacterMomentMemory(charById(characterId), newPost).catch(err => console.error('AIME character moment memory write failed', err));
       });
+      let characterMomentAiBusy = false;
+      async function generateCharacterMomentDraft() {
+        const role = charById(characterId); if (!role) return;
+        if (characterMomentAiBusy) return;
+        if (!window.AIMEAI || !window.AIMEAI.isConfigured()) { showToast('先到 设置 → AI 配好模型'); return; }
+        let rawRole = null; try { rawRole = JSON.parse(localStorage.getItem('aime.characters.v1') || '[]').find(r => r.id === role.id); } catch (_) {}
+        let memory = '';
+        try { const stories = await new Promise(resolve => { const req = indexedDB.open('aime-story'); req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains('stories')) req.result.createObjectStore('stories', { keyPath: 'id' }); }; req.onsuccess = () => { const db = req.result; if (!db.objectStoreNames.contains('stories')) { db.close(); resolve([]); return; } const tx = db.transaction('stories', 'readonly'); const q = tx.objectStore('stories').getAll(); tx.oncomplete = () => { db.close(); resolve(q.result || []); }; tx.onerror = () => { db.close(); resolve([]); }; }; req.onerror = () => resolve([]); }); const line = stories.filter(st => st.roleId === role.id).sort((a,b)=>(Number(b.updatedAt)||0)-(Number(a.updatedAt)||0))[0]; if (line && line.memory) { if (line.memory.summary) memory += '\n前情摘要：' + line.memory.summary; if (Array.isArray(line.memory.items)) memory += '\n长期记忆：' + line.memory.items.slice(-8).map(i => i.text).join('；'); } } catch (_) {}
+        characterMomentAiBusy = true; characterMomentAi.disabled = true; showToast(role.name + ' 正在写朋友圈草稿…');
+        try {
+          const system = '你是「' + role.name + '」。请以角色本人身份，写一条发在自己朋友圈里的短动态。像微信朋友圈一样自然、简短、有生活感，40到100字；可以是心情、刚发生的事或一句想说的话。不要旁白，不要动作括号，不要写标题或解释。\n' + [rawRole && rawRole.identity ? '身份：' + rawRole.identity : '', rawRole && rawRole.personality ? '性格：' + rawRole.personality : '', rawRole && rawRole.original ? '原设定：' + String(rawRole.original).slice(0,1800) : ''].filter(Boolean).join('\n') + memory;
+          const text = (await window.AIMEAI.requestReply({ messages: [{ role: 'system', content: system }, { role: 'user', content: '请写一条你的朋友圈。' }], scene: 'moments', temperature: 0.9, maxTokens: 320 })).trim();
+          if (text) { characterMomentText.value = text; characterMomentText.dispatchEvent(new Event('input', { bubbles: true })); showToast('已写一版，可以修改后发布'); characterMomentText.focus(); }
+        } catch (err) { console.error('AIME character moment draft failed', err); showToast(window.AIMEAI ? window.AIMEAI.describeError(err) : '角色朋友圈草稿生成失败'); }
+        finally { characterMomentAiBusy = false; characterMomentAi.disabled = false; }
+      }
+      characterMomentAi.addEventListener('click', generateCharacterMomentDraft);
       characterEditProfile.addEventListener('click', () => { if (characterId) openRoleEditor(characterId, null); });
       characterCoverInput.addEventListener('change', async e => {
         const file = e.target.files && e.target.files[0]; e.target.value = '';

@@ -4109,3 +4109,11 @@ html.invite-locked #app { display: none !important; }
 .moment-author-row .moment-new-role-toggle[hidden] { display: none; }
 #uvJournalDeck .uv-journal-slide.is-layout-edit .inbox-journal-reply { outline: 1.5px solid rgba(171, 167, 160, .66); outline-offset: 4px; border-radius: 999px; }
 #uvJournalDeck .uv-journal-slide.is-layout-edit .inbox-journal-reply.is-expanded { border-radius: 12px; }
+
+/* 角色朋友圈：评论与回复输入 */
+.character-comment-box { margin-top: 10px; padding: 9px 10px 8px; border-radius: 13px; background: color-mix(in srgb, var(--glass-base) 72%, white 28%); }
+.character-comment-box textarea { display: block; width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid #E8DFD4; border-radius: 11px; background: #FFFCF8; color: var(--ink, #3d342c); font: inherit; font-size: 12px; line-height: 1.7; resize: vertical; }
+.character-comment-box-actions { display: flex; justify-content: flex-end; gap: 7px; margin-top: 7px; }
+.character-comment-box-actions button { min-height: 30px; padding: 0 12px; font-size: 11px; }
+.character-comment-replying { margin: 0 0 5px; color: var(--ink-soft, #766b5f); font-size: 11px; }
+.moment-new-role-toggle#characterMomentAi { margin-top: 6px; }
