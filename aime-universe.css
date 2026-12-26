@@ -538,7 +538,7 @@
 }
 
 /* AIME海盐黑巧：直接使用用户原图作为模板，1 个圆 + 6 个透明图片位覆盖其上 */
-.uv-board[data-template="seasalt"] { background-color: #C6F6FF; background-image: url("./aime-board-seasalt.webp"); background-size: cover; background-position: center; background-repeat: no-repeat; border-radius: 5px; box-shadow: 0 22px 48px rgba(63, 78, 83, .2), 0 1px 0 rgba(255,255,255,.7) inset; }
+.uv-board[data-template="seasalt"] { background-color: #C6F6FF; background-image: url("./aime-board-seasalt.webp"); background-size: cover; background-position: center; background-repeat: no-repeat; border-radius: 5px; box-shadow: 0 26px 54px rgba(65, 59, 55, .2), 0 0 0 1px rgba(95, 85, 80, .08); }
 .uv-template-board[data-template="seasalt"] { width: 90px; }
 .uv-template-grid .uv-template-card:last-child:nth-child(odd) { grid-column: auto; justify-self: stretch; }
 .uv-board[data-template="seasalt"] .uv-slot { border-radius: 0; background-color: transparent; box-shadow: none; color: rgba(255, 248, 240, .78); font-size: 25px; }
