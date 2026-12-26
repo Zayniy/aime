@@ -148,6 +148,32 @@
       updatedAt: Number(m.updatedAt) || 0,
     };
   }
+  function decodeMemoryJsonString(value) {
+    try { return JSON.parse('"' + String(value || '').replace(/\r?\n/g, '\\n') + '"'); }
+    catch (_) { return String(value || '').replace(/\\"/g, '"').replace(/\\n/g, '\n').replace(/\\\\/g, '\\'); }
+  }
+  function parseMemoryResponse(raw) {
+    const clean = String(raw || '').replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim();
+    if (!clean) return null;
+    const from = clean.indexOf('{'), to = clean.lastIndexOf('}');
+    if (from >= 0 && to > from) {
+      try {
+        const parsed = JSON.parse(clean.slice(from, to + 1));
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          const summary = typeof parsed.summary === 'string' ? parsed.summary.trim() : '';
+          const items = Array.isArray(parsed.items) ? parsed.items.filter(it => it && typeof it.text === 'string' && it.text.trim()) : [];
+          if (summary || items.length) return { summary, items };
+        }
+      } catch (_) {}
+    }
+    const summaryMatch = clean.match(/"summary"\s*:\s*"((?:\\.|[^"\\])*)"/);
+    const itemRe = /\{\s*"category"\s*:\s*"([^"]+)"\s*,\s*"text"\s*:\s*"((?:\\.|[^"\\])*)"/g;
+    const items = []; let m;
+    while ((m = itemRe.exec(clean))) items.push({ category: m[1], text: decodeMemoryJsonString(m[2]) });
+    const summary = summaryMatch ? decodeMemoryJsonString(summaryMatch[1]) : '';
+    if (summary || items.length) return { summary, items };
+    return null;
+  }
   function normalizeStory(raw) {
     const s = raw && typeof raw === 'object' ? raw : {};
     const now = Date.now();
@@ -786,8 +812,8 @@
         const prompt = [
           '你是互动小说的线路记忆整理员。请把旧记忆、新增线下剧情和同一条线路的线上聊天合并成一份新的长期记忆。',
           '只输出一个 JSON 对象，不要 Markdown 代码块，不要解释：',
-          '{"summary":"前情摘要，按时间顺序用简洁文字写已经发生的主要情节，400 字以内","items":[{"category":"relation|event|promise|foreshadow|other","text":"一条长期有用的记忆"}]}',
-          '规则：只记录以后还会用到的事实——人物关系变化、重要事件、约定、尚未解决的伏笔；不要写一次性的气氛、修辞和普通对白；不要编造；不要把角色原设定当成剧情新发生的事。items 最多 12 条，每条 60 字以内，分类只能从 relation / event / promise / foreshadow / other 中选。',
+          '{"summary":"前情摘要，按时间顺序用简洁文字写已经发生的主要情节，300 字以内","items":[{"category":"relation|event|promise|foreshadow|other","text":"一条长期有用的记忆"}]}',
+          '规则：只记录以后还会用到的事实——人物关系变化、重要事件、约定、尚未解决的伏笔；不要写一次性的气氛、修辞和普通对白；不要编造；不要把角色原设定当成剧情新发生的事。items 最多 8 条，每条 45 字以内，分类只能从 relation / event / promise / foreshadow / other 中选。请确保 JSON 完整闭合，不要省略引号或括号。',
           '已有的前情摘要：\n' + oldSummary,
           '已有的自动长期记忆：\n' + oldAuto,
           '用户添加或固定的记忆（必须原样保留，不要复述进 items）：\n' + locked,
@@ -797,13 +823,18 @@
         memoryBusy = true;
         if (memoryMask.classList.contains('show')) renderMemoryPanel();
         try {
-          const raw = await window.AIMEAI.requestReply({ messages: [{ role: 'system', content: prompt }], scene: 'memory', profileId: story.aiMemoryProfileId || undefined, temperature: .2, maxTokens: 900 });
+          let raw = await window.AIMEAI.requestReply({ messages: [{ role: 'system', content: prompt }], scene: 'memory', profileId: story.aiMemoryProfileId || undefined, temperature: .2, maxTokens: 1800 });
           if (seq !== memoryRequestSeq) return;
-          const clean = String(raw || '').replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim();
-          const from = clean.indexOf('{'), to = clean.lastIndexOf('}');
-          if (from < 0 || to <= from) throw new Error('bad-memory-json');
-          const parsed = JSON.parse(clean.slice(from, to + 1));
-          const summary = typeof parsed.summary === 'string' ? parsed.summary.trim().slice(0, 1200) : '';
+          let parsed = parseMemoryResponse(raw);
+          if (!parsed) {
+            console.warn('AIME story memory JSON incomplete, retrying once');
+            const retryPrompt = prompt + '\n\n请重试：上一次输出不是完整、合法的 JSON（可能被截断了）。只输出一个完整闭合的 JSON 对象，summary 不超过 220 字，items 最多 6 条，每条不超过 35 字；不要代码块、不要解释。';
+            raw = await window.AIMEAI.requestReply({ messages: [{ role: 'system', content: retryPrompt }], scene: 'memory', profileId: story.aiMemoryProfileId || undefined, temperature: .15, maxTokens: 1800 });
+            if (seq !== memoryRequestSeq) return;
+            parsed = parseMemoryResponse(raw);
+          }
+          if (!parsed) throw new Error('bad-memory-json');
+          const summary = (typeof parsed.summary === 'string' && parsed.summary.trim() ? parsed.summary.trim() : (memory.summary || '')).slice(0, 1200);
           const autoItems = []; const seen = new Set();
           for (const item of Array.isArray(parsed.items) ? parsed.items : []) {
             if (!item || typeof item.text !== 'string' || !item.text.trim()) continue;
@@ -812,7 +843,7 @@
             if (seen.has(key)) continue;
             seen.add(key);
             autoItems.push({ id: newId('mem'), category: MEMORY_CATS.includes(item.category) ? item.category : 'other', text, source: 'ai', pinned: false, createdAt: Date.now(), updatedAt: Date.now() });
-            if (autoItems.length >= 12) break;
+            if (autoItems.length >= 8) break;
           }
           const keep = memory.items.filter(i => i.source === 'user' || i.pinned);
           const lockedKeys = new Set(keep.map(i => i.text.replace(/\s+/g, '').toLowerCase()));
@@ -829,7 +860,7 @@
           }
         } catch (err) {
           console.error('AIME story memory summarize failed', err);
-          if (options.manual) showToast('这次没整理成功，稍后再试');
+          if (options.manual) { const msg = String(err && err.message || ''); const why = msg === 'bad-memory-json' ? 'AI 返回的内容不完整，已重试一次' : (window.AIMEAI && typeof window.AIMEAI.describeError === 'function' ? window.AIMEAI.describeError(err) : '接口调用失败'); showToast('整理失败：' + String(why).slice(0, 72)); }
         } finally {
           if (seq === memoryRequestSeq) {
             memoryBusy = false;
