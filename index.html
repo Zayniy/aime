@@ -6,10 +6,10 @@
 <meta name="theme-color" content="#FDFBF8">
 <meta name="robots" content="noindex, nofollow">
 <title>AIME</title>
-<link rel="stylesheet" href="./aime.css?v=20261225x">
-<link rel="stylesheet" href="./aime-story.css?v=20261225x">
-  <link rel="stylesheet" href="./aime-games.css?v=20261225x">
-  <link rel="stylesheet" href="./aime-universe.css?v=20261225x">
+<link rel="stylesheet" href="./aime.css?v=20261225y">
+<link rel="stylesheet" href="./aime-story.css?v=20261225y">
+  <link rel="stylesheet" href="./aime-games.css?v=20261225y">
+  <link rel="stylesheet" href="./aime-universe.css?v=20261225y">
 </head>
 <body data-route="splash">
 <div id="app">
@@ -118,8 +118,9 @@
         <button id="apeTabMe" type="button" role="tab" aria-selected="false" aria-controls="apePanelMe" data-tab="me">我的球</button>
         <button id="apeTabHome" type="button" role="tab" aria-selected="false" aria-controls="apePanelHome" data-tab="home">主界面</button>
         <button id="apeTabSpace" type="button" role="tab" aria-selected="false" aria-controls="apePanelSpace" data-tab="space">我的空间</button>
-        <button id="apeTabAi" type="button" role="tab" aria-selected="false" aria-controls="apePanelAi" data-tab="ai">AI</button>
-        <button id="apeTabBackup" type="button" role="tab" aria-selected="false" aria-controls="apePanelBackup" data-tab="backup">备份</button>
+<button id="apeTabAi" type="button" role="tab" aria-selected="false" aria-controls="apePanelAi" data-tab="ai">AI</button>
+<button id="apeTabUsage" type="button" role="tab" aria-selected="false" aria-controls="apePanelUsage" data-tab="usage">用量</button>
+<button id="apeTabBackup" type="button" role="tab" aria-selected="false" aria-controls="apePanelBackup" data-tab="backup">备份</button>
       </nav>
 
       <div class="ape-panels">
@@ -395,6 +396,18 @@
           <p class="ape-ai-status" id="apeAiStatus" role="status">还没有配置</p>
           <p class="ape-ai-usage" id="apeAiUsage" role="status"></p>
           <div class="ape-panel-actions"><button class="ape-text-button" id="apeAiClearBtn" type="button">清空 AI 通道</button></div>
+        </section>
+
+        <section class="ape-panel" id="apePanelUsage" data-panel="usage" role="tabpanel" aria-labelledby="apeTabUsage" hidden>
+          <div class="ape-panel-head"><h2>AI 用量</h2><p>调用次数与接口返回的 tokens 会记在本机；费用按你在 AI 配置里填写的单价估算。</p></div>
+          <div class="ape-usage-summary" id="apeUsageSummary"></div>
+          <div class="ape-usage-toolbar">
+            <select id="apeUsageRange" aria-label="时间范围"><option value="today">今天</option><option value="7">近 7 天</option><option value="30" selected>近 30 天</option><option value="all">全部</option></select>
+            <select id="apeUsageScene" aria-label="调用来源"><option value="">全部来源</option><option value="chat">线上聊天</option><option value="story">线下剧情</option><option value="memory">记忆整理</option></select>
+            <button class="letter-secondary" id="apeUsageRefresh" type="button">刷新</button>
+            <button class="ape-text-button" id="apeUsageClear" type="button">清空记录</button>
+          </div>
+          <div class="ape-usage-list" id="apeUsageList"></div>
         </section>
 
         <section class="ape-panel" id="apePanelThemes" data-panel="themes" role="tabpanel" aria-labelledby="apeTabThemes" hidden>
@@ -2255,18 +2268,18 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <noscript><p class="noscript">这个页面需要启用 JavaScript 才能显示。</p></noscript>
-<script src="./aime-chat.js?v=20261225x" defer></script>
-<script src="./aime-mood.js?v=20261225x" defer></script>
-  <script src="./aime-games.js?v=20261225x" defer></script>
-<script src="./aime-universe.js?v=20261225x" defer></script>
-<script src="./aime-role.js?v=20261225x" defer></script>
-<script src="./aime-crop.js?v=20261225x" defer></script>
-<script src="./aime-appearance.js?v=20261225x" defer></script>
-<script src="./aime-ai.js?v=20261225x" defer></script>
-<script src="./aime-story.js?v=20261225x" defer></script>
-<script src="./aime-invite.js?v=20261225x" defer></script>
-<script src="./aime-settings.js?v=20261225x" defer></script>
-<script src="./aime-page-bg.js?v=20261225x" defer></script>
-<script src="./aime.js?v=20261225x" defer></script>
+<script src="./aime-chat.js?v=20261225y" defer></script>
+<script src="./aime-mood.js?v=20261225y" defer></script>
+  <script src="./aime-games.js?v=20261225y" defer></script>
+<script src="./aime-universe.js?v=20261225y" defer></script>
+<script src="./aime-role.js?v=20261225y" defer></script>
+<script src="./aime-crop.js?v=20261225y" defer></script>
+<script src="./aime-appearance.js?v=20261225y" defer></script>
+<script src="./aime-ai.js?v=20261225y" defer></script>
+<script src="./aime-story.js?v=20261225y" defer></script>
+<script src="./aime-invite.js?v=20261225y" defer></script>
+<script src="./aime-settings.js?v=20261225y" defer></script>
+<script src="./aime-page-bg.js?v=20261225y" defer></script>
+<script src="./aime.js?v=20261225y" defer></script>
 </body>
 </html>

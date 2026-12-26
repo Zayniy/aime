@@ -303,6 +303,7 @@
         activeTab = tab;
         tabs.forEach(btn => btn.setAttribute('aria-selected', btn.dataset.tab === tab ? 'true' : 'false'));
         panels.forEach(panel => { panel.hidden = panel.dataset.panel !== tab; });
+        if (tab === 'usage') renderUsagePanel();
       }
 
       function setLookSwatch(el, look) {
@@ -417,6 +418,31 @@
         const el = $('#apeAiUsage'); if (!el || !window.AIMEAI) return;
         const s = window.AIMEAI.usageSummary();
         el.textContent = s.calls ? ('累计调用 ' + s.calls + ' 次 · 输入 ' + s.input + ' tokens · 输出 ' + s.output + ' tokens · 缓存命中 ' + s.cached + ' tokens' + (s.cost ? ' · 估算 ¥' + s.cost.toFixed(2) : '')) : '还没有 AI 调用记录';
+      }
+      function renderUsagePanel() {
+        const sumEl = $('#apeUsageSummary'), listEl = $('#apeUsageList'); if (!sumEl || !listEl || !window.AIMEAI) return;
+        const range = $('#apeUsageRange').value, scene = $('#apeUsageScene').value;
+        let cutoff = 0; const now = Date.now();
+        if (range === 'today') { const d = new Date(); d.setHours(0, 0, 0, 0); cutoff = d.getTime(); }
+        else if (range !== 'all') cutoff = now - Number(range) * 86400000;
+        const all = window.AIMEAI.getUsage().filter(e => Number(e.ts) >= cutoff && (!scene || e.scene === scene));
+        const profiles = new Map(window.AIMEAI.listProfiles().map(p => [p.id, p]));
+        let input = 0, output = 0, cached = 0, cost = 0, ok = 0;
+        all.forEach(e => {
+          input += Number(e.inputTokens) || 0; output += Number(e.outputTokens) || 0; cached += Number(e.cacheTokens) || 0; if (e.ok !== false) ok++;
+          const p = profiles.get(e.profileId); if (p) cost += ((Number(e.inputTokens) || 0) - (Number(e.cacheTokens) || 0)) / 1e6 * (Number(p.priceIn) || 0) + (Number(e.outputTokens) || 0) / 1e6 * (Number(p.priceOut) || 0);
+        });
+        sumEl.textContent = all.length ? ('调用 ' + all.length + ' 次 · 成功 ' + ok + ' · 输入 ' + input + ' · 输出 ' + output + ' · 缓存 ' + cached + ' tokens · 估算 ¥' + cost.toFixed(2)) : '这个范围内没有调用记录';
+        listEl.textContent = '';
+        [...all].reverse().slice(0, 200).forEach(e => {
+          const row = document.createElement('div'); row.className = 'ape-usage-row';
+          const main = document.createElement('div'); main.className = 'ape-usage-main';
+          const title = document.createElement('strong'); title.textContent = ({ chat: '线上聊天', story: '线下剧情', memory: '记忆整理', test: '连接测试' }[e.scene] || e.scene || '其他') + ' · ' + (e.profileId ? (e.profileName || e.model || e.profileId) : '跟随默认');
+          const time = document.createElement('small'); time.textContent = new Date(e.ts).toLocaleString() + ' · ' + (e.model || '未记模型');
+          main.append(title, time);
+          const tok = document.createElement('div'); tok.className = 'ape-usage-tokens'; tok.textContent = '输入 ' + (Number(e.inputTokens) || 0) + ' · 输出 ' + (Number(e.outputTokens) || 0) + ' · 缓存 ' + (Number(e.cacheTokens) || 0);
+          row.append(main, tok); listEl.append(row);
+        });
       }
       function loadAiFields(profileId) {
         if (!window.AIMEAI) return;
@@ -777,6 +803,13 @@
         if (!aiProfileId || !window.confirm('删除当前这条 AI 配置？')) return;
         try { window.AIMEAI.deleteProfile(aiProfileId); aiProfileId = ''; loadAiFields(); showToast('配置已删除'); }
         catch (err) { showToast('至少要保留一条 AI 配置'); }
+      });
+      $('#apeUsageRange').addEventListener('change', renderUsagePanel);
+      $('#apeUsageScene').addEventListener('change', renderUsagePanel);
+      $('#apeUsageRefresh').addEventListener('click', renderUsagePanel);
+      $('#apeUsageClear').addEventListener('click', () => {
+        if (!window.confirm('清空本机的 AI 调用记录？不会删除 AI 配置。')) return;
+        window.AIMEAI.clearUsage(); renderUsagePanel(); renderAiUsage(); showToast('调用记录已清空');
       });
       aiSaveBtn.addEventListener('click', () => {
         if (!saveAiFromUi()) return;
