@@ -74,13 +74,7 @@
     composeEl.classList.add('show'); composeEl.setAttribute('aria-hidden', 'false');
   }
   function attachSendButtons() {
-    const q = s => document.querySelector(s);
-    const after = (kind, getText) => { const text = String(getText() || '').trim(); if (!text) return; setTimeout(() => openComposer(kind, text), 350); };
-    const letterSave = q('#letterSave'); if (letterSave) letterSave.addEventListener('click', () => after('letter', () => [q('#letterTitleInput') && q('#letterTitleInput').value.trim(), q('#letterContent') && q('#letterContent').value.trim()].filter(Boolean).join('\n\n')));
-    const moodSave = q('#moodSaveBtn'); if (moodSave) moodSave.addEventListener('click', () => after('mood', () => q('#moodNoteTextarea') ? q('#moodNoteTextarea').value.trim() : ''));
-    const momentForm = q('#momentComposeForm'); if (momentForm) momentForm.addEventListener('submit', () => after('moments', () => q('#momentPostText') ? q('#momentPostText').value.trim() : ''));
-    const journalForm = q('#uvJournalForm'); if (journalForm) journalForm.addEventListener('submit', () => after('journal', () => [...document.querySelectorAll('#uvJournalTextList input, #uvJournalTextList textarea')].map(x => String(x.value || '').trim()).filter(Boolean).join('\n')));
-    const inboxBtn = q('#chatInboxOpen'); if (inboxBtn) inboxBtn.addEventListener('click', openInbox);
+    // Send actions live on each saved reading view; saving never opens a popup.
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', attachSendButtons, { once: true });
   else attachSendButtons();

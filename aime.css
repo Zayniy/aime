@@ -4038,3 +4038,6 @@ html.invite-locked #app { display: none !important; }
 .inbox-view-reply strong { font-size: 11px; color: var(--accent-deep, #586a5e); font-weight: 600; }
 .inbox-view-reply p { margin: 4px 0 0; color: var(--ink, #3d342c); font-size: 13px; line-height: 1.8; white-space: pre-wrap; }
 .inbox-view-empty { margin: 20px 0; text-align: center; color: var(--ink-soft, #776a5d); font-size: 12px; }
+.chat-list-head h1 { white-space: nowrap; flex: none; }
+.chat-list-head-actions { min-width: 0; flex-wrap: wrap; justify-content: flex-end; }
+.chat-list-head { flex-wrap: wrap; }
