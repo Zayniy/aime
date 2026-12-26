@@ -4046,3 +4046,6 @@ html.invite-locked #app { display: none !important; }
 .mp-modal-reply { padding: 9px 11px; border-left: 2px solid var(--accent, #8fa594); border-radius: 0 10px 10px 0; background: rgba(255,255,255,.45); }
 .mp-modal-reply strong { display: block; font-size: 11px; color: var(--ink-soft, #75695c); font-weight: 500; }
 .mp-modal-reply p { margin: 4px 0 0; color: var(--ink, #40382f); font-size: 12.5px; line-height: 1.8; white-space: pre-wrap; }
+#inboxViewMask { padding: 0; align-items: stretch; background: var(--bg, #f5f1ea); }
+#inboxViewMask .inbox-view { width: min(100%, 760px); height: 100vh; max-height: 100vh; margin: 0 auto; border-radius: 0; padding: max(22px, env(safe-area-inset-top)) 18px 24px; display: flex; flex-direction: column; }
+#inboxViewMask .inbox-view-list { max-height: none; flex: 1; min-height: 0; }
