@@ -4024,3 +4024,5 @@ html.invite-locked #app { display: none !important; }
 .ape-ai-assign .ape-ai-field { margin-top: 0; min-width: 0; }
 .ape-ai-assign select { width: 100%; min-width: 0; height: 42px; border: 1px solid var(--ink-line); border-radius: 12px; background: var(--glass-base); color: var(--ink); font: inherit; font-size: 12px; }
 @media (max-width: 560px) { .ape-ai-assign { grid-template-columns: 1fr; } }
+.inbox-reply { margin-top: 12px; padding: 12px 13px; border: 1px solid var(--accent-line, #b9c9be); border-radius: 14px; background: var(--accent-wash, #f2f7f2); color: var(--ink, #3d342c); font-size: 13px; line-height: 1.9; white-space: pre-wrap; }
+.inbox-reply[hidden] { display: none !important; }

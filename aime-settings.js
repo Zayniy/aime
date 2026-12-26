@@ -450,7 +450,7 @@
         [...all].reverse().slice(0, 200).forEach(e => {
           const row = document.createElement('div'); row.className = 'ape-usage-row';
           const main = document.createElement('div'); main.className = 'ape-usage-main';
-          const title = document.createElement('strong'); title.textContent = ({ chat: '线上聊天', story: '线下剧情', memory: '记忆整理', test: '连接测试' }[e.scene] || e.scene || '其他') + ' · ' + (e.profileId ? (e.profileName || e.model || e.profileId) : '跟随默认');
+          const title = document.createElement('strong'); title.textContent = ({ chat: '线上聊天', story: '线下剧情', memory: '记忆整理', inbox: '角色回应', test: '连接测试' }[e.scene] || e.scene || '其他') + ' · ' + (e.profileId ? (e.profileName || e.model || e.profileId) : '跟随默认');
           const time = document.createElement('small'); time.textContent = new Date(e.ts).toLocaleString() + ' · ' + (e.model || '未记模型');
           main.append(title, time);
           const tok = document.createElement('div'); tok.className = 'ape-usage-tokens'; tok.textContent = '输入 ' + (Number(e.inputTokens) || 0) + ' · 输出 ' + (Number(e.outputTokens) || 0) + ' · 缓存 ' + (Number(e.cacheTokens) || 0);

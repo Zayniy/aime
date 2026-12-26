@@ -8,9 +8,18 @@
   function add({ roleId, roleName = '', kind = 'note', text = '' }) {
     const clean = String(text || '').trim().slice(0, 4000);
     if (!roleId || !clean) throw new Error('empty-inbox-message');
-    const list = readAll(); const item = { id: 'ib_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6), roleId, roleName, kind: KINDS[kind] ? kind : 'note', text: clean, createdAt: Date.now(), readAt: 0 };
+    const list = readAll(); const item = { id: 'ib_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6), roleId, roleName, kind: KINDS[kind] ? kind : 'note', text: clean, createdAt: Date.now(), readAt: 0, replies: [] };
     list.push(item); writeAll(list); try { window.dispatchEvent(new CustomEvent('aime:inbox-changed', { detail: item })); } catch (_) {}
     return item;
+  }
+  function appendReply(id, text) { const list = readAll(); const item = list.find(i => i.id === id); if (!item) return null; item.replies = Array.isArray(item.replies) ? item.replies : []; item.replies.push({ id: 'ir_' + Date.now().toString(36), text: String(text || '').trim(), createdAt: Date.now() }); writeAll(list); return item; }
+  async function generateInboxReply(role, item) {
+    if (!window.AIMEAI || !window.AIMEAI.isConfigured()) throw new Error('ai-not-ready');
+    const kindLabel = KINDS[item.kind] || '留言';
+    const instruction = item.kind === 'letter' ? '请以角色身份写一封简短回信（150～350字）。有称呼、有正文、有落款；保持角色口吻，不写旁白、动作、括号、场景描写。' : '请以角色身份写一条简短回应（1～3句，最多80字）。像微信评论或随口回复，不要旁白、动作、括号、场景描写。';
+    const system = '你是「' + role.name + '」。下面是这个角色的设定，请严格按人设回应。\n' + [role.identity ? '身份/关系：' + role.identity : '', role.personality ? '性格：' + role.personality : '', role.original ? '原设定：' + String(role.original).slice(0, 2200) : ''].filter(Boolean).join('\n') + '\n\n用户刚把一条' + kindLabel + '寄到你的站内收件箱：\n' + item.text + '\n\n' + instruction;
+    const profileId = window.AIMEAI.getAssignedProfileId ? window.AIMEAI.getAssignedProfileId('chat') : '';
+    return (await window.AIMEAI.requestReply({ messages: [{ role: 'system', content: system }, { role: 'user', content: '请回应。' }], scene: 'inbox', profileId: profileId || undefined, temperature: 0.82, maxTokens: 600 })).trim();
   }
   function listForRole(roleId, limit = 8) { return readAll().filter(i => i.roleId === roleId).slice(-limit); }
   function listForRoles(roleIds = [], limit = 8) { const ids = new Set(roleIds); return readAll().filter(i => ids.has(i.roleId)).slice(-limit); }
@@ -29,19 +38,29 @@
   function openComposer(kind = 'note', text = '') {
     if (!composeEl) {
       composeEl = document.createElement('section'); composeEl.id = 'inboxComposeMask'; composeEl.className = 'inbox-compose-mask'; composeEl.setAttribute('aria-hidden', 'true');
-      composeEl.innerHTML = '<form class="inbox-compose" role="dialog" aria-modal="true" aria-labelledby="inboxComposeTitle"><button class="letter-sheet-close" id="inboxComposeClose" type="button" aria-label="收起">×</button><h2 id="inboxComposeTitle">发给 TA</h2><label class="inbox-field"><span>发给谁</span><select id="inboxRoleSelect"></select></label><label class="inbox-field"><span>内容</span><textarea id="inboxText" rows="6" maxlength="4000"></textarea></label><p class="inbox-note" id="inboxNote"></p><div class="inbox-actions"><button class="letter-secondary" id="inboxCancel" type="button">取消</button><button class="letter-primary" id="inboxSend" type="submit">放进收件箱</button></div></form>';
+      composeEl.innerHTML = '<form class="inbox-compose" role="dialog" aria-modal="true" aria-labelledby="inboxComposeTitle"><button class="letter-sheet-close" id="inboxComposeClose" type="button" aria-label="收起">×</button><h2 id="inboxComposeTitle">发给 TA</h2><label class="inbox-field"><span>发给谁</span><select id="inboxRoleSelect"></select></label><label class="inbox-field"><span>内容</span><textarea id="inboxText" rows="6" maxlength="4000"></textarea></label><div class="inbox-reply" id="inboxReply" hidden></div><p class="inbox-note" id="inboxNote"></p><div class="inbox-actions"><button class="letter-secondary" id="inboxCancel" type="button">取消</button><button class="letter-primary" id="inboxSend" type="submit">放进收件箱</button></div></form>';
       document.body.append(composeEl);
       composeEl.addEventListener('click', e => { if (e.target === composeEl) closeComposer(); });
       composeEl.querySelector('#inboxComposeClose').addEventListener('click', closeComposer);
       composeEl.querySelector('#inboxCancel').addEventListener('click', closeComposer);
-      composeEl.querySelector('.inbox-compose').addEventListener('submit', e => {
+      composeEl.querySelector('.inbox-compose').addEventListener('submit', async e => {
         e.preventDefault();
-        const sel = composeEl.querySelector('#inboxRoleSelect'), ta = composeEl.querySelector('#inboxText'), note = composeEl.querySelector('#inboxNote'), btn = composeEl.querySelector('#inboxSend');
+        const sel = composeEl.querySelector('#inboxRoleSelect'), ta = composeEl.querySelector('#inboxText'), note = composeEl.querySelector('#inboxNote'), btn = composeEl.querySelector('#inboxSend'), replyEl = composeEl.querySelector('#inboxReply');
         const role = loadRoles().find(r => r.id === sel.value); const value = ta.value.trim();
         if (!role) { note.textContent = '先选一个角色。'; return; }
         if (!value) { note.textContent = '写点内容再发送。'; return; }
-        try { add({ roleId: role.id, roleName: role.name, kind: composeEl.dataset.kind || 'note', text: value }); note.textContent = '已发给 ' + role.name + '。下次聊天或剧情会带上。'; btn.disabled = true; btn.textContent = '已放进收件箱'; setTimeout(() => { closeComposer(); btn.disabled = false; btn.textContent = '放进收件箱'; }, 1100); }
-        catch (err) { note.textContent = '没有保存成功，再试一次。'; }
+        let item;
+        try { item = add({ roleId: role.id, roleName: role.name, kind: composeEl.dataset.kind || 'note', text: value }); }
+        catch (err) { note.textContent = '没有保存成功，再试一次。'; return; }
+        note.textContent = '已送达 ' + role.name + '。TA 正在读…'; replyEl.hidden = false; replyEl.textContent = '正在等 TA 的回应…'; btn.disabled = true; btn.textContent = '正在等回应…';
+        try {
+          const reply = await generateInboxReply(role, item);
+          if (!reply) throw new Error('empty-reply');
+          appendReply(item.id, reply); replyEl.textContent = reply; note.textContent = '已送达 ' + role.name + ' · TA 的回应在下面';
+          btn.disabled = false; btn.textContent = '再寄一封';
+        } catch (err) {
+          console.error('AIME inbox reply failed', err); replyEl.hidden = true; note.textContent = '已送达 ' + role.name + '。这次没有生成回应，下次聊天或剧情会带上。'; btn.disabled = false; btn.textContent = '放进收件箱';
+        }
       });
     }
     const roles = loadRoles(); const sel = composeEl.querySelector('#inboxRoleSelect');
@@ -49,24 +68,20 @@
     composeEl.dataset.kind = KINDS[kind] ? kind : 'note';
     composeEl.querySelector('#inboxComposeTitle').textContent = '发给 TA · ' + (KINDS[kind] || '留言');
     composeEl.querySelector('#inboxText').value = String(text || '').trim().slice(0, 4000);
-    composeEl.querySelector('#inboxNote').textContent = '发送后不会立刻调用 AI，内容会进入该角色的站内收件箱。';
+    composeEl.querySelector('#inboxNote').textContent = '寄出后会请 TA 回应（1 次 AI 调用）；内容也会进入站内收件箱。';
+    const replyEl = composeEl.querySelector('#inboxReply'); replyEl.hidden = true; replyEl.textContent = '';
     const btn = composeEl.querySelector('#inboxSend'); btn.disabled = false; btn.textContent = '放进收件箱';
     composeEl.classList.add('show'); composeEl.setAttribute('aria-hidden', 'false');
   }
-  function addButton(parent, before, label, kind, getText) {
-    if (!parent || parent.querySelector('[data-inbox-kind="' + kind + '"]')) return;
-    const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'letter-secondary inbox-send-btn'; btn.dataset.inboxKind = kind; btn.textContent = label;
-    btn.addEventListener('click', () => openComposer(kind, getText ? getText() : ''));
-    if (before && before.parentNode === parent) parent.insertBefore(btn, before); else parent.append(btn);
-  }
   function attachSendButtons() {
     const q = s => document.querySelector(s);
-    addButton(q('#letterComposer .letter-compose-actions'), q('#letterSave'), '发给 TA', 'letter', () => [q('#letterTitleInput') && q('#letterTitleInput').value.trim(), q('#letterContent') && q('#letterContent').value.trim()].filter(Boolean).join('\n\n'));
-    addButton(q('#moodSaveBtn') && q('#moodSaveBtn').parentNode, q('#moodSaveBtn'), '发给 TA', 'mood', () => (q('#moodNoteTextarea') ? q('#moodNoteTextarea').value.trim() : ''));
-    addButton(q('#momentComposeForm .moment-form-actions'), q('#momentPostSubmit'), '发给 TA', 'moments', () => (q('#momentPostText') ? q('#momentPostText').value.trim() : ''));
-    addButton(q('.uv-journal-actions'), q('.uv-journal-actions .uv-btn-primary'), '发给 TA', 'journal', () => [...document.querySelectorAll('#uvJournalTextList input, #uvJournalTextList textarea')].map(x => String(x.value || '').trim()).filter(Boolean).join('\n'));
+    const after = (kind, getText) => { const text = String(getText() || '').trim(); if (!text) return; setTimeout(() => openComposer(kind, text), 350); };
+    const letterSave = q('#letterSave'); if (letterSave) letterSave.addEventListener('click', () => after('letter', () => [q('#letterTitleInput') && q('#letterTitleInput').value.trim(), q('#letterContent') && q('#letterContent').value.trim()].filter(Boolean).join('\n\n')));
+    const moodSave = q('#moodSaveBtn'); if (moodSave) moodSave.addEventListener('click', () => after('mood', () => q('#moodNoteTextarea') ? q('#moodNoteTextarea').value.trim() : ''));
+    const momentForm = q('#momentComposeForm'); if (momentForm) momentForm.addEventListener('submit', () => after('moments', () => q('#momentPostText') ? q('#momentPostText').value.trim() : ''));
+    const journalForm = q('#uvJournalForm'); if (journalForm) journalForm.addEventListener('submit', () => after('journal', () => [...document.querySelectorAll('#uvJournalTextList input, #uvJournalTextList textarea')].map(x => String(x.value || '').trim()).filter(Boolean).join('\n')));
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', attachSendButtons, { once: true });
   else attachSendButtons();
-  window.AIMEInbox = { KINDS, add, listForRole, listForRoles, markRead, blockFor, blockForRole, remove, clear, openComposer };
+  window.AIMEInbox = { KINDS, add, listForRole, listForRoles, markRead, blockFor, blockForRole, remove, clear, openComposer, appendReply };
 })();
