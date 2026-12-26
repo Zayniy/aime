@@ -4069,3 +4069,16 @@ html.invite-locked #app { display: none !important; }
 .moment-action:active { background: transparent; opacity: .55; }
 .moment-action.is-copied { background: transparent; color: var(--accent-deep, #586a5e); }
 #letterCopyReply, #letterPasteReply { display: none !important; }
+
+/* 手账回应贴纸：灰色爱心、可拖动、可展开 */
+#uvJournalDeck .inbox-journal-reply { position: absolute; left: auto; right: auto; bottom: auto; transform: translate(-50%, -50%); display: inline-flex; align-items: center; gap: 4px; max-width: 72%; padding: 5px 9px; border: 1px solid rgba(255,255,255,.7); border-radius: 999px; background: rgba(255,253,248,.86); box-shadow: 0 2px 10px rgba(70,55,40,.1); color: #6f665c; font-size: 11px; line-height: 1.4; cursor: pointer; user-select: none; z-index: 5; }
+#uvJournalDeck .inbox-reply-heart { color: #9a9a96; font-size: 15px; line-height: 1; }
+#uvJournalDeck .inbox-reply-name { max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#uvJournalDeck .inbox-journal-reply.is-icon-only .inbox-reply-name { display: none; }
+#uvJournalDeck .inbox-reply-text { display: none; }
+#uvJournalDeck .inbox-journal-reply.is-expanded { align-items: flex-start; flex-wrap: wrap; width: max-content; max-width: min(70%, 240px); padding: 8px 10px; border-radius: 12px; }
+#uvJournalDeck .inbox-journal-reply.is-expanded .inbox-reply-text { display: block; flex-basis: 100%; width: 100%; white-space: normal; color: #5e574f; font-size: 11px; line-height: 1.7; overflow-wrap: anywhere; }
+#uvJournalDeck .inbox-reply-style { display: none; flex: none; padding: 1px 5px; border: 1px solid rgba(120,105,90,.25); border-radius: 999px; background: rgba(255,255,255,.6); color: #807468; font-size: 9px; line-height: 1.4; cursor: pointer; }
+#uvJournalDeck .uv-journal-slide.is-layout-edit .inbox-reply-style { display: inline-flex; }
+#uvJournalDeck .uv-journal-slide.is-layout-edit .inbox-journal-reply { cursor: grab; touch-action: none; }
+#uvJournalDeck .inbox-journal-reply.is-dragging { cursor: grabbing; opacity: .9; }

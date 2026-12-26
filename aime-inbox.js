@@ -103,19 +103,53 @@
     const forwardLabel = KINDS[kind] || '内容'; const bodyText = String(text || '').trim(); composerCopyValue = opts.copy || ('请以你扮演的角色的身份，回应我发的这条' + forwardLabel + '：\n\n' + bodyText + '\n\n只写回应内容，不要解释。');
     composeEl.querySelector('#inboxNote').textContent = '复制指令给外部 AI，或直接点「发给角色」。';
     const replyEl = composeEl.querySelector('#inboxReply'); replyEl.hidden = true; replyEl.textContent = '';
-    const btn = composeEl.querySelector('#inboxSend'); btn.disabled = false; btn.textContent = '放进收件箱';
+    const btn = composeEl.querySelector('#inboxSend'); btn.disabled = false; btn.textContent = '发给角色';
     composeEl.classList.add('show'); composeEl.setAttribute('aria-hidden', 'false');
   }
+  const JOURNAL_REPLY_LAYOUT_KEY = 'aime.journal.replyStickers.v1';
+  function readReplyLayouts() { try { const raw = JSON.parse(localStorage.getItem(JOURNAL_REPLY_LAYOUT_KEY) || '{}'); return raw && typeof raw === 'object' ? raw : {}; } catch (_) { return {}; } }
+  function writeReplyLayouts(value) { try { localStorage.setItem(JOURNAL_REPLY_LAYOUT_KEY, JSON.stringify(value)); } catch (_) {} }
   function decorateJournalReplies() {
     const deck = document.querySelector('#uvJournalDeck'); if (!deck) return;
+    const layouts = readReplyLayouts();
     deck.querySelectorAll('.uv-journal-slide').forEach(slide => {
       slide.querySelectorAll('.inbox-journal-reply').forEach(x => x.remove());
-      const id = slide.dataset.pageId; if (!id) return;
-      const replies = listRecent(200).filter(i => i.sourceKind === 'journal' && i.sourceId === id).flatMap(i => (i.replies || []).map(r => ({ ...r, roleName: r.roleName || i.roleName || '' }))).filter(r => r && r.text);
-      if (!replies.length) return;
-      const wrap = document.createElement('div'); wrap.className = 'inbox-journal-reply';
-      replies.slice(-1).forEach(r => { const line = document.createElement('p'); const b = document.createElement('strong'); b.textContent = (r.roleName || '角色') + '：'; line.append(b, document.createTextNode(r.text)); wrap.append(line); });
-      slide.append(wrap);
+      const pageId = slide.dataset.pageId; if (!pageId) return;
+      const pageLayouts = layouts[pageId] || (layouts[pageId] = {});
+      const replies = listRecent(300).filter(i => i.sourceKind === 'journal' && i.sourceId === pageId).flatMap(i => (i.replies || []).map((r, idx) => ({ key: i.id + ':' + (r.id || idx), roleName: r.roleName || i.roleName || '', text: r.text || '' }))).filter(r => r.text);
+      replies.forEach(reply => {
+        const layout = pageLayouts[reply.key] || (pageLayouts[reply.key] = { x: 78, y: 88, showName: true, expanded: false });
+        const el = document.createElement('div'); el.className = 'inbox-journal-reply' + (layout.expanded ? ' is-expanded' : '') + (layout.showName === false ? ' is-icon-only' : ''); el.dataset.replyKey = reply.key; el.tabIndex = 0; el.setAttribute('role', 'button');
+        el.style.left = layout.x + '%'; el.style.top = layout.y + '%';
+        const heart = document.createElement('span'); heart.className = 'inbox-reply-heart'; heart.textContent = '♡';
+        const name = document.createElement('span'); name.className = 'inbox-reply-name'; name.textContent = reply.roleName || '角色';
+        const text = document.createElement('span'); text.className = 'inbox-reply-text'; text.textContent = reply.text;
+        const styleBtn = document.createElement('button'); styleBtn.type = 'button'; styleBtn.className = 'inbox-reply-style'; styleBtn.textContent = '样式'; styleBtn.title = layout.showName === false ? '当前只显示爱心，点击显示名字' : '当前显示名字，点击只显示爱心';
+        el.append(heart, name, text, styleBtn);
+        el.setAttribute('aria-label', '打开 ' + (reply.roleName || '角色') + ' 的回应：' + reply.text);
+        el.addEventListener('click', e => {
+          if (e.target.closest('.inbox-reply-style')) return;
+          if (slide.classList.contains('is-layout-edit')) return;
+          layout.expanded = !layout.expanded; el.classList.toggle('is-expanded', !!layout.expanded); writeReplyLayouts(layouts);
+        });
+        styleBtn.addEventListener('click', e => {
+          e.stopPropagation();
+          layout.showName = layout.showName === false; el.classList.toggle('is-icon-only', !layout.showName);
+          styleBtn.title = layout.showName ? '当前显示名字，点击只显示爱心' : '当前只显示爱心，点击显示名字'; writeReplyLayouts(layouts);
+        });
+        el.addEventListener('pointerdown', e => {
+          if (e.target.closest('.inbox-reply-style')) return;
+          if (!slide.classList.contains('is-layout-edit')) return;
+          const pageEl = slide.querySelector('.uv-journal-page'); if (!pageEl) return;
+          const rect = pageEl.getBoundingClientRect(); const startX = e.clientX, startY = e.clientY, startL = Number(layout.x) || 78, startT = Number(layout.y) || 88; let moved = false;
+          e.preventDefault(); e.stopPropagation();
+          try { el.setPointerCapture(e.pointerId); } catch (_) {}
+          const move = ev => { const dx = ev.clientX - startX, dy = ev.clientY - startY; layout.x = Math.max(5, Math.min(95, startL + dx / Math.max(1, rect.width) * 100)); layout.y = Math.max(5, Math.min(95, startT + dy / Math.max(1, rect.height) * 100)); el.style.left = layout.x + '%'; el.style.top = layout.y + '%'; moved = true; ev.preventDefault(); };
+          const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); if (moved) writeReplyLayouts(layouts); };
+          el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+        });
+        slide.append(el);
+      });
     });
   }
   function attachSendButtons() {

@@ -434,7 +434,7 @@ const S = '#4A4038';
       }
       function setMoodSide(side) {
         moodSide = side === 'them' ? 'them' : 'me';
-        $$('[data-mood-side]', sideSwitch).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.moodSide === moodSide)));
+        sideSwitch.querySelectorAll('[data-mood-side]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.moodSide === moodSide)));
         themPanel.hidden = moodSide !== 'them'; calendarSection.hidden = moodSide === 'them'; editorSection.hidden = moodSide === 'them';
         if (moodSide === 'them') { if (!themMood.options.length) MOODS.forEach(m => { const o = document.createElement('option'); o.value = m.key; o.textContent = m.name; themMood.append(o); }); populateThemRoles(); renderThemCurrent(); } else { renderCalendar(); }
       }

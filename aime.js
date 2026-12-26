@@ -1326,6 +1326,7 @@
         byMe: c.byMe === true,
         replyToId: typeof c.replyToId === 'string' ? c.replyToId : '',
         replyToName: typeof c.replyToName === 'string' ? c.replyToName : '',
+        storyId: typeof c.storyId === 'string' ? c.storyId : '',
       };
     }
 
@@ -1517,7 +1518,7 @@
         });
         article.append(comments);
       }
-      const inboxReplies = window.AIMEInbox ? window.AIMEInbox.listRecent(200).filter(i => i.sourceKind === 'moments' && i.sourceId === post.id).flatMap(i => (i.replies || []).map(r => ({ ...r, charId: i.roleId || '', roleName: r.roleName || i.roleName || '' }))) : [];
+      const inboxReplies = window.AIMEInbox ? window.AIMEInbox.listRecent(200).filter(i => i.sourceKind === 'moments' && i.sourceId === post.id).flatMap(i => (i.replies || []).map(r => ({ ...r, charId: i.roleId || '', storyId: i.storyId || '', roleName: r.roleName || i.roleName || '' }))) : [];
       if (inboxReplies.length) {
         const comments = document.createElement('div'); comments.className = 'moment-comments moment-inbox-comments';
         inboxReplies.forEach(reply => {
@@ -1525,7 +1526,7 @@
           const name = document.createElement('strong'); name.textContent = (reply.roleName || '角色') + '：';
           const text = document.createElement('span'); text.textContent = reply.text || '';
           const rb = document.createElement('button'); rb.type = 'button'; rb.className = 'moment-reply-btn'; rb.textContent = '回复';
-          rb.addEventListener('click', () => openComment(post.id, { id: reply.id || ('ib_r_' + Date.now()), name: reply.roleName || '角色', charId: reply.charId || '', text: reply.text || '' }));
+          rb.addEventListener('click', () => openComment(post.id, { id: reply.id || ('ib_r_' + Date.now()), name: reply.roleName || '角色', charId: reply.charId || '', storyId: reply.storyId || '', text: reply.text || '' }));
           row.append(name, text, rb); comments.append(row);
         });
         article.append(comments);
@@ -1829,12 +1830,19 @@
       const raw = (() => { try { const arr = JSON.parse(localStorage.getItem('aime.characters.v1') || '[]'); return Array.isArray(arr) ? arr.find(r => r && r.id === targetRoleId) : null; } catch (_) { return null; } })();
       const role = characters.find(c => c.id === targetRoleId) || (raw ? { id: raw.id, name: raw.name, avatar: raw.avatar || '' } : null);
       if (!role) return;
+      const selectedStoryId = (target && target.storyId) || '';
+      let memory = '';
+      try {
+        const stories = await new Promise(resolve => { const req = indexedDB.open('aime-story'); req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains('stories')) req.result.createObjectStore('stories', { keyPath: 'id' }); }; req.onsuccess = () => { const db = req.result; if (!db.objectStoreNames.contains('stories')) { db.close(); resolve([]); return; } const tx = db.transaction('stories', 'readonly'); const q = tx.objectStore('stories').getAll(); tx.oncomplete = () => { db.close(); resolve(q.result || []); }; tx.onerror = () => { db.close(); resolve([]); }; }; req.onerror = () => resolve([]); });
+        const own = stories.filter(st => st && st.roleId === role.id); const line = own.find(st => st.id === selectedStoryId) || own.sort((a,b) => (Number(b.updatedAt)||0) - (Number(a.updatedAt)||0))[0];
+        if (line) { const m = line.memory || {}; if (line.title) memory += '\n当前线路：' + line.title; if (m.summary) memory += '\n前情摘要：' + m.summary; if (Array.isArray(m.items) && m.items.length) memory += '\n长期记忆：' + m.items.slice(-12).map(i => i.text).join('；'); const recent = (line.messages || []).slice(-3).map(m => (m.role === 'assistant' ? role.name : '用户') + '：' + m.text).join('\n'); if (recent) memory += '\n最近剧情：\n' + recent.slice(0, 1200); }
+      } catch (_) {}
       const thread = post.comments.slice(-10).map(c => (c.byMe ? (state.profile.name.trim() || '我') : c.name || '角色') + (c.replyToName ? ' 回复 ' + c.replyToName : '') + '：' + c.text).join('\n');
-      const system = '你是「' + role.name + '」。你正在朋友圈评论区回复用户。请严格按照角色身份、性格和原设定说话。只看你能知道的信息，不写旁白、动作、括号或场景描写。回复要短，一到两句，直接写评论正文。\n' + [raw && raw.identity ? '身份：' + raw.identity : '', raw && raw.personality ? '性格：' + raw.personality : '', raw && raw.original ? '原设定：' + String(raw.original).slice(0, 1800) : ''].filter(Boolean).join('\n') + '\n\n【朋友圈正文】\n' + (post.text.trim() || '（只有图片，没有配文字）') + '\n\n【评论区】\n' + thread;
+      const system = '你是「' + role.name + '」。你正在朋友圈评论区回复用户。请严格按照角色身份、性格、原设定和这条线路的实时记忆说话。只看你能知道的信息，不写旁白、动作、括号或场景描写。回复要短，一到两句，直接写评论正文。\n' + [raw && raw.identity ? '身份：' + raw.identity : '', raw && raw.personality ? '性格：' + raw.personality : '', raw && raw.original ? '原设定：' + String(raw.original).slice(0, 1800) : ''].filter(Boolean).join('\n') + memory + '\n\n【朋友圈正文】\n' + (post.text.trim() || '（只有图片，没有配文字）') + '\n\n【评论区】\n' + thread;
       const reply = (await window.AIMEAI.requestReply({ messages: [{ role: 'system', content: system }, { role: 'user', content: '请回复我。' }], scene: 'moments', temperature: 0.84, maxTokens: 300 })).trim();
       if (!reply) return;
       const latest = state.posts.find(p => p.id === post.id); if (!latest || !latest.comments.some(c => c.id === userComment.id)) return;
-      latest.comments.push({ id: newId('cm'), charId: role.id, name: role.name, avatar: role.avatar || '', text: reply, createdAt: Date.now(), replyToId: userComment.id, replyToName: state.profile.name.trim() || '我' });
+      latest.comments.push({ id: newId('cm'), charId: role.id, name: role.name, avatar: role.avatar || '', text: reply, createdAt: Date.now(), replyToId: userComment.id, replyToName: state.profile.name.trim() || '我', storyId: selectedStoryId });
       persistState(); if (active) renderFeed();
     }
 
