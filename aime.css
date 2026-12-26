@@ -4056,3 +4056,6 @@ html.invite-locked #app { display: none !important; }
 .inbox-journal-reply { left: auto; right: 5%; bottom: 2.6%; max-width: 52%; padding: 4px 9px; border-radius: 999px; box-shadow: 0 1px 6px rgba(70,55,40,.08); font-size: 10px; line-height: 1.4; }
 .inbox-journal-reply p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .inbox-journal-reply strong { display: inline; }
+.moment-inbox-comments { margin-top: 7px; padding: 8px 10px; border-radius: 10px; background: rgba(230, 234, 228, .56); }
+.moment-inbox-reply { display: block; margin: 0; padding: 3px 0; font-size: 12px; line-height: 1.75; color: var(--ink, #3d342c); }
+.moment-inbox-reply strong { font-weight: 600; }
