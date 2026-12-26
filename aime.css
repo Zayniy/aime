@@ -4026,3 +4026,15 @@ html.invite-locked #app { display: none !important; }
 @media (max-width: 560px) { .ape-ai-assign { grid-template-columns: 1fr; } }
 .inbox-reply { margin-top: 12px; padding: 12px 13px; border: 1px solid var(--accent-line, #b9c9be); border-radius: 14px; background: var(--accent-wash, #f2f7f2); color: var(--ink, #3d342c); font-size: 13px; line-height: 1.9; white-space: pre-wrap; }
 .inbox-reply[hidden] { display: none !important; }
+.inbox-view { width: min(100%, 560px); }
+.inbox-view-list { display: flex; flex-direction: column; gap: 10px; max-height: 60vh; overflow-y: auto; }
+.inbox-view-item { padding: 12px 13px; border: 1px solid var(--ink-line, #d8cdbf); border-radius: 16px; background: #fffdf9; }
+.inbox-view-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--ink-soft, #776a5d); font-size: 11px; }
+.inbox-view-tag { padding: 1px 8px; border-radius: 999px; background: var(--accent-wash, #f2f7f2); color: var(--accent-deep, #586a5e); }
+.inbox-view-status { color: var(--accent-deep, #586a5e); }
+.inbox-view-head time { margin-left: auto; color: var(--ink-faint, #9b8f82); }
+.inbox-view-text { margin: 8px 0 0; color: var(--ink, #3d342c); font-size: 13px; line-height: 1.8; white-space: pre-wrap; }
+.inbox-view-reply { margin-top: 9px; padding: 10px 12px; border-radius: 12px; background: var(--accent-wash, #f2f7f2); }
+.inbox-view-reply strong { font-size: 11px; color: var(--accent-deep, #586a5e); font-weight: 600; }
+.inbox-view-reply p { margin: 4px 0 0; color: var(--ink, #3d342c); font-size: 13px; line-height: 1.8; white-space: pre-wrap; }
+.inbox-view-empty { margin: 20px 0; text-align: center; color: var(--ink-soft, #776a5d); font-size: 12px; }

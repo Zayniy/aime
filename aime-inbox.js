@@ -80,8 +80,37 @@
     const moodSave = q('#moodSaveBtn'); if (moodSave) moodSave.addEventListener('click', () => after('mood', () => q('#moodNoteTextarea') ? q('#moodNoteTextarea').value.trim() : ''));
     const momentForm = q('#momentComposeForm'); if (momentForm) momentForm.addEventListener('submit', () => after('moments', () => q('#momentPostText') ? q('#momentPostText').value.trim() : ''));
     const journalForm = q('#uvJournalForm'); if (journalForm) journalForm.addEventListener('submit', () => after('journal', () => [...document.querySelectorAll('#uvJournalTextList input, #uvJournalTextList textarea')].map(x => String(x.value || '').trim()).filter(Boolean).join('\n')));
+    const inboxBtn = q('#chatInboxOpen'); if (inboxBtn) inboxBtn.addEventListener('click', openInbox);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', attachSendButtons, { once: true });
   else attachSendButtons();
-  window.AIMEInbox = { KINDS, add, listForRole, listForRoles, markRead, blockFor, blockForRole, remove, clear, openComposer, appendReply };
+  function listRecent(limit = 100) { return readAll().slice(-limit).reverse(); }
+  let inboxViewEl = null;
+  function openInbox() {
+    if (!inboxViewEl) {
+      inboxViewEl = document.createElement('section'); inboxViewEl.id = 'inboxViewMask'; inboxViewEl.className = 'inbox-compose-mask'; inboxViewEl.setAttribute('aria-hidden', 'true');
+      inboxViewEl.innerHTML = '<div class="inbox-compose inbox-view" role="dialog" aria-modal="true" aria-labelledby="inboxViewTitle"><button class="letter-sheet-close" id="inboxViewClose" type="button" aria-label="收起">×</button><h2 id="inboxViewTitle">站内收件箱</h2><div class="inbox-view-list" id="inboxViewList"></div></div>';
+      document.body.append(inboxViewEl); inboxViewEl.addEventListener('click', e => { if (e.target === inboxViewEl) inboxViewEl.classList.remove('show'); }); inboxViewEl.querySelector('#inboxViewClose').addEventListener('click', () => inboxViewEl.classList.remove('show'));
+    }
+    const items = listRecent(60); const unread = items.filter(i => !i.readAt).map(i => i.id); const list = inboxViewEl.querySelector('#inboxViewList'); list.textContent = '';
+    if (!items.length) { const p = document.createElement('p'); p.className = 'inbox-view-empty'; p.textContent = '还没有发给角色的内容。'; list.append(p); }
+    items.forEach(item => {
+      const card = document.createElement('article'); card.className = 'inbox-view-item';
+      const head = document.createElement('div'); head.className = 'inbox-view-head';
+      const tag = document.createElement('span'); tag.className = 'inbox-view-tag'; tag.textContent = KINDS[item.kind] || '留言';
+      const who = document.createElement('strong'); who.textContent = item.roleName || '角色';
+      const status = document.createElement('span'); status.className = 'inbox-view-status'; status.textContent = item.readAt ? '已读' : '未读';
+      const time = document.createElement('time'); time.textContent = new Date(item.createdAt).toLocaleString();
+      head.append(tag, who, status, time);
+      const body = document.createElement('p'); body.className = 'inbox-view-text'; body.textContent = item.text;
+      card.append(head, body);
+      (Array.isArray(item.replies) ? item.replies : []).forEach(reply => {
+        const r = document.createElement('div'); r.className = 'inbox-view-reply'; const label = document.createElement('strong'); label.textContent = (item.roleName || '角色') + ' 的回应'; const txt = document.createElement('p'); txt.textContent = reply.text || ''; r.append(label, txt); card.append(r);
+      });
+      list.append(card);
+    });
+    if (unread.length) markRead(unread);
+    inboxViewEl.classList.add('show'); inboxViewEl.setAttribute('aria-hidden', 'false');
+  }
+  window.AIMEInbox = { KINDS, add, listForRole, listForRoles, markRead, blockFor, blockForRole, remove, clear, openComposer, appendReply, openInbox, listRecent };
 })();
