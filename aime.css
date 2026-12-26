@@ -4101,3 +4101,11 @@ html.invite-locked #app { display: none !important; }
 .mp-role-bar .mp-save-btn { flex: none; }
 #uvJournalDeck .inbox-journal-reply { pointer-events: auto; }
 #uvJournalDeck .inbox-journal-reply .inbox-reply-style { pointer-events: auto; }
+
+.moment-author-row { display: flex; align-items: flex-end; gap: 10px; }
+.moment-author-row .moment-field { flex: 1; min-width: 0; }
+.moment-author-row select { width: 100%; min-height: 40px; box-sizing: border-box; padding: 0 11px; border: 1px solid #E7DED2; border-radius: 12px; background: #FFFCF7; color: var(--ink); font: inherit; font-size: 12px; }
+.moment-author-row .moment-new-role-toggle { flex: none; margin: 0 0 3px; white-space: nowrap; }
+.moment-author-row .moment-new-role-toggle[hidden] { display: none; }
+#uvJournalDeck .uv-journal-slide.is-layout-edit .inbox-journal-reply { outline: 1.5px solid rgba(171, 167, 160, .66); outline-offset: 4px; border-radius: 999px; }
+#uvJournalDeck .uv-journal-slide.is-layout-edit .inbox-journal-reply.is-expanded { border-radius: 12px; }

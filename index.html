@@ -6,11 +6,11 @@
 <meta name="theme-color" content="#FDFBF8">
 <meta name="robots" content="noindex, nofollow">
 <title>AIME</title>
-<link rel="stylesheet" href="./aime.css?v=20261226x">
-<link rel="stylesheet" href="./aime-story.css?v=20261226x">
-<link rel="stylesheet" href="./aime-mood.css?v=20261226x">
-  <link rel="stylesheet" href="./aime-games.css?v=20261226x">
-  <link rel="stylesheet" href="./aime-universe.css?v=20261226x">
+<link rel="stylesheet" href="./aime.css?v=20261226y">
+<link rel="stylesheet" href="./aime-story.css?v=20261226y">
+<link rel="stylesheet" href="./aime-mood.css?v=20261226y">
+  <link rel="stylesheet" href="./aime-games.css?v=20261226y">
+  <link rel="stylesheet" href="./aime-universe.css?v=20261226y">
 </head>
 <body data-route="splash">
 <div id="app">
@@ -748,9 +748,13 @@
       <!-- 发一条图文朋友圈 -->
       <section class="moment-sheet-mask" id="momentComposeMask" aria-hidden="true">
         <form class="moment-sheet moment-compose-form" id="momentComposeForm" role="dialog" aria-modal="true" aria-labelledby="momentComposeTitle">
-          <button class="letter-sheet-close" id="momentComposeClose" type="button" aria-label="收起发朋友圈">×</button>
-          <h2 id="momentComposeTitle">发朋友圈</h2>
-          <label class="moment-field"><span>这一刻的想法</span><textarea id="momentPostText" rows="4" maxlength="600" placeholder="写下这一刻想说的话……"></textarea></label>
+<button class="letter-sheet-close" id="momentComposeClose" type="button" aria-label="收起发朋友圈">×</button>
+<h2 id="momentComposeTitle">发朋友圈</h2>
+<div class="moment-author-row">
+ <label class="moment-field"><span>以谁的身份发</span><select id="momentAuthorSelect"></select></label>
+ <button class="moment-new-role-toggle" id="momentAuthorAi" type="button" hidden>让 TA 写</button>
+</div>
+<label class="moment-field"><span>这一刻的想法</span><textarea id="momentPostText" rows="4" maxlength="600" placeholder="写下这一刻想说的话……"></textarea></label>
           <div class="moment-photo-preview" id="momentPostImages" aria-live="polite"></div>
           <div class="moment-photo-row">
             <label class="moment-file-btn">添加图片<input id="momentPostImageInput" type="file" accept="image/*" multiple hidden></label>
@@ -2292,19 +2296,19 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <noscript><p class="noscript">这个页面需要启用 JavaScript 才能显示。</p></noscript>
-<script src="./aime-chat.js?v=20261226x" defer></script>
-<script src="./aime-mood.js?v=20261226x" defer></script>
-  <script src="./aime-games.js?v=20261226x" defer></script>
-<script src="./aime-universe.js?v=20261226x" defer></script>
-<script src="./aime-role.js?v=20261226x" defer></script>
-<script src="./aime-crop.js?v=20261226x" defer></script>
-<script src="./aime-appearance.js?v=20261226x" defer></script>
-  <script src="./aime-ai.js?v=20261226x" defer></script>
-  <script src="./aime-inbox.js?v=20261226x" defer></script>
-  <script src="./aime-story.js?v=20261226x" defer></script>
-<script src="./aime-invite.js?v=20261226x" defer></script>
-<script src="./aime-settings.js?v=20261226x" defer></script>
-<script src="./aime-page-bg.js?v=20261226x" defer></script>
-<script src="./aime.js?v=20261226x" defer></script>
+<script src="./aime-chat.js?v=20261226y" defer></script>
+<script src="./aime-mood.js?v=20261226y" defer></script>
+  <script src="./aime-games.js?v=20261226y" defer></script>
+<script src="./aime-universe.js?v=20261226y" defer></script>
+<script src="./aime-role.js?v=20261226y" defer></script>
+<script src="./aime-crop.js?v=20261226y" defer></script>
+<script src="./aime-appearance.js?v=20261226y" defer></script>
+  <script src="./aime-ai.js?v=20261226y" defer></script>
+  <script src="./aime-inbox.js?v=20261226y" defer></script>
+  <script src="./aime-story.js?v=20261226y" defer></script>
+<script src="./aime-invite.js?v=20261226y" defer></script>
+<script src="./aime-settings.js?v=20261226y" defer></script>
+<script src="./aime-page-bg.js?v=20261226y" defer></script>
+<script src="./aime.js?v=20261226y" defer></script>
 </body>
 </html>
