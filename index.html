@@ -6,10 +6,10 @@
 <meta name="theme-color" content="#FDFBF8">
 <meta name="robots" content="noindex, nofollow">
 <title>AIME</title>
-<link rel="stylesheet" href="./aime.css?v=20261225n">
-<link rel="stylesheet" href="./aime-story.css?v=20261225n">
-  <link rel="stylesheet" href="./aime-games.css?v=20261225n">
-  <link rel="stylesheet" href="./aime-universe.css?v=20261225n">
+<link rel="stylesheet" href="./aime.css?v=20261225o">
+<link rel="stylesheet" href="./aime-story.css?v=20261225o">
+  <link rel="stylesheet" href="./aime-games.css?v=20261225o">
+  <link rel="stylesheet" href="./aime-universe.css?v=20261225o">
 </head>
 <body data-route="splash">
 <div id="app">
@@ -751,7 +751,6 @@
         <div class="chat-list-scroll">
           <header class="chat-list-head">
             <div>
-              <div class="chat-kicker">MY CONVERSATIONS</div>
               <h1>聊天</h1>
             </div>
             <div class="chat-list-head-actions">
@@ -759,17 +758,16 @@
               <button class="chat-new-btn" id="chatNewOpen" type="button">＋ 新建</button>
             </div>
           </header>
+          <div class="aime-mode-switch" id="chatModeSwitch" data-mode="online" role="group" aria-label="聊天模式">
+            <span class="aime-mode-thumb" aria-hidden="true"></span>
+            <button type="button" data-mode="online" aria-pressed="true">线上聊天</button>
+            <button type="button" data-mode="story" aria-pressed="false">线下剧情</button>
+          </div>
 
           <button class="chat-me-line" id="chatMeProfileBtn" type="button" aria-label="去我的朋友圈编辑名字和头像">
             <span class="chat-me-avatar" id="chatMeAvatar" aria-hidden="true">我</span>
             <span class="chat-me-text"><strong id="chatMeName">我</strong><small>我的头像和名字来自朋友圈 · 点这里去编辑</small></span>
             <span class="chat-me-arrow" aria-hidden="true">›</span>
-          </button>
-
-          <button class="chat-story-entry" id="chatStoryOpen" type="button" aria-label="打开剧情模式">
-            <span class="chat-story-mark" aria-hidden="true">剧</span>
-            <span class="chat-story-text"><strong>剧情模式</strong><small>像读小说一样，和角色把故事写下去。</small></span>
-            <span class="chat-story-arrow" aria-hidden="true">→</span>
           </button>
 
           <div class="chat-conversation-list" id="chatConversationList"></div>
@@ -1072,21 +1070,21 @@
     <div class="story-shell" id="storyShell">
       <div class="story-list-pane" id="storyListPane">
         <a class="corner-back" id="storyListBack" href="#/chat" aria-label="返回聊天">← 返回聊天</a>
-        <div class="top-label">AIME · 剧情</div>
+        <div class="top-label">AIME · 聊天</div>
         <div class="story-list-scroll" id="storyListScroll">
           <header class="story-list-head">
-            <div>
-              <div class="story-kicker">STORY MODE</div>
-              <h1>剧情</h1>
-            </div>
+            <h1>聊天</h1>
             <button class="story-new-btn" id="storyNewOpen" type="button">＋ 新开剧情</button>
           </header>
-          <p class="story-list-lead">像读小说一样，让 AI 写场景、动作和对白。你写下自己的行动或时间跳转，故事由你们一起往下走。</p>
+          <div class="aime-mode-switch" id="storyModeSwitch" data-mode="story" role="group" aria-label="聊天模式">
+            <span class="aime-mode-thumb" aria-hidden="true"></span>
+            <button type="button" data-mode="online" aria-pressed="false">线上聊天</button>
+            <button type="button" data-mode="story" aria-pressed="true">线下剧情</button>
+          </div>
           <div class="story-list" id="storyList"></div>
           <div class="story-empty" id="storyEmpty">
             <div class="story-empty-orb" aria-hidden="true">文</div>
             <p>还没有剧情。</p>
-            <p class="story-empty-sub">选一个角色，让故事从第一幕开始。</p>
             <button class="story-new-btn" id="storyEmptyNewBtn" type="button">＋ 新开第一段剧情</button>
           </div>
         </div>
@@ -1102,19 +1100,21 @@
               <p id="storyRoomMeta"></p>
             </div>
           </div>
+          <button class="story-head-tool" id="storyBgBtn" type="button">背景</button>
+          <button class="story-head-tool" id="storyMemoryBtn" type="button">记忆</button>
           <button class="story-room-menu" id="storyRoomMenu" type="button" aria-label="剧情设置">⋯</button>
+          <input id="storyBgFile" type="file" accept="image/*" hidden>
         </header>
         <div class="story-clock-bar" aria-label="故事时间">
           <span class="story-clock-mode" id="storyClockMode">现实时间</span>
           <span class="story-clock-date" id="storyClockDate"></span>
-          <span class="story-clock-rate" id="storyClockRate"></span>
         </div>
         <main class="story-scroll" id="storyScroll" aria-live="polite"></main>
         <div class="story-error" id="storyError" role="alert" hidden></div>
         <footer class="story-composer" id="storyComposer">
           <div class="story-composer-row">
             <button class="story-continue-btn" id="storyContinueBtn" type="button">继续</button>
-            <textarea id="storyInput" rows="1" maxlength="2000" placeholder="写下动作、对白、时间跳转，或你希望故事发生的事……" aria-label="写下你的行动或对白"></textarea>
+            <textarea id="storyInput" rows="1" maxlength="2000" placeholder="写下动作、对白，或想发生的事…" aria-label="写下你的行动或对白"></textarea>
             <button class="story-send-btn" id="storySendBtn" type="button" aria-label="发送你的行动">➤</button>
           </div>
         </footer>
@@ -1125,33 +1125,105 @@
       <form class="story-sheet" id="storyEditorForm" role="dialog" aria-modal="true" aria-labelledby="storyEditorTitle">
         <button class="story-sheet-close" id="storyEditorClose" type="button" aria-label="收起剧情设置">×</button>
         <h2 id="storyEditorTitle">新开剧情</h2>
-        <p class="story-sheet-note">时间、背景和故事都只保存在这个浏览器里；故事里的对话和其他内容使用你在「设置 → AI」里填的模型。</p>
 
         <div id="storyRoleSection">
-          <div class="story-field-label">和谁开始这一段故事</div>
+          <div class="story-field-label">角色</div>
           <div class="story-roles" id="storyRoleChoices" role="group" aria-label="选择剧情角色"></div>
         </div>
+        <div class="story-role-profile" id="storyRoleProfile" hidden>
+          <div class="story-role-avatar" id="storyEditorAvatar" aria-hidden="true"></div>
+          <strong id="storyEditorRoleName"></strong>
+          <label class="story-btn-soft">换头像<input id="storyRoleAvatarInput" type="file" accept="image/*" hidden></label>
+          <button class="story-btn-soft" id="storyEditRoleBtn" type="button">角色页</button>
+        </div>
 
-        <label class="story-field"><span>故事名（选填）</span><input id="storyTitleInput" type="text" maxlength="60" placeholder="不写就用：与角色名的故事" autocomplete="off"></label>
-        <label class="story-field"><span>世界背景 / 开场设定（选填）</span><textarea id="storyWorldInput" rows="4" maxlength="4000" placeholder="比如：高中校园，开学第一天；或：多年后重逢的雨夜。"></textarea></label>
+        <label class="story-field"><span>故事名（选填）</span><input id="storyTitleInput" type="text" maxlength="60" placeholder="与角色名的故事" autocomplete="off"></label>
+        <label class="story-field"><span>故事背景（选填）</span><textarea id="storyWorldInput" rows="3" maxlength="4000" placeholder="高中校园、开学第一天；或多年后重逢的雨夜。"></textarea></label>
 
         <div class="story-field-label" style="margin-top:13px">时间怎么走</div>
         <div class="story-segment" role="group" aria-label="剧情时间模式">
           <button type="button" data-story-time="realtime" aria-pressed="true">现实时间</button>
           <button type="button" data-story-time="virtual" aria-pressed="false">虚拟时间</button>
         </div>
-        <p class="story-time-hint" id="storyTimeHint"></p>
         <div class="story-virtual-fields" id="storyVirtualFields" hidden>
           <label>流速：现实 1 小时 = 故事多少小时<input id="storyRateInput" type="number" min="1" max="720" step="1" value="24" inputmode="numeric"></label>
           <label>当前剧情时间 <input id="storyClockInput" type="datetime-local"></label>
         </div>
+        <div class="story-field-label" style="margin-top:13px">故事背景图</div>
+        <div class="story-bg-row">
+          <div class="story-bg-preview" id="storyBgPreview" aria-hidden="true"></div>
+          <label class="story-btn-soft">选择图片<input id="storyBgInput" type="file" accept="image/*" hidden></label>
+          <button class="story-btn-soft" id="storyBgClear" type="button">默认</button>
+        </div>
 
         <div class="story-editor-actions">
           <button class="story-delete" id="storyDeleteBtn" type="button" hidden>删除这段剧情</button>
+          <button class="story-ai-open" id="storyAiSeeOpen" type="button">AI 会看到什么</button>
           <button class="story-secondary-btn" id="storyEditorCancel" type="button">取消</button>
           <button class="story-primary-btn" id="storyEditorSubmit" type="submit">开始故事</button>
         </div>
       </form>
+    </section>
+
+    <section class="story-memory-mask" id="storyMemoryMask" aria-hidden="true">
+      <div class="story-memory-sheet" role="dialog" aria-modal="true" aria-labelledby="storyMemoryTitle">
+        <header class="story-memory-head">
+          <button class="story-room-back" id="storyMemoryBack" type="button" aria-label="返回剧情">←</button>
+          <h2 id="storyMemoryTitle">记忆库</h2>
+          <button class="story-memory-add" id="storyMemoryAddBtn" type="button">＋ 添加</button>
+        </header>
+        <div class="story-memory-scroll" id="storyMemoryScroll">
+          <section class="story-memory-summary-card">
+            <div class="story-memory-summary-head">
+              <h3>前情摘要</h3>
+              <button class="story-memory-text-btn" id="storyMemorySummarizeBtn" type="button">整理记忆</button>
+            </div>
+            <div class="story-memory-summary" id="storyMemorySummary"></div>
+          </section>
+          <div class="story-memory-tabs" id="storyMemoryTabs" role="group" aria-label="记忆分类">
+            <button type="button" data-memory-filter="all" aria-pressed="true">全部</button>
+            <button type="button" data-memory-filter="relation" aria-pressed="false">人物关系</button>
+            <button type="button" data-memory-filter="event" aria-pressed="false">事件</button>
+            <button type="button" data-memory-filter="promise" aria-pressed="false">约定</button>
+            <button type="button" data-memory-filter="foreshadow" aria-pressed="false">伏笔</button>
+            <button type="button" data-memory-filter="user" aria-pressed="false">我的</button>
+          </div>
+          <div class="story-memory-list" id="storyMemoryList"></div>
+          <p class="story-memory-empty" id="storyMemoryEmpty" hidden>这里还是空的。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="story-sheet-mask" id="storyMemoryEditorMask" aria-hidden="true">
+      <form class="story-sheet" id="storyMemoryEditorForm" role="dialog" aria-modal="true" aria-labelledby="storyMemoryEditorTitle">
+        <button class="story-sheet-close" id="storyMemoryEditorClose" type="button" aria-label="收起记忆">×</button>
+        <h2 id="storyMemoryEditorTitle">添加记忆</h2>
+        <div class="story-field-label">分类</div>
+        <div class="story-memory-cats" id="storyMemoryCategoryChoices" role="group" aria-label="记忆分类">
+          <button type="button" data-memory-cat="relation" aria-pressed="false">人物关系</button>
+          <button type="button" data-memory-cat="event" aria-pressed="false">事件</button>
+          <button type="button" data-memory-cat="promise" aria-pressed="false">约定</button>
+          <button type="button" data-memory-cat="foreshadow" aria-pressed="false">伏笔</button>
+          <button type="button" data-memory-cat="other" aria-pressed="true">其他</button>
+        </div>
+        <label class="story-field"><span>内容</span><textarea id="storyMemoryText" rows="4" maxlength="600" placeholder="写下要记住的事。"></textarea></label>
+        <label class="story-check-line"><input id="storyMemoryPinned" type="checkbox"><span>固定（不会被自动整理覆盖）</span></label>
+        <div class="story-editor-actions">
+          <button class="story-secondary-btn" id="storyMemoryEditorCancel" type="button">取消</button>
+          <button class="story-primary-btn" id="storyMemoryEditorSave" type="submit">保存</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="story-ai-mask" id="storyAiSeeMask" aria-hidden="true">
+      <div class="story-ai-sheet" role="dialog" aria-modal="true" aria-labelledby="storyAiSeeTitle">
+        <header class="story-ai-head">
+          <button class="story-room-back" id="storyAiSeeBack" type="button" aria-label="返回">←</button>
+          <h2 id="storyAiSeeTitle">AI 会看到什么</h2>
+        </header>
+        <div class="story-ai-caption" id="storyAiSeeCaption"></div>
+        <div class="story-ai-body" id="storyAiSeeBody"></div>
+      </div>
     </section>
   </section>
 
@@ -1502,10 +1574,10 @@
         </div>
         <div class="roles-head-actions">
           <button class="roles-create-btn" id="rolesBgBtn" type="button">页面背景</button>
-          <button class="roles-create-btn" id="rolesImportBtn" type="button" title="支持 .json / .txt / .md">导入角色</button>
+          <button class="roles-create-btn" id="rolesImportBtn" type="button" title="支持 .docx / .json / .txt / .md">导入角色</button>
           <button class="roles-create-btn" id="rolesCreateBtn" type="button">＋ 新角色</button>
         </div>
-        <input id="rolesImportFile" type="file" accept=".json,.txt,.md,application/json,text/plain,text/markdown" hidden>
+        <input id="rolesImportFile" type="file" accept=".json,.txt,.md,.docx,application/json,text/plain,text/markdown,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
       </header>
       <div class="roles-grid" id="rolesGrid"></div>
       <div class="roles-empty" id="rolesEmpty" hidden>
@@ -2132,18 +2204,18 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <noscript><p class="noscript">这个页面需要启用 JavaScript 才能显示。</p></noscript>
-<script src="./aime-chat.js?v=20261225n" defer></script>
-<script src="./aime-mood.js?v=20261225n" defer></script>
-  <script src="./aime-games.js?v=20261225n" defer></script>
-<script src="./aime-universe.js?v=20261225n" defer></script>
-<script src="./aime-role.js?v=20261225n" defer></script>
-<script src="./aime-crop.js?v=20261225n" defer></script>
-<script src="./aime-appearance.js?v=20261225n" defer></script>
-<script src="./aime-ai.js?v=20261225n" defer></script>
-<script src="./aime-story.js?v=20261225n" defer></script>
-<script src="./aime-invite.js?v=20261225n" defer></script>
-<script src="./aime-settings.js?v=20261225n" defer></script>
-<script src="./aime-page-bg.js?v=20261225n" defer></script>
-<script src="./aime.js?v=20261225n" defer></script>
+<script src="./aime-chat.js?v=20261225o" defer></script>
+<script src="./aime-mood.js?v=20261225o" defer></script>
+  <script src="./aime-games.js?v=20261225o" defer></script>
+<script src="./aime-universe.js?v=20261225o" defer></script>
+<script src="./aime-role.js?v=20261225o" defer></script>
+<script src="./aime-crop.js?v=20261225o" defer></script>
+<script src="./aime-appearance.js?v=20261225o" defer></script>
+<script src="./aime-ai.js?v=20261225o" defer></script>
+<script src="./aime-story.js?v=20261225o" defer></script>
+<script src="./aime-invite.js?v=20261225o" defer></script>
+<script src="./aime-settings.js?v=20261225o" defer></script>
+<script src="./aime-page-bg.js?v=20261225o" defer></script>
+<script src="./aime.js?v=20261225o" defer></script>
 </body>
 </html>

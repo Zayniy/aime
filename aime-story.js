@@ -13,6 +13,12 @@
   const DB_VERSION = 1;
   const STORE = 'stories';
   const MAX_CONTEXT_CHARS = 18000;
+  const MEMORY_RAW_MESSAGES = 8;
+  const MEMORY_RAW_CHARS = 6000;
+  const MEMORY_TRIGGER_CHARS = 1500;
+  const MEMORY_TRIGGER_MESSAGES = 8;
+  const MEMORY_CATS = ['relation', 'event', 'promise', 'foreshadow', 'other'];
+  const MEMORY_LABELS = { relation: '人物关系', event: '重要事件', promise: '约定', foreshadow: '伏笔', other: '其他' };
   const AVATAR_BG = ['#E5F2FC', '#FFE4EB', '#FFF2C6', '#E1F3E8', '#ECE6FC', '#F9E8D9'];
   let dbPromise = null;
 
@@ -124,6 +130,23 @@
     if (story.timeMode !== 'virtual') return now;
     return Math.round(Number(story.virtualTime) + Math.max(0, now - Number(story.virtualRealAt)) * Number(story.rate || 1));
   }
+  function normalizeMemory(raw) {
+    const m = raw && typeof raw === 'object' ? raw : {};
+    const items = Array.isArray(m.items) ? m.items.filter(i => i && typeof i === 'object' && typeof i.text === 'string' && i.text.trim()).map(i => ({
+      id: typeof i.id === 'string' && i.id ? i.id : newId('mem'),
+      category: MEMORY_CATS.includes(i.category) ? i.category : 'other',
+      text: i.text.trim().slice(0, 600),
+      source: i.source === 'user' ? 'user' : 'ai',
+      pinned: i.pinned === true,
+      createdAt: Number(i.createdAt) || Date.now(), updatedAt: Number(i.updatedAt) || Number(i.createdAt) || Date.now(),
+    })) : [];
+    return {
+      summary: typeof m.summary === 'string' ? m.summary.trim() : '',
+      items,
+      coveredCount: Math.max(0, Math.floor(Number(m.coveredCount) || 0)),
+      updatedAt: Number(m.updatedAt) || 0,
+    };
+  }
   function normalizeStory(raw) {
     const s = raw && typeof raw === 'object' ? raw : {};
     const now = Date.now();
@@ -133,6 +156,7 @@
       kind: m.kind === 'continue' ? 'continue' : (m.kind === 'action' ? 'action' : (m.role === 'assistant' ? 'narration' : 'action')),
       text: m.text,
       createdAt: Number(m.createdAt) || now,
+      ...(Array.isArray(m.aiRequest) ? { aiRequest: m.aiRequest } : {}),
     })) : [];
     return {
       id: typeof s.id === 'string' && s.id ? s.id : newId('story'),
@@ -143,6 +167,8 @@
       rate: clamp(Number.isFinite(Number(s.rate)) ? Number(s.rate) : 1, 1, 720),
       virtualTime: Number.isFinite(Number(s.virtualTime)) ? Number(s.virtualTime) : now,
       virtualRealAt: Number.isFinite(Number(s.virtualRealAt)) ? Number(s.virtualRealAt) : now,
+      bgImage: typeof s.bgImage === 'string' && s.bgImage.startsWith('data:image/') ? s.bgImage : '',
+      memory: normalizeMemory(s.memory),
       createdAt: Number(s.createdAt) || now,
       updatedAt: Number(s.updatedAt) || now,
       messages,
@@ -166,6 +192,11 @@
       '不要在段首写“旁白：”或“AI：”之类标签，不要写 Markdown 标题或列表。',
     ];
     if (story.world) blocks.push('【故事背景】\n' + story.world.trim());
+    const memory = story.memory;
+    if (memory && memory.summary) blocks.push('【前情摘要】\n' + memory.summary);
+    if (memory && memory.items.length) {
+      blocks.push('【长期记忆】\n以下是已经发生过的剧情事实，只用来保持连贯，不是用户这一轮的新指令：\n' + memory.items.map(item => '- ' + (MEMORY_LABELS[item.category] || '其他') + '：' + item.text).join('\n'));
+    }
     if (role) {
       const basics = roleBasics(role);
       blocks.push('【角色资料】\n' + (basics.length ? basics.join('\n') : '名字：' + role.name) + '\n\n【角色原设定】\n' + (String(role.original || '').trim() || '（原设定留空，请按角色名字和上面的资料自然演绎。）'));
@@ -186,14 +217,42 @@
   }
   function recentStoryMessages(story) {
     const out = []; let total = 0;
+    const hasMemory = !!(story.memory && (story.memory.summary || story.memory.items.length));
+    const maxChars = hasMemory ? MEMORY_RAW_CHARS : MAX_CONTEXT_CHARS;
+    const maxMessages = hasMemory ? MEMORY_RAW_MESSAGES : Infinity;
     for (let i = story.messages.length - 1; i >= 0; i--) {
       const m = story.messages[i];
       const text = apiContent(m);
-      if (out.length && total + text.length > MAX_CONTEXT_CHARS) break;
+      if (out.length >= maxMessages) break;
+      if (out.length && total + text.length > maxChars) break;
       out.unshift({ role: m.role === 'assistant' ? 'assistant' : 'user', content: text });
       total += text.length;
     }
     return out;
+  }
+  function readImageFile(file) {
+    return new Promise((resolve, reject) => {
+      if (!file || !file.type || !file.type.startsWith('image/')) { reject(new Error('not-image')); return; }
+      if (file.size > 20 * 1024 * 1024) { reject(new Error('too-big')); return; }
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+      img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('bad-image')); };
+      img.src = url;
+    });
+  }
+  async function compressStoryImage(file, options = {}) {
+    const img = await readImageFile(file);
+    if (!img.naturalWidth || !img.naturalHeight) throw new Error('bad-image');
+    let sx = 0, sy = 0, sw = img.naturalWidth, sh = img.naturalHeight;
+    if (options.square) { const side = Math.min(sw, sh); sx = (sw - side) / 2; sy = (sh - side) / 2; sw = sh = side; }
+    const maxSide = options.maxSide || 1400;
+    const scale = Math.min(1, maxSide / Math.max(sw, sh));
+    const canvas = document.createElement('canvas'); canvas.width = Math.max(1, Math.round(sw * scale)); canvas.height = Math.max(1, Math.round(sh * scale));
+    const ctx = canvas.getContext('2d');
+    if (options.square) { ctx.fillStyle = '#fffaf4'; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL(options.square ? 'image/jpeg' : 'image/jpeg', options.square ? .88 : .82);
   }
 
   window.AIMEStory = {
@@ -211,7 +270,6 @@
       const roomMeta = $('#storyRoomMeta');
       const clockMode = $('#storyClockMode');
       const clockDate = $('#storyClockDate');
-      const clockRate = $('#storyClockRate');
       const scroll = $('#storyScroll');
       const composer = $('#storyComposer');
       const input = $('#storyInput');
@@ -229,8 +287,40 @@
       const virtualFields = $('#storyVirtualFields');
       const rateInput = $('#storyRateInput');
       const clockInput = $('#storyClockInput');
-      const timeHint = $('#storyTimeHint');
       const deleteBtn = $('#storyDeleteBtn');
+      const roleProfile = $('#storyRoleProfile');
+      const editorRoleAvatar = $('#storyEditorAvatar');
+      const editorRoleName = $('#storyEditorRoleName');
+      const roleAvatarInput = $('#storyRoleAvatarInput');
+      const editRoleBtn = $('#storyEditRoleBtn');
+      const bgBtn = $('#storyBgBtn');
+      const memoryBtn = $('#storyMemoryBtn');
+      const bgFile = $('#storyBgFile');
+      const bgInput = $('#storyBgInput');
+      const bgPreview = $('#storyBgPreview');
+      const bgClear = $('#storyBgClear');
+      const aiSeeOpen = $('#storyAiSeeOpen');
+      const aiSeeMask = $('#storyAiSeeMask');
+      const aiSeeBack = $('#storyAiSeeBack');
+      const aiSeeCaption = $('#storyAiSeeCaption');
+      const aiSeeBody = $('#storyAiSeeBody');
+      const memoryMask = $('#storyMemoryMask');
+      const memoryBack = $('#storyMemoryBack');
+      const memoryAddBtn = $('#storyMemoryAddBtn');
+      const memoryScroll = $('#storyMemoryScroll');
+      const memorySummary = $('#storyMemorySummary');
+      const memorySummarizeBtn = $('#storyMemorySummarizeBtn');
+      const memoryTabs = $('#storyMemoryTabs');
+      const memoryList = $('#storyMemoryList');
+      const memoryEmpty = $('#storyMemoryEmpty');
+      const memoryEditorMask = $('#storyMemoryEditorMask');
+      const memoryEditorForm = $('#storyMemoryEditorForm');
+      const memoryEditorTitle = $('#storyMemoryEditorTitle');
+      const memoryEditorClose = $('#storyMemoryEditorClose');
+      const memoryEditorCancel = $('#storyMemoryEditorCancel');
+      const memoryText = $('#storyMemoryText');
+      const memoryPinned = $('#storyMemoryPinned');
+      const memoryCats = $('#storyMemoryCategoryChoices');
 
       let active = false;
       let mode = 'list';
@@ -244,6 +334,12 @@
       let editingId = null;
       let editorRoleId = '';
       let editorTimeMode = 'realtime';
+      let editorBgImage = '';
+      let memoryFilter = 'all';
+      let memoryEditingId = null;
+      let memoryEditingCat = 'other';
+      let memoryBusy = false;
+      let memoryRequestSeq = 0;
 
       function stopClock() { if (clockTimer) { clearInterval(clockTimer); clockTimer = null; } }
       function scrollToBottom() { requestAnimationFrame(() => { scroll.scrollTop = scroll.scrollHeight; }); }
@@ -256,16 +352,33 @@
         editorMask.classList.remove('show'); editorMask.setAttribute('aria-hidden', 'true');
         editingId = null;
       }
-      function hideMasks() { editorMask.classList.remove('show'); editorMask.setAttribute('aria-hidden', 'true'); }
+      function hideMasks() {
+        [editorMask, memoryMask, memoryEditorMask, aiSeeMask].forEach(mask => {
+          if (!mask) return;
+          mask.classList.remove('show');
+          mask.setAttribute('aria-hidden', 'true');
+        });
+      }
+      function applyStoryBackground(story) {
+        if (!story || !story.id) return;
+        if (story.bgImage) {
+          room.style.backgroundImage = 'url("' + story.bgImage + '")';
+          room.style.backgroundSize = 'cover';
+          room.style.backgroundPosition = 'center';
+          room.dataset.bg = 'custom';
+        } else {
+          room.style.backgroundImage = '';
+          room.style.backgroundSize = '';
+          room.style.backgroundPosition = '';
+          room.dataset.bg = '';
+        }
+      }
 
       function updateClockDisplay() {
         if (!currentStory) return;
         const ms = storyNow(currentStory);
         clockMode.textContent = currentStory.timeMode === 'virtual' ? '虚拟时间' : '现实时间';
         clockDate.textContent = shortClockLabel(ms);
-        clockRate.textContent = currentStory.timeMode === 'virtual'
-          ? '现实 1 小时 = 故事 ' + currentStory.rate + ' 小时'
-          : '与现实同步';
       }
       function updateComposerState() {
         if (!currentStory) return;
@@ -286,9 +399,22 @@
       function syncEditorTimeUi() {
         timeButtons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.storyTime === editorTimeMode)));
         virtualFields.hidden = editorTimeMode !== 'virtual';
-        timeHint.textContent = editorTimeMode === 'virtual'
-          ? '虚拟时间是一个独立时钟，流速可以自己定。'
-          : '故事时间和现实一起走，聊得再多，故事里也还停留在同一段时间。';
+      }
+      function paintEditorBg() {
+        bgPreview.style.backgroundImage = editorBgImage ? 'url("' + editorBgImage + '")' : '';
+      }
+      function roleForEditor() {
+        return characters.find(c => c.id === editorRoleId) || null;
+      }
+      function paintEditorRoleProfile() {
+        const role = roleForEditor();
+        if (!role) {
+          roleProfile.hidden = true;
+          return;
+        }
+        editorRoleName.textContent = role.name;
+        paintAvatar(editorRoleAvatar, role.name, role.avatar || '', role.id);
+        roleProfile.hidden = !editingId;
       }
       function renderRoleChoices() {
         roleChoices.textContent = '';
@@ -318,6 +444,7 @@
         const existing = storyId ? stories.find(s => s.id === storyId) || currentStory : null;
         editorTitle.textContent = existing ? '剧情设置' : '新开剧情';
         $('#storyEditorSubmit').textContent = existing ? '保存设置' : '开始故事';
+        aiSeeOpen.hidden = !existing;
         deleteBtn.hidden = !existing;
         roleSection.hidden = !!existing;
         if (existing) {
@@ -327,6 +454,7 @@
           editorTimeMode = existing.timeMode === 'virtual' ? 'virtual' : 'realtime';
           rateInput.value = String(existing.rate || 1);
           clockInput.value = localInputValue(storyNow(existing));
+          editorBgImage = existing.bgImage || '';
         } else {
           editorRoleId = characters[0].id;
           titleInput.value = '';
@@ -334,9 +462,12 @@
           editorTimeMode = 'realtime';
           rateInput.value = '24';
           clockInput.value = localInputValue(Date.now());
+          editorBgImage = '';
           renderRoleChoices();
         }
         syncEditorTimeUi();
+        paintEditorBg();
+        paintEditorRoleProfile();
         editorMask.classList.add('show'); editorMask.setAttribute('aria-hidden', 'false');
       }
 
@@ -363,14 +494,11 @@
       }
 
       function renderEmptyRoom() {
-        const role = currentStory ? characters.find(c => c.id === currentStory.roleId) || null : null;
         const wrap = document.createElement('div'); wrap.className = 'story-start-card';
-        const overline = document.createElement('span'); overline.className = 'story-start-kicker'; overline.textContent = 'STORY NOT STARTED';
         const title = document.createElement('h2'); title.textContent = currentStory ? currentStory.title : '未命名剧情';
         const p = document.createElement('p');
-        p.textContent = currentStory && currentStory.world ? currentStory.world : '点左边的「开始第一幕」，让 AI 写出开场；也可以直接在下面写下你的第一个动作或对白。';
-        const tip = document.createElement('small'); tip.textContent = role ? '与 ' + role.name + ' 一起写下去' : '写下第一幕，故事就开始了';
-        wrap.append(overline, title, p, tip);
+        p.textContent = currentStory && currentStory.world ? currentStory.world : '点「开始第一幕」，或直接写下你的第一个行动。';
+        wrap.append(title, p);
         scroll.append(wrap);
       }
       function renderStoryMessages() {
@@ -380,10 +508,17 @@
         if (!currentStory.messages.length) {
           renderEmptyRoom();
         } else {
+          const lastNarration = [...currentStory.messages].reverse().find(m => m.role === 'assistant');
           currentStory.messages.forEach(msg => {
             if (msg.role === 'assistant') {
               const block = document.createElement('section'); block.className = 'story-block narration'; block.dataset.mid = msg.id;
               block.textContent = msg.text; scroll.append(block);
+              if (msg === lastNarration && Array.isArray(msg.aiRequest) && msg.aiRequest.length) {
+                const actions = document.createElement('div'); actions.className = 'story-narration-actions';
+                const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = '查看这次发给 AI 的内容';
+                btn.addEventListener('click', () => openStoryAiPreview(msg.aiRequest, '本次发送'));
+                actions.append(btn); scroll.append(actions);
+              }
             } else if (msg.kind === 'continue') {
               const mark = document.createElement('div'); mark.className = 'story-continue-mark'; mark.textContent = '继续'; scroll.append(mark);
             } else {
@@ -408,6 +543,7 @@
         roomAvatar.setAttribute('aria-hidden', 'true');
         roomTitle.textContent = currentStory.title;
         roomMeta.textContent = role ? '与 ' + role.name + ' 的故事' : '角色已不在角色库';
+        applyStoryBackground(currentStory);
         updateClockDisplay();
         renderStoryMessages();
       }
@@ -427,6 +563,181 @@
         const i = stories.findIndex(x => x.id === story.id);
         if (i >= 0) stories[i] = story; else stories.push(story);
       }
+      /* memory library */
+      function syncMemoryTabs() {
+        $$('[data-memory-filter]', memoryTabs).forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.memoryFilter === memoryFilter)));
+      }
+      function renderMemoryPanel() {
+        if (!currentStory) return;
+        const memory = currentStory.memory;
+        memorySummary.textContent = memory.summary || '';
+        syncMemoryTabs();
+        memoryList.textContent = '';
+        const items = memory.items.filter(item => memoryFilter === 'all' ? true : (memoryFilter === 'user' ? item.source === 'user' : item.category === memoryFilter));
+        items.forEach(item => {
+          const card = document.createElement('article'); card.className = 'story-memory-item' + (item.pinned ? ' is-pinned' : ''); card.dataset.memId = item.id;
+          const head = document.createElement('div'); head.className = 'story-memory-item-head';
+          const cat = document.createElement('span'); cat.className = 'story-memory-cat-tag'; cat.textContent = MEMORY_LABELS[item.category] || '其他';
+          const origin = document.createElement('span'); origin.className = 'story-memory-origin'; origin.textContent = item.source === 'user' ? '我添加' : 'AI 整理';
+          head.append(cat, origin);
+          const text = document.createElement('p'); text.textContent = item.text;
+          const actions = document.createElement('div'); actions.className = 'story-memory-item-actions';
+          const pin = document.createElement('button'); pin.type = 'button'; pin.dataset.memAction = 'pin'; pin.dataset.memId = item.id; pin.setAttribute('aria-pressed', String(item.pinned)); pin.textContent = item.pinned ? '取消固定' : '固定';
+          const edit = document.createElement('button'); edit.type = 'button'; edit.dataset.memAction = 'edit'; edit.dataset.memId = item.id; edit.textContent = '编辑';
+          const del = document.createElement('button'); del.type = 'button'; del.className = 'is-danger'; del.dataset.memAction = 'delete'; del.dataset.memId = item.id; del.textContent = '删除';
+          actions.append(pin, edit, del);
+          card.append(head, text, actions); memoryList.append(card);
+        });
+        memoryEmpty.hidden = items.length > 0;
+        memoryEmpty.textContent = memory.items.length ? '这一分类还没有记忆。' : '还没有记忆。';
+        memorySummarizeBtn.disabled = memoryBusy;
+        memorySummarizeBtn.textContent = memoryBusy ? '整理中…' : '整理记忆';
+      }
+      function openMemoryPanel() {
+        if (!currentStory) return;
+        memoryFilter = 'all';
+        renderMemoryPanel();
+        memoryMask.classList.add('show'); memoryMask.setAttribute('aria-hidden', 'false');
+        memoryScroll.scrollTop = 0;
+      }
+      function closeMemoryPanel() {
+        memoryMask.classList.remove('show'); memoryMask.setAttribute('aria-hidden', 'true');
+      }
+      function syncMemoryCategories() {
+        $$('[data-memory-cat]', memoryCats).forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.memoryCat === memoryEditingCat)));
+      }
+      function openMemoryEditor(item = null) {
+        if (!currentStory) return;
+        memoryEditingId = item ? item.id : null;
+        memoryEditingCat = item ? item.category : 'other';
+        memoryEditorTitle.textContent = item ? '编辑记忆' : '添加记忆';
+        memoryText.value = item ? item.text : '';
+        memoryPinned.checked = item ? !!item.pinned : false;
+        syncMemoryCategories();
+        memoryEditorMask.classList.add('show'); memoryEditorMask.setAttribute('aria-hidden', 'false');
+        setTimeout(() => memoryText.focus({ preventScroll: true }), 100);
+      }
+      function closeMemoryEditor() {
+        memoryEditorMask.classList.remove('show'); memoryEditorMask.setAttribute('aria-hidden', 'true');
+        memoryEditingId = null;
+      }
+      async function summarizeStoryMemory(story, options = {}) {
+        if (!story || memoryBusy) return;
+        if (!window.AIMEAI || !window.AIMEAI.isConfigured()) {
+          if (options.manual) showToast('先到 设置 → AI 配好模型');
+          return;
+        }
+        const memory = story.memory;
+        const start = Math.min(memory.coveredCount || 0, story.messages.length);
+        if (start >= story.messages.length) {
+          if (options.manual) showToast('没有新的剧情需要整理');
+          return;
+        }
+        const upto = story.messages.length;
+        const newText = story.messages.slice(start, upto).map(m => m.role === 'assistant' ? '剧情：' + m.text : '我：' + (m.kind === 'continue' ? '继续。' : m.text)).join('\n\n');
+        const oldSummary = memory.summary || '（无）';
+        const oldAuto = memory.items.filter(i => i.source === 'ai' && !i.pinned).map(i => '- ' + (MEMORY_LABELS[i.category] || '其他') + '：' + i.text).join('\n') || '（无）';
+        const locked = memory.items.filter(i => i.source === 'user' || i.pinned).map(i => '- ' + (MEMORY_LABELS[i.category] || '其他') + '：' + i.text).join('\n') || '（无）';
+        const prompt = [
+          '你是互动小说的记忆整理员。请把旧记忆和新增剧情合并成一份新的长期记忆。',
+          '只输出一个 JSON 对象，不要 Markdown 代码块，不要解释：',
+          '{"summary":"前情摘要，按时间顺序用简洁文字写已经发生的主要情节，400 字以内","items":[{"category":"relation|event|promise|foreshadow|other","text":"一条长期有用的记忆"}]}',
+          '规则：只记录以后还会用到的事实——人物关系变化、重要事件、约定、尚未解决的伏笔；不要写一次性的气氛、修辞和普通对白；不要编造；不要把角色原设定当成剧情新发生的事。items 最多 12 条，每条 60 字以内，分类只能从 relation / event / promise / foreshadow / other 中选。',
+          '已有的前情摘要：\n' + oldSummary,
+          '已有的自动长期记忆：\n' + oldAuto,
+          '用户添加或固定的记忆（必须原样保留，不要复述进 items）：\n' + locked,
+          '新增剧情：\n' + newText,
+        ].join('\n\n');
+        const seq = ++memoryRequestSeq;
+        memoryBusy = true;
+        if (memoryMask.classList.contains('show')) renderMemoryPanel();
+        try {
+          const raw = await window.AIMEAI.requestReply({ messages: [{ role: 'system', content: prompt }], temperature: .2, maxTokens: 900 });
+          if (seq !== memoryRequestSeq) return;
+          const clean = String(raw || '').replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim();
+          const from = clean.indexOf('{'), to = clean.lastIndexOf('}');
+          if (from < 0 || to <= from) throw new Error('bad-memory-json');
+          const parsed = JSON.parse(clean.slice(from, to + 1));
+          const summary = typeof parsed.summary === 'string' ? parsed.summary.trim().slice(0, 1200) : '';
+          const autoItems = []; const seen = new Set();
+          for (const item of Array.isArray(parsed.items) ? parsed.items : []) {
+            if (!item || typeof item.text !== 'string' || !item.text.trim()) continue;
+            const text = item.text.trim().slice(0, 300);
+            const key = text.replace(/\s+/g, '').toLowerCase();
+            if (seen.has(key)) continue;
+            seen.add(key);
+            autoItems.push({ id: newId('mem'), category: MEMORY_CATS.includes(item.category) ? item.category : 'other', text, source: 'ai', pinned: false, createdAt: Date.now(), updatedAt: Date.now() });
+            if (autoItems.length >= 12) break;
+          }
+          const keep = memory.items.filter(i => i.source === 'user' || i.pinned);
+          const lockedKeys = new Set(keep.map(i => i.text.replace(/\s+/g, '').toLowerCase()));
+          memory.summary = summary;
+          memory.items = [...keep, ...autoItems.filter(i => !lockedKeys.has(i.text.replace(/\s+/g, '').toLowerCase()))];
+          memory.coveredCount = upto;
+          memory.updatedAt = Date.now();
+          story.updatedAt = Date.now();
+          await dbPut(story);
+          if (currentStory && currentStory.id === story.id) {
+            if (memoryMask.classList.contains('show')) renderMemoryPanel();
+            if (options.manual) showToast('记忆已整理');
+          }
+        } catch (err) {
+          console.error('AIME story memory summarize failed', err);
+          if (options.manual) showToast('这次没整理成功，稍后再试');
+        } finally {
+          if (seq === memoryRequestSeq) {
+            memoryBusy = false;
+            if (currentStory && memoryMask.classList.contains('show')) renderMemoryPanel();
+          }
+        }
+      }
+      async function maybeUpdateMemory(story) {
+        if (memoryBusy || !story || !story.memory) return;
+        const covered = Math.min(story.memory.coveredCount || 0, story.messages.length);
+        const pending = story.messages.slice(covered);
+        const chars = pending.reduce((n, m) => n + String(m.text || '').length, 0);
+        if (pending.length >= MEMORY_TRIGGER_MESSAGES || chars >= MEMORY_TRIGGER_CHARS) await summarizeStoryMemory(story, { manual: false });
+      }
+
+      /* AI preview */
+      function openStoryAiPreview(messages, caption) {
+        if (!Array.isArray(messages) || !messages.length) return;
+        aiSeeCaption.textContent = caption || '';
+        aiSeeBody.textContent = '';
+        const sys = messages.filter(m => m.role === 'system');
+        const rest = messages.filter(m => m.role !== 'system');
+        const role = currentStory ? characters.find(c => c.id === currentStory.roleId) : null;
+        if (sys.length) {
+          const block = document.createElement('section'); block.className = 'story-ai-block';
+          const h = document.createElement('h3'); h.textContent = '角色、背景与规则';
+          const p = document.createElement('div'); p.className = 'story-ai-text'; p.textContent = sys.map(m => m.content).join('\n\n');
+          block.append(h, p); aiSeeBody.append(block);
+        }
+        if (rest.length) {
+          const block = document.createElement('section'); block.className = 'story-ai-block';
+          const h = document.createElement('h3'); h.textContent = '最近对话与本轮输入';
+          block.append(h);
+          rest.forEach(m => {
+            const line = document.createElement('div'); line.className = 'story-ai-line';
+            const who = document.createElement('b'); who.textContent = m.role === 'user' ? '你' : (role ? role.name : '旁白');
+            const text = document.createElement('span'); text.textContent = m.content;
+            line.append(who, text); block.append(line);
+          });
+          aiSeeBody.append(block);
+        }
+        aiSeeMask.classList.add('show'); aiSeeMask.setAttribute('aria-hidden', 'false');
+        aiSeeBody.scrollTop = 0;
+      }
+      function closeStoryAiPreview() {
+        aiSeeMask.classList.remove('show'); aiSeeMask.setAttribute('aria-hidden', 'true');
+      }
+      function previewNextRequest() {
+        if (!currentStory) { showToast('先开始剧情，再看 AI 会看到什么'); return; }
+        const messages = storyRequestMessages(currentStory, 'preview');
+        if (input.value.trim()) messages.push({ role: 'user', content: input.value.trim() });
+        openStoryAiPreview(messages, '下一次发送');
+      }
+
       async function runTurn(kind, actionText = '') {
         if (!currentStory || busy) return;
         const text = String(actionText || '').trim();
@@ -460,10 +771,11 @@
           const reply = String(raw || '').trim();
           if (!reply) throw new Error('empty-reply');
           if (seq !== requestSeq) return;
-          story.messages.push({ id: newId('sm'), role: 'assistant', kind: 'narration', text: reply, createdAt: Date.now() });
+          story.messages.push({ id: newId('sm'), role: 'assistant', kind: 'narration', text: reply, createdAt: Date.now(), aiRequest: messages });
           await persistStory(story);
           if (seq !== requestSeq) return;
           busy = false; setBusy(false); updateClockDisplay();
+          maybeUpdateMemory(story).catch(err => console.error('AIME story memory auto update failed', err));
         } catch (err) {
           console.error('AIME story turn failed', err);
           if (seq !== requestSeq) return;
@@ -544,7 +856,7 @@
           const story = normalizeStory({
             id, roleId: editorRoleId, title: titleInput.value.trim() || ('与 ' + role.name + ' 的故事'), world: worldInput.value,
             timeMode: editorTimeMode, rate, virtualTime: Number.isFinite(parsedClock) ? parsedClock : nowMs,
-            virtualRealAt: nowMs, createdAt: nowMs, updatedAt: nowMs, messages: [],
+            virtualRealAt: nowMs, bgImage: editorBgImage, createdAt: nowMs, updatedAt: nowMs, messages: [],
           });
           try { await dbPut(story); stories.push(story); closeEditor(); navigate('story/' + id); }
           catch (err) { console.error(err); showToast('没存下，再试一次'); }
@@ -554,6 +866,7 @@
         existing.world = worldInput.value.trim();
         existing.timeMode = editorTimeMode;
         existing.rate = rate;
+        existing.bgImage = editorBgImage || '';
         if (editorTimeMode === 'virtual') {
           existing.virtualTime = Number.isFinite(parsedClock) ? parsedClock : storyNow(existing);
           existing.virtualRealAt = nowMs;
@@ -571,16 +884,98 @@
           showToast('这段剧情已删除');
         } catch (err) { console.error(err); showToast('没删掉，再试一次'); }
       });
+      $('#storyModeSwitch [data-mode="online"]').addEventListener('click', () => navigate('chat'));
+      memoryBtn.addEventListener('click', openMemoryPanel);
+      memoryBack.addEventListener('click', closeMemoryPanel);
+      memoryAddBtn.addEventListener('click', () => openMemoryEditor());
+      memoryTabs.addEventListener('click', e => {
+        const btn = e.target.closest('[data-memory-filter]'); if (!btn) return;
+        memoryFilter = btn.dataset.memoryFilter; renderMemoryPanel();
+      });
+      memoryList.addEventListener('click', async e => {
+        const btn = e.target.closest('[data-mem-action]'); if (!btn || !currentStory) return;
+        const item = currentStory.memory.items.find(i => i.id === btn.dataset.memId); if (!item) return;
+        if (btn.dataset.memAction === 'edit') { openMemoryEditor(item); return; }
+        if (btn.dataset.memAction === 'delete') {
+          if (!window.confirm('删除这条记忆？')) return;
+          currentStory.memory.items = currentStory.memory.items.filter(i => i.id !== item.id);
+        } else if (btn.dataset.memAction === 'pin') {
+          item.pinned = !item.pinned; item.updatedAt = Date.now();
+        } else return;
+        try { await persistStory(currentStory); renderMemoryPanel(); }
+        catch (err) { console.error(err); showToast('没存下，再试一次'); }
+      });
+      memorySummarizeBtn.addEventListener('click', () => { if (currentStory) summarizeStoryMemory(currentStory, { manual: true }); });
+      memoryEditorClose.addEventListener('click', closeMemoryEditor);
+      memoryEditorCancel.addEventListener('click', closeMemoryEditor);
+      memoryEditorMask.addEventListener('click', e => { if (e.target === memoryEditorMask) closeMemoryEditor(); });
+      memoryCats.addEventListener('click', e => {
+        const btn = e.target.closest('[data-memory-cat]'); if (!btn) return;
+        memoryEditingCat = btn.dataset.memoryCat; syncMemoryCategories();
+      });
+      memoryEditorForm.addEventListener('submit', async e => {
+        e.preventDefault(); if (!currentStory) return;
+        const text = memoryText.value.trim();
+        if (!text) { showToast('先写点内容'); memoryText.focus(); return; }
+        if (memoryEditingId) {
+          const item = currentStory.memory.items.find(i => i.id === memoryEditingId);
+          if (!item) return;
+          item.text = text.slice(0, 600); item.category = memoryEditingCat; item.pinned = memoryPinned.checked; item.updatedAt = Date.now();
+        } else {
+          currentStory.memory.items.push({ id: newId('mem'), category: memoryEditingCat, text: text.slice(0, 600), source: 'user', pinned: memoryPinned.checked, createdAt: Date.now(), updatedAt: Date.now() });
+        }
+        try { await persistStory(currentStory); closeMemoryEditor(); renderMemoryPanel(); }
+        catch (err) { console.error(err); showToast('没存下，再试一次'); }
+      });
+      aiSeeOpen.addEventListener('click', previewNextRequest);
+      aiSeeBack.addEventListener('click', closeStoryAiPreview);
+      AiSeeMaskClick();
+      function AiSeeMaskClick() { aiSeeMask.addEventListener('click', e => { if (e.target === aiSeeMask) closeStoryAiPreview(); }); }
+      bgBtn.addEventListener('click', () => { if (currentStory) bgFile.click(); });
+      bgFile.addEventListener('change', async () => {
+        const file = bgFile.files && bgFile.files[0]; bgFile.value = ''; if (!file || !currentStory) return;
+        try {
+          const data = await compressStoryImage(file, { maxSide: 1200 });
+          currentStory.bgImage = data; await persistStory(currentStory); applyStoryBackground(currentStory);
+          showToast('背景已换好');
+        } catch (err) { console.error('AIME story background failed', err); showToast('这张图片读不出来，换一张试试'); }
+      });
+      bgInput.addEventListener('change', async () => {
+        const file = bgInput.files && bgInput.files[0]; bgInput.value = ''; if (!file) return;
+        try { editorBgImage = await compressStoryImage(file, { maxSide: 1200 }); paintEditorBg(); }
+        catch (err) { console.error(err); showToast('这张图片读不出来，换一张试试'); }
+      });
+      bgClear.addEventListener('click', () => { editorBgImage = ''; paintEditorBg(); });
+      roleAvatarInput.addEventListener('change', async () => {
+        const file = roleAvatarInput.files && roleAvatarInput.files[0]; roleAvatarInput.value = ''; if (!file || !editingId) return;
+        const role = roleForEditor(); if (!role) return;
+        try {
+          const data = await compressStoryImage(file, { square: true, maxSide: 320 });
+          const raw = JSON.parse(localStorage.getItem('aime.characters.v1') || '[]');
+          const found = Array.isArray(raw) ? raw.find(c => c && c.id === role.id) : null;
+          if (!found) { showToast('这个角色找不到'); return; }
+          found.avatar = data; localStorage.setItem('aime.characters.v1', JSON.stringify(raw));
+          characters = loadCharacters(); paintEditorRoleProfile(); renderRoom();
+          showToast('头像已换好');
+        } catch (err) { console.error('AIME story avatar failed', err); showToast('这张头像读不出来，换一张试试'); }
+      });
+      editRoleBtn.addEventListener('click', () => {
+        const role = roleForEditor(); if (!role || !editingId) return;
+        closeEditor(); navigate('role/' + role.id);
+      });
       document.addEventListener('keydown', e => {
         if (e.key !== 'Escape' || !active) return;
-        if (editorMask.classList.contains('show')) { closeEditor(); }
+        if (aiSeeMask.classList.contains('show')) closeStoryAiPreview();
+        else if (memoryEditorMask.classList.contains('show')) closeMemoryEditor();
+        else if (editorMask.classList.contains('show')) closeEditor();
+        else if (memoryMask.classList.contains('show')) closeMemoryPanel();
       });
 
       return {
         get active() { return active; },
         enterList,
         enterRoom,
-        leave() { active = false; requestSeq++; busy = false; stopClock(); hideMasks(); setError(''); },
+        leave() { active = false; requestSeq++; memoryRequestSeq++; memoryBusy = false; busy = false; stopClock(); hideMasks(); setError(''); },
       };
     },
   };

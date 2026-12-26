@@ -155,7 +155,10 @@
     goBack(href.slice(2));
   });
   $('#homeExitBtn').addEventListener('click', exitSite);
-  $('#chatStoryOpen').addEventListener('click', () => navigate('story'));
+  $$('#chatModeSwitch [data-mode]').forEach(btn => btn.addEventListener('click', () => {
+    if (btn.dataset.mode === 'story') navigate('story');
+    else navigate('chat');
+  }));
 
   function leaveModules() {
     if (homeAPI?.active) homeAPI.leave();

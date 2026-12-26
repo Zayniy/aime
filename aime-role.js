@@ -200,11 +200,54 @@
       if (key && match[2].trim()) fields[key] = match[2].trim();
     }
     if (fields.name) name = fields.name;
-    if (!name) name = String(fileName || '').replace(/\.(txt|md|markdown|json)$/i, '').trim() || '导入的角色';
+    if (!name) {
+      const firstLine = (lines.find(line => line.trim()) || '').trim().replace(/^#+\s*/, '').slice(0, 30);
+      name = /^[^:：]{1,24}$/.test(firstLine) ? firstLine : (String(fileName || '').replace(/\.(txt|md|markdown|json|docx)$/i, '').trim() || '导入的角色');
+    }
     const original = lines.join('\n').trim();
     const data = { id: newId('char'), createdAt: Date.now(), name: name.slice(0, 30), original };
     ['englishName', 'age', 'identity', 'personality', 'height', 'zodiac', 'birthday'].forEach(key => { if (fields[key]) data[key] = fields[key].slice(0, key === 'personality' ? 60 : 40); });
     return normalizeCharacter(data);
+  }
+  function decodeRoleXml(value) {
+    return String(value).replace(/&(#x[0-9a-f]+|#\d+|lt|gt|amp|quot|apos);/gi, (match, code) => {
+      if (code[0] === '#') { const hex = code[1].toLowerCase() === 'x'; const point = parseInt(code.slice(hex ? 2 : 1), hex ? 16 : 10); try { return String.fromCodePoint(point); } catch (_) { return ''; } }
+      return { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" }[code.toLowerCase()] || match;
+    });
+  }
+  async function readRoleDocxText(file) {
+    const buffer = await file.arrayBuffer();
+    const bytes = new Uint8Array(buffer), dv = new DataView(buffer);
+    let eocd = -1;
+    for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 22 - 65535); i--) { if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; } }
+    if (eocd < 0) throw new Error('docx-invalid');
+    const count = dv.getUint16(eocd + 10, true); let offset = dv.getUint32(eocd + 16, true); const decoder = new TextDecoder('utf-8'); let target = null;
+    for (let i = 0; i < count; i++) {
+      if (offset + 46 > bytes.length || dv.getUint32(offset, true) !== 0x02014b50) throw new Error('docx-invalid');
+      const method = dv.getUint16(offset + 10, true), compSize = dv.getUint32(offset + 20, true), nameLen = dv.getUint16(offset + 28, true), extraLen = dv.getUint16(offset + 30, true), commentLen = dv.getUint16(offset + 32, true), localOffset = dv.getUint32(offset + 42, true);
+      const name = decoder.decode(bytes.subarray(offset + 46, offset + 46 + nameLen)).replace(/\\/g, '/');
+      if (name === 'word/document.xml') { target = { method, compSize, localOffset }; break; }
+      offset += 46 + nameLen + extraLen + commentLen;
+    }
+    if (!target) throw new Error('docx-invalid');
+    const local = target.localOffset; if (local + 30 > bytes.length || dv.getUint32(local, true) !== 0x04034b50) throw new Error('docx-invalid');
+    const nameLen = dv.getUint16(local + 26, true), extraLen = dv.getUint16(local + 28, true), start = local + 30 + nameLen + extraLen;
+    const raw = bytes.subarray(start, start + target.compSize); let xmlBytes;
+    if (target.method === 0) xmlBytes = raw;
+    else if (target.method === 8) {
+      if (typeof DecompressionStream === 'undefined') throw new Error('docx-unavailable');
+      xmlBytes = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+    } else throw new Error('docx-invalid');
+    const xml = decoder.decode(xmlBytes); let out = ''; const tokenRe = /<w:t\b[^>]*>([\s\S]*?)<\/w:t>|<w:tab\b[^>]*\/>|<w:br\b[^>]*\/>|<w:cr\b[^>]*\/>|<\/w:p>/g; let m;
+    while ((m = tokenRe.exec(xml))) {
+      if (m[0] === '</w:p>') out += '\n';
+      else if (m[0].startsWith('<w:t')) out += decodeRoleXml(m[1]);
+      else if (m[0].startsWith('<w:tab')) out += '\t';
+      else out += '\n';
+    }
+    out = out.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+    if (!out) throw new Error('docx-empty');
+    return out;
   }
   function localDateKey(date) {
     const pad = n => String(n).padStart(2, '0');
@@ -693,9 +736,17 @@
       importFile.addEventListener('change', async () => {
         const file = importFile.files && importFile.files[0]; importFile.value = '';
         if (!file) return;
-        if (file.size > 1024 * 1024) { showToast('文件太大了，请选 1 MB 以内的角色文件'); return; }
+        const isDocx = /\.docx$/i.test(file.name);
+        if (/\.doc$/i.test(file.name)) { showToast('旧版 .doc 读不了，另存为 .docx 或 .txt 再导入'); return; }
+        if (file.size > (isDocx ? 8 : 1) * 1024 * 1024) { showToast(isDocx ? 'Word 文件请选 8 MB 以内的' : '文件太大了，请选 1 MB 以内的角色文件'); return; }
         try {
-          const text = await file.text();
+          let text;
+          if (isDocx) {
+            try { text = await readRoleDocxText(file); }
+            catch (err) { console.error('AIME role docx import failed', err); showToast('Word 文件里没有读到正文，换一个 .docx 或 .txt 试试'); return; }
+          } else {
+            text = await file.text();
+          }
           let imported = [];
           if (/\.json$/i.test(file.name) || /json/i.test(file.type || '')) {
             const parsed = JSON.parse(text.replace(/^\uFEFF/, ''));
@@ -727,7 +778,7 @@
           showToast('已导入 ' + imported.length + ' 个角色');
         } catch (err) {
           console.error('AIME role import failed', err);
-          showToast('这个文件读不出来，支持 .json / .txt / .md');
+          showToast('这个文件读不出来，支持 .docx / .json / .txt / .md');
         }
       });
       editClose.addEventListener('click', closeEdit);
