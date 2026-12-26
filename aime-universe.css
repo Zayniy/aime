@@ -544,5 +544,4 @@
 .uv-board[data-template="seasalt"] .uv-slot { border-radius: 0; background-color: transparent; box-shadow: none; color: rgba(255, 248, 240, .78); font-size: 25px; }
 .uv-board[data-template="seasalt"] .uv-slot.is-round { border-radius: 50%; }
 .uv-board[data-template="seasalt"] .uv-slot.is-empty::before { content: "＋"; opacity: .82; transform: translateY(-1px); }
-.uv-board[data-template="seasalt"] .uv-slot.has-photo { background-size: cover; background-position: center; box-shadow: none; transform: scale(1.025); }
-.uv-board[data-template="seasalt"] .uv-slot.has-photo::after { display: none; }
+.uv-board[data-template="seasalt"] .uv-slot.has-photo { background-size: cover; background-position: center; box-shadow: 0 9px 22px rgba(75, 55, 40, .21), 0 0 0 1px rgba(255, 255, 255, .25); transform: scale(1.025); }
