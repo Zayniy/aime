@@ -6,10 +6,10 @@
 <meta name="theme-color" content="#FDFBF8">
 <meta name="robots" content="noindex, nofollow">
 <title>AIME</title>
-<link rel="stylesheet" href="./aime.css?v=20261225o">
-<link rel="stylesheet" href="./aime-story.css?v=20261225o">
-  <link rel="stylesheet" href="./aime-games.css?v=20261225o">
-  <link rel="stylesheet" href="./aime-universe.css?v=20261225o">
+<link rel="stylesheet" href="./aime.css?v=20261225p">
+<link rel="stylesheet" href="./aime-story.css?v=20261225p">
+  <link rel="stylesheet" href="./aime-games.css?v=20261225p">
+  <link rel="stylesheet" href="./aime-universe.css?v=20261225p">
 </head>
 <body data-route="splash">
 <div id="app">
@@ -912,6 +912,7 @@
               <button class="chat-file-btn" id="chatSettingsEditRole" type="button">编辑角色资料</button>
             </div>
           </div>
+          <button class="chat-to-story-btn" id="chatToStoryBtn" type="button">接着这段聊天写剧情 <span aria-hidden="true">→</span></button>
 
           <div id="chatSettingsGroupSection" hidden>
             <div class="chat-settings-label">群聊资料</div>
@@ -1074,7 +1075,10 @@
         <div class="story-list-scroll" id="storyListScroll">
           <header class="story-list-head">
             <h1>聊天</h1>
-            <button class="story-new-btn" id="storyNewOpen" type="button">＋ 新开剧情</button>
+            <div class="story-list-actions">
+              <button class="story-from-chat-btn" id="storyFromChatOpen" type="button">从线上接续</button>
+              <button class="story-new-btn" id="storyNewOpen" type="button">＋ 新开剧情</button>
+            </div>
           </header>
           <div class="aime-mode-switch" id="storyModeSwitch" data-mode="story" role="group" aria-label="聊天模式">
             <span class="aime-mode-thumb" aria-hidden="true"></span>
@@ -1114,7 +1118,7 @@
         <footer class="story-composer" id="storyComposer">
           <div class="story-composer-row">
             <button class="story-continue-btn" id="storyContinueBtn" type="button">继续</button>
-            <textarea id="storyInput" rows="1" maxlength="2000" placeholder="写下动作、对白，或想发生的事…" aria-label="写下你的行动或对白"></textarea>
+            <textarea id="storyInput" rows="1" maxlength="2000" aria-label="写下你的行动或对白"></textarea>
             <button class="story-send-btn" id="storySendBtn" type="button" aria-label="发送你的行动">➤</button>
           </div>
         </footer>
@@ -1155,6 +1159,7 @@
           <label class="story-btn-soft">选择图片<input id="storyBgInput" type="file" accept="image/*" hidden></label>
           <button class="story-btn-soft" id="storyBgClear" type="button">默认</button>
         </div>
+        <button class="story-to-chat-btn" id="storyToChatBtn" type="button" hidden>接回线上聊天</button>
 
         <div class="story-editor-actions">
           <button class="story-delete" id="storyDeleteBtn" type="button" hidden>删除这段剧情</button>
@@ -1213,6 +1218,14 @@
           <button class="story-primary-btn" id="storyMemoryEditorSave" type="submit">保存</button>
         </div>
       </form>
+    </section>
+
+    <section class="story-sheet-mask" id="storyChatPickerMask" aria-hidden="true">
+      <div class="story-sheet story-chat-picker" role="dialog" aria-modal="true" aria-labelledby="storyChatPickerTitle">
+        <button class="story-sheet-close" id="storyChatPickerClose" type="button" aria-label="收起接续列表">×</button>
+        <h2 id="storyChatPickerTitle">从线上聊天接续</h2>
+        <div class="story-chat-picker-list" id="storyChatPickerList"></div>
+      </div>
     </section>
 
     <section class="story-ai-mask" id="storyAiSeeMask" aria-hidden="true">
@@ -2204,18 +2217,18 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <noscript><p class="noscript">这个页面需要启用 JavaScript 才能显示。</p></noscript>
-<script src="./aime-chat.js?v=20261225o" defer></script>
-<script src="./aime-mood.js?v=20261225o" defer></script>
-  <script src="./aime-games.js?v=20261225o" defer></script>
-<script src="./aime-universe.js?v=20261225o" defer></script>
-<script src="./aime-role.js?v=20261225o" defer></script>
-<script src="./aime-crop.js?v=20261225o" defer></script>
-<script src="./aime-appearance.js?v=20261225o" defer></script>
-<script src="./aime-ai.js?v=20261225o" defer></script>
-<script src="./aime-story.js?v=20261225o" defer></script>
-<script src="./aime-invite.js?v=20261225o" defer></script>
-<script src="./aime-settings.js?v=20261225o" defer></script>
-<script src="./aime-page-bg.js?v=20261225o" defer></script>
-<script src="./aime.js?v=20261225o" defer></script>
+<script src="./aime-chat.js?v=20261225p" defer></script>
+<script src="./aime-mood.js?v=20261225p" defer></script>
+  <script src="./aime-games.js?v=20261225p" defer></script>
+<script src="./aime-universe.js?v=20261225p" defer></script>
+<script src="./aime-role.js?v=20261225p" defer></script>
+<script src="./aime-crop.js?v=20261225p" defer></script>
+<script src="./aime-appearance.js?v=20261225p" defer></script>
+<script src="./aime-ai.js?v=20261225p" defer></script>
+<script src="./aime-story.js?v=20261225p" defer></script>
+<script src="./aime-invite.js?v=20261225p" defer></script>
+<script src="./aime-settings.js?v=20261225p" defer></script>
+<script src="./aime-page-bg.js?v=20261225p" defer></script>
+<script src="./aime.js?v=20261225p" defer></script>
 </body>
 </html>

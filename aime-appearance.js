@@ -242,7 +242,7 @@
     setScreenBackground(settingsView, resolveBg(model, 'settings'));
     if (settingsView) settingsView.classList.toggle('has-bg-image', !!resolveBg(model, 'settings').image);
     // Generic inner pages share the room light; moments and the role pages own their backgrounds.
-    ['view-chat', 'view-letter', 'view-mood', 'view-character', 'view-zayniy',
+    ['view-chat', 'view-story', 'view-letter', 'view-mood', 'view-character', 'view-zayniy',
       'view-zayniy-settings', 'view-skeleton'].forEach(id => {
       const el = document.getElementById(id);
       if (!el) return;

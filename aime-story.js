@@ -254,6 +254,50 @@
     ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
     return canvas.toDataURL(options.square ? 'image/jpeg' : 'image/jpeg', options.square ? .88 : .82);
   }
+  function openChatArchiveDb() {
+    return new Promise((resolve, reject) => {
+      let req;
+      try { req = indexedDB.open('aime-chat'); } catch (err) { reject(err); return; }
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains('conversations')) {
+          const store = db.createObjectStore('conversations', { keyPath: 'id' }); store.createIndex('updatedAt', 'updatedAt');
+        }
+        if (!db.objectStoreNames.contains('messages')) {
+          const store = db.createObjectStore('messages', { keyPath: 'id' }); store.createIndex('conversationId', 'conversationId'); store.createIndex('createdAt', 'createdAt');
+        }
+        if (!db.objectStoreNames.contains('stickers')) db.createObjectStore('stickers', { keyPath: 'id' });
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error || new Error('chat-db-open'));
+    });
+  }
+  async function readChatArchive() {
+    const db = await openChatArchiveDb();
+    try {
+      const data = await new Promise((resolve, reject) => {
+        const tx = db.transaction(['conversations', 'messages'], 'readonly');
+        const cr = tx.objectStore('conversations').getAll(), mr = tx.objectStore('messages').getAll();
+        tx.oncomplete = () => resolve({ conversations: cr.result || [], messages: mr.result || [] });
+        tx.onerror = () => reject(tx.error || new Error('chat-archive-read'));
+        tx.onabort = () => reject(tx.error || new Error('chat-archive-read'));
+      });
+      const byConv = new Map();
+      data.messages.forEach(msg => { const list = byConv.get(msg.conversationId) || []; list.push(msg); byConv.set(msg.conversationId, list); });
+      return data.conversations.map(conv => ({ ...conv, messages: (byConv.get(conv.id) || []).sort((a, b) => (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0)) }));
+    } finally { db.close(); }
+  }
+  async function writeChatArchive(conversation, message) {
+    const db = await openChatArchiveDb();
+    try {
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(['conversations', 'messages'], 'readwrite');
+        tx.objectStore('conversations').put(conversation);
+        tx.objectStore('messages').put(message);
+        tx.oncomplete = resolve; tx.onerror = () => reject(tx.error || new Error('chat-archive-write')); tx.onabort = () => reject(tx.error || new Error('chat-archive-write'));
+      });
+    } finally { db.close(); }
+  }
 
   window.AIMEStory = {
     create(ctx) {
@@ -321,6 +365,11 @@
       const memoryText = $('#storyMemoryText');
       const memoryPinned = $('#storyMemoryPinned');
       const memoryCats = $('#storyMemoryCategoryChoices');
+      const fromChatOpen = $('#storyFromChatOpen');
+      const chatPickerMask = $('#storyChatPickerMask');
+      const chatPickerClose = $('#storyChatPickerClose');
+      const chatPickerList = $('#storyChatPickerList');
+      const toChatBtn = $('#storyToChatBtn');
 
       let active = false;
       let mode = 'list';
@@ -340,6 +389,7 @@
       let memoryEditingCat = 'other';
       let memoryBusy = false;
       let memoryRequestSeq = 0;
+      let chatLinkBusy = false;
 
       function stopClock() { if (clockTimer) { clearInterval(clockTimer); clockTimer = null; } }
       function scrollToBottom() { requestAnimationFrame(() => { scroll.scrollTop = scroll.scrollHeight; }); }
@@ -353,7 +403,7 @@
         editingId = null;
       }
       function hideMasks() {
-        [editorMask, memoryMask, memoryEditorMask, aiSeeMask].forEach(mask => {
+        [editorMask, memoryMask, memoryEditorMask, aiSeeMask, chatPickerMask].forEach(mask => {
           if (!mask) return;
           mask.classList.remove('show');
           mask.setAttribute('aria-hidden', 'true');
@@ -445,6 +495,7 @@
         editorTitle.textContent = existing ? '剧情设置' : '新开剧情';
         $('#storyEditorSubmit').textContent = existing ? '保存设置' : '开始故事';
         aiSeeOpen.hidden = !existing;
+        toChatBtn.hidden = !existing;
         deleteBtn.hidden = !existing;
         roleSection.hidden = !!existing;
         if (existing) {
@@ -738,6 +789,94 @@
         openStoryAiPreview(messages, '下一次发送');
       }
 
+      /* online chat <-> offline story handoff */
+      async function openChatPicker() {
+        if (chatLinkBusy) return;
+        chatLinkBusy = true;
+        try {
+          const all = await readChatArchive();
+          const dms = all.filter(conv => conv.kind === 'dm' && Array.isArray(conv.charIds) && conv.charIds.length === 1)
+            .sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0)).slice(0, 40);
+          chatPickerList.textContent = '';
+          if (!dms.length) { showToast('还没有单聊可以接续'); return; }
+          dms.forEach(conv => {
+            const role = characters.find(c => c.id === conv.charIds[0]) || null;
+            const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'story-chat-pick'; btn.dataset.convId = conv.id;
+            const av = document.createElement('span'); av.className = 'story-card-avatar'; av.setAttribute('aria-hidden', 'true');
+            paintAvatar(av, role ? role.name : '聊', role ? role.avatar || '' : '', role ? role.id : conv.id);
+            const main = document.createElement('span'); main.className = 'story-chat-pick-main';
+            const strong = document.createElement('strong'); strong.textContent = conv.title && conv.title.trim() ? conv.title.trim() : (role ? '与 ' + role.name + ' 的聊天' : '线上聊天');
+            const small = document.createElement('small'); small.textContent = conv.lastPreview || (role ? role.name : '还没有消息');
+            main.append(strong, small);
+            const arrow = document.createElement('span'); arrow.className = 'story-chat-pick-arrow'; arrow.textContent = '›'; arrow.setAttribute('aria-hidden', 'true');
+            btn.append(av, main, arrow);
+            btn.addEventListener('click', () => { chatPickerMask.classList.remove('show'); chatPickerMask.setAttribute('aria-hidden', 'true'); adoptChatConversation(conv.id); });
+            chatPickerList.append(btn);
+          });
+          chatPickerMask.classList.add('show'); chatPickerMask.setAttribute('aria-hidden', 'false');
+        } catch (err) {
+          console.error('AIME story chat picker failed', err); showToast('线上聊天读取失败，稍后再试');
+        } finally { chatLinkBusy = false; }
+      }
+      async function adoptChatConversation(convId) {
+        if (chatLinkBusy) return;
+        chatLinkBusy = true;
+        try {
+          const all = await readChatArchive();
+          const conv = all.find(x => x.id === convId);
+          if (!conv || conv.kind !== 'dm' || !Array.isArray(conv.charIds) || conv.charIds.length !== 1) { showToast('这段线上聊天找不到'); return; }
+          const role = characters.find(c => c.id === conv.charIds[0]) || null;
+          if (!role) { showToast('这个角色已经不在角色库'); return; }
+          const rows = (conv.messages || []).filter(m => m && m.sender !== 'system' && m.type !== 'system' && typeof m.text === 'string' && m.text.trim())
+            .slice(-18).map(m => {
+              const text = m.text.replace(/\s+/g, ' ').trim().slice(0, 320);
+              return (m.sender === 'me' ? '我' : role.name) + '：' + text;
+            });
+          let summary = rows.length ? '前情来自线上聊天：\n' + rows.join('\n') : '';
+          if (summary.length > 1800) summary = summary.slice(-1800);
+          const now = Date.now(); const id = newId('story');
+          const baseTitle = (conv.title || '').replace(/^接续\s*·\s*/, '').trim();
+          const story = normalizeStory({
+            id, roleId: role.id, title: baseTitle ? '接续 · ' + baseTitle : ('接着' + role.name + '的聊天'),
+            world: '', timeMode: 'realtime', rate: 1, virtualTime: now, virtualRealAt: now,
+            createdAt: now, updatedAt: now, messages: [], memory: { summary, items: [], coveredCount: 0, updatedAt: now },
+          });
+          await dbPut(story); stories.push(story);
+          showToast('已从线上聊天接续');
+          navigate('story/' + id);
+        } catch (err) {
+          console.error('AIME story adopt chat failed', err); showToast('接续失败，再试一次');
+        } finally { chatLinkBusy = false; }
+      }
+      async function handoffStoryToChat(story) {
+        if (!story || chatLinkBusy) return;
+        const role = characters.find(c => c.id === story.roleId) || null;
+        if (!role) { showToast('这个角色已经不在角色库'); return; }
+        chatLinkBusy = true;
+        try {
+          const now = Date.now(); const convId = newId('conv'); const mem = story.memory || normalizeMemory();
+          const blocks = ['你刚从一段线下互动剧情回到线上聊天。请记得下面已经发生的事，并以「' + role.name + '」的身份自然接着聊天。'];
+          if (story.title) blocks.push('【故事】' + story.title);
+          if (story.world) blocks.push('【故事背景】' + story.world);
+          if (mem.summary) blocks.push('【前情摘要】\n' + mem.summary);
+          if (mem.items.length) blocks.push('【长期记忆】\n' + mem.items.map(i => '- ' + (MEMORY_LABELS[i.category] || '其他') + '：' + i.text).join('\n'));
+          const last = [...story.messages].reverse().find(m => m.role === 'assistant');
+          if (last) blocks.push('【最近一段剧情】\n' + last.text.slice(0, 900));
+          const display = (mem.summary || (last ? last.text : '') || '这段剧情还没有开始。').replace(/\s+/g, ' ').trim().slice(0, 460);
+          const appearance = { bg: '', bgOpacity: 100, meColor: '#D7EDFF', otherColor: '#FFF2D9', shape: 'round', bubbleStyle: 'round', bubbleLayout: 'long', bubbleCss: '', bubbleCssName: '' };
+          const conversation = {
+            id: convId, kind: 'dm', title: story.title || ('与 ' + role.name + ' 的聊天'), subtitle: '从线下剧情接回', charIds: [role.id], avatar: '',
+            createdAt: now, updatedAt: now, lastPreview: '从线下剧情接回', lastSender: 'system', appearance, replyMode: 'manual',
+            aiSetting: blocks.join('\n\n').slice(0, 6000), aiIncludeHistory: true, aiUseRole: true,
+          };
+          const message = { id: newId('msg'), conversationId: convId, sender: 'system', type: 'system', text: '从线下剧情接回：' + display, charId: '', senderName: '', senderAvatar: '', createdAt: now };
+          await writeChatArchive(conversation, message);
+          closeEditor(); showToast('已接回线上聊天'); navigate('chat/' + convId);
+        } catch (err) {
+          console.error('AIME story handoff to chat failed', err); showToast('没接回成功，再试一次');
+        } finally { chatLinkBusy = false; }
+      }
+
       async function runTurn(kind, actionText = '') {
         if (!currentStory || busy) return;
         const text = String(actionText || '').trim();
@@ -802,6 +941,9 @@
         listPane.hidden = false; room.hidden = true;
         renderStoryList(); listScroll.scrollTop = 0;
         document.title = 'AIME · 剧情';
+        let pendingChatId = '';
+        try { pendingChatId = sessionStorage.getItem('aime.story.fromChat') || ''; if (pendingChatId) sessionStorage.removeItem('aime.story.fromChat'); } catch (_) {}
+        if (pendingChatId) adoptChatConversation(pendingChatId);
       }
       async function enterRoom(id) {
         active = true; mode = 'room'; requestSeq++; busy = false; hideMasks(); stopClock();
@@ -821,6 +963,10 @@
       $('#storyListBack').addEventListener('click', () => goBack('chat'));
       $('#storyNewOpen').addEventListener('click', () => openEditor());
       $('#storyEmptyNewBtn').addEventListener('click', () => openEditor());
+      fromChatOpen.addEventListener('click', openChatPicker);
+      chatPickerClose.addEventListener('click', () => { chatPickerMask.classList.remove('show'); chatPickerMask.setAttribute('aria-hidden', 'true'); });
+      chatPickerMask.addEventListener('click', e => { if (e.target === chatPickerMask) { chatPickerMask.classList.remove('show'); chatPickerMask.setAttribute('aria-hidden', 'true'); } });
+      toChatBtn.addEventListener('click', () => { if (currentStory) handoffStoryToChat(currentStory); });
       $('#storyRoomBack').addEventListener('click', () => goBack('story'));
       $('#storyRoomMenu').addEventListener('click', () => { if (currentStory) openEditor(currentStory.id); });
       $('#storyEditorClose').addEventListener('click', closeEditor);
@@ -966,6 +1112,7 @@
       document.addEventListener('keydown', e => {
         if (e.key !== 'Escape' || !active) return;
         if (aiSeeMask.classList.contains('show')) closeStoryAiPreview();
+        else if (chatPickerMask.classList.contains('show')) { chatPickerMask.classList.remove('show'); chatPickerMask.setAttribute('aria-hidden', 'true'); }
         else if (memoryEditorMask.classList.contains('show')) closeMemoryEditor();
         else if (editorMask.classList.contains('show')) closeEditor();
         else if (memoryMask.classList.contains('show')) closeMemoryPanel();

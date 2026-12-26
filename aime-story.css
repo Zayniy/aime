@@ -41,7 +41,7 @@
   height: 100vh;
   height: 100dvh;
   overflow: hidden;
-  background: #fbf7ef;
+  background: transparent;
 }
 .story-list-pane { position: relative; flex: 1; min-height: 0; overflow: hidden; }
 .story-list-scroll {
@@ -442,7 +442,10 @@
 .story-head-tool:active { background: var(--glass-base); }
 .story-clock-bar { padding: 7px 18px; font-size: 11px; }
 .story-clock-date { font-size: 12.5px; }
-.story-room[data-bg="custom"]::before { opacity: .70; }
+.story-room[data-bg="custom"]::before { display: none; }
+.story-virtual-fields { align-items: stretch; }
+.story-virtual-fields label { justify-content: flex-end; }
+.story-virtual-fields label input { display: block; height: 44px; min-height: 44px; line-height: normal; }
 .story-role-profile {
   display: flex;
   align-items: center;
@@ -552,3 +555,61 @@
   .story-room-title-wrap { gap: 6px; }
   .story-room-head { gap: 5px; }
 }
+.chat-to-story-btn {
+  display: block;
+  width: 100%;
+  margin: 10px 0 2px;
+  padding: 10px 14px;
+  border: 1px solid var(--accent-line);
+  border-radius: 16px;
+  background: var(--accent-wash);
+  color: var(--accent-deep);
+  text-align: left;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.chat-to-story-btn[hidden] { display: none !important; }
+.story-list-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
+.story-from-chat-btn {
+  min-height: 38px;
+  padding: 7px 12px;
+  border: 1px solid var(--ink-line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--glass-base) 70%, transparent);
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.story-to-chat-btn {
+  display: block;
+  width: 100%;
+  margin-top: 14px;
+  padding: 10px 14px;
+  border: 1px solid var(--accent-line);
+  border-radius: 14px;
+  background: var(--accent-wash);
+  color: var(--accent-deep);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.story-to-chat-btn[hidden] { display: none !important; }
+.story-chat-picker-list { display: flex; flex-direction: column; gap: 8px; max-height: 55vh; margin-top: 12px; overflow-y: auto; }
+.story-chat-pick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--ink-line);
+  border-radius: 15px;
+  background: var(--glass-base);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.story-chat-pick-main { flex: 1; min-width: 0; }
+.story-chat-pick strong { display: block; color: var(--ink); font-size: 12.5px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.story-chat-pick small { display: block; margin-top: 3px; color: var(--ink-faint); font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.story-chat-pick-arrow { flex: none; color: var(--ink-faint); font-size: 18px; }

@@ -1581,6 +1581,7 @@
         const isGroup = currentConv.kind === 'group';
         settingsRoleSection.hidden = isGroup;
         settingsGroupSection.hidden = !isGroup;
+        const toStory = $('#chatToStoryBtn'); if (toStory) toStory.hidden = isGroup;
         settingsTitleLabel.textContent = isGroup ? '群名' : '备注角色名';
         settingsGroupTitle.placeholder = isGroup ? '给群聊起个名字' : '留空就显示角色名';
         settingsGroupTitle.value = settingsDraft.groupTitle;
@@ -1717,7 +1718,13 @@
           catch (err) { showToast(imageError(err)); }
         });
         settingsGroupAvatarClear.addEventListener('click', () => { if (settingsDraft) { settingsDraft.groupAvatar = ''; paintSettingsGroupPreview(); } });
-        settingsEditRole.addEventListener('click', () => { if (currentConv && currentConv.kind === 'dm') openRoleEditor(currentConv.charIds[0], null); });
+      settingsEditRole.addEventListener('click', () => { if (currentConv && currentConv.kind === 'dm') openRoleEditor(currentConv.charIds[0], null); });
+      $('#chatToStoryBtn').addEventListener('click', () => {
+        if (!currentConv) return;
+        if (currentConv.kind !== 'dm' || currentConv.charIds.length !== 1) { showToast('目前只有单聊可以接进剧情'); return; }
+        try { sessionStorage.setItem('aime.story.fromChat', currentConv.id); } catch (_) {}
+        closeSettings(); navigate('story');
+      });
         settingsForm.addEventListener('submit', async (e) => {
           e.preventDefault();
           if (!settingsDraft || !currentConv) return;
