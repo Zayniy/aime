@@ -4041,3 +4041,8 @@ html.invite-locked #app { display: none !important; }
 .chat-list-head h1 { white-space: nowrap; flex: none; }
 .chat-list-head-actions { min-width: 0; flex-wrap: wrap; justify-content: flex-end; }
 .chat-list-head { flex-wrap: wrap; }
+.mp-modal-replies { margin: 10px 0 4px; display: flex; flex-direction: column; gap: 7px; }
+.mp-modal-replies[hidden] { display: none !important; }
+.mp-modal-reply { padding: 9px 11px; border-left: 2px solid var(--accent, #8fa594); border-radius: 0 10px 10px 0; background: rgba(255,255,255,.45); }
+.mp-modal-reply strong { display: block; font-size: 11px; color: var(--ink-soft, #75695c); font-weight: 500; }
+.mp-modal-reply p { margin: 4px 0 0; color: var(--ink, #40382f); font-size: 12.5px; line-height: 1.8; white-space: pre-wrap; }

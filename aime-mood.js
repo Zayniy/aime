@@ -173,6 +173,7 @@ const S = '#4A4038';
         image: typeof rec.image === 'string' ? rec.image : '',
         note: typeof rec.note === 'string' ? rec.note : '',
         bg: validHex(rec.bg) ? rec.bg : '',
+        replies: Array.isArray(rec.replies) ? rec.replies.filter(r => r && typeof r.content === 'string').map(r => ({ content: r.content, createdAt: Number(r.createdAt) || Date.now(), roleName: r.roleName || '' })) : [],
       };
     });
     return out;
@@ -213,6 +214,8 @@ const S = '#4A4038';
       const modalDate = $('#moodModalDate');
       const modalMoodName = $('#moodModalMoodName');
       const modalNote = $('#moodModalNote');
+      const modalReplies = $('#moodModalReplies');
+      const modalSend = $('#moodModalSend');
       const api = { active: false, enter() {}, leave() {} };
 
       let active = false;
@@ -351,7 +354,13 @@ const S = '#4A4038';
         });
       }
 
+      function renderMoodReplies(key) {
+        const rec = records[key]; const list = rec && Array.isArray(rec.replies) ? rec.replies : [];
+        modalReplies.textContent = ''; modalReplies.hidden = list.length === 0;
+        list.forEach(r => { const box = document.createElement('div'); box.className = 'mp-modal-reply'; const who = document.createElement('strong'); who.textContent = (r.roleName || 'TA') + ' 的回应'; const p = document.createElement('p'); p.textContent = r.content || ''; box.append(who, p); modalReplies.append(box); });
+      }
       function openDetailModal(key, y, m, d, rec) {
+        detailModal.dataset.moodKey = key;
         const mood = MOOD_MAP[rec.mood] || MOODS[0];
         paintPhotoBg(modalPhoto, rec.bg || mood.photoBg);
         modalPhoto.textContent = '';
@@ -368,6 +377,7 @@ const S = '#4A4038';
         const text = rec.note || '';
         modalNote.textContent = text || '这一天只留下了心情。';
         modalNote.classList.toggle('is-empty', !text);
+        renderMoodReplies(key);
         detailModal.classList.add('show'); detailModal.setAttribute('aria-hidden', 'false');
         modalOpen = true;
       }
@@ -457,6 +467,8 @@ const S = '#4A4038';
         openDetailModal(selectedKey, y, m - 1, d, { mood: editing.mood, image: editing.image, note: noteTextarea.value.trim(), bg: editing.bg });
       });
       $('#moodModalCloseBtn').addEventListener('click', closeDetailModal);
+      modalSend.addEventListener('click', () => { const key = detailModal.dataset.moodKey; const rec = records[key]; if (!key || !rec || !window.AIMEInbox) return; window.AIMEInbox.openComposer('mood', rec.note || '这一天只留下了心情。', { sourceKind: 'mood', sourceId: key }); });
+      window.addEventListener('aime:inbox-reply', e => { const d = e.detail || {}; if (d.sourceKind !== 'mood') return; const rec = records[d.sourceId]; if (!rec) return; rec.replies = Array.isArray(rec.replies) ? rec.replies : []; rec.replies.push({ content: d.reply || '', createdAt: Date.now(), roleName: d.roleName || '' }); saveRecords(); if (detailModal.classList.contains('show') && detailModal.dataset.moodKey === d.sourceId) renderMoodReplies(d.sourceId); });
       detailModal.addEventListener('click', e => { if (e.target === detailModal) closeDetailModal(); });
       $('#moodModalEditBtn').addEventListener('click', () => {
         closeDetailModal();
