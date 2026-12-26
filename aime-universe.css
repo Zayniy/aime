@@ -541,8 +541,8 @@
 .uv-board[data-template="seasalt"] { background-color: #C6F6FF; background-image: url("./aime-board-seasalt.webp"); background-size: cover; background-position: center; background-repeat: no-repeat; border-radius: 5px; box-shadow: 0 22px 48px rgba(63, 78, 83, .2), 0 1px 0 rgba(255,255,255,.7) inset; }
 .uv-template-board[data-template="seasalt"] { width: 90px; }
 .uv-template-grid .uv-template-card:last-child:nth-child(odd) { grid-column: auto; justify-self: stretch; }
-.uv-board[data-template="seasalt"] .uv-slot { border-radius: 0; background-color: transparent; box-shadow: none; color: transparent; font-size: 0; }
+.uv-board[data-template="seasalt"] .uv-slot { border-radius: 0; background-color: transparent; box-shadow: none; color: rgba(255, 248, 240, .78); font-size: 25px; }
 .uv-board[data-template="seasalt"] .uv-slot.is-round { border-radius: 50%; }
-.uv-board[data-template="seasalt"] .uv-slot.is-empty::before { content: none; }
-.uv-board[data-template="seasalt"] .uv-slot.has-photo { background-size: cover; background-position: center; box-shadow: none; }
+.uv-board[data-template="seasalt"] .uv-slot.is-empty::before { content: "＋"; opacity: .82; transform: translateY(-1px); }
+.uv-board[data-template="seasalt"] .uv-slot.has-photo { background-size: cover; background-position: center; box-shadow: none; transform: scale(1.025); }
 .uv-board[data-template="seasalt"] .uv-slot.has-photo::after { display: none; }
