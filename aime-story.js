@@ -174,6 +174,10 @@
       linkedChatId: typeof s.linkedChatId === 'string' ? s.linkedChatId : '',
       minChars,
       maxChars,
+      aiChatProfileId: typeof s.aiChatProfileId === 'string' ? s.aiChatProfileId : '',
+      aiStoryProfileId: typeof s.aiStoryProfileId === 'string' ? s.aiStoryProfileId : '',
+      aiMemoryProfileId: typeof s.aiMemoryProfileId === 'string' ? s.aiMemoryProfileId : '',
+      memoryAuto: s.memoryAuto !== false,
       memory: normalizeMemory(s.memory),
       createdAt: Number(s.createdAt) || now,
       updatedAt: Number(s.updatedAt) || now,
@@ -353,6 +357,10 @@
       const worldInput = $('#storyWorldInput');
       const minCharsInput = $('#storyMinChars');
       const maxCharsInput = $('#storyMaxChars');
+      const chatProfileSelect = $('#storyChatProfile');
+      const storyProfileSelect = $('#storyStoryProfile');
+      const memoryProfileSelect = $('#storyMemoryProfile');
+      const memoryAutoInput = $('#storyMemoryAuto');
       const timeButtons = $$('[data-story-time]', editorMask);
       const virtualFields = $('#storyVirtualFields');
       const rateInput = $('#storyRateInput');
@@ -480,6 +488,15 @@
       function paintEditorBg() {
         bgPreview.style.backgroundImage = editorBgImage ? 'url("' + editorBgImage + '")' : '';
       }
+      function renderStoryProfileOptions(selected) {
+        const profiles = window.AIMEAI && window.AIMEAI.listProfiles ? window.AIMEAI.listProfiles() : [];
+        [chatProfileSelect, storyProfileSelect, memoryProfileSelect].forEach((select, idx) => {
+          select.textContent = '';
+          const auto = document.createElement('option'); auto.value = ''; auto.textContent = '跟随默认'; select.append(auto);
+          profiles.forEach(p => { const o = document.createElement('option'); o.value = p.id; o.textContent = p.name + ' · ' + (p.model || '未填模型'); select.append(o); });
+          select.value = (selected && selected[idx]) || '';
+        });
+      }
       function roleForEditor() {
         return characters.find(c => c.id === editorRoleId) || null;
       }
@@ -532,6 +549,8 @@
           worldInput.value = existing.world || '';
           minCharsInput.value = String(existing.minChars || 500);
           maxCharsInput.value = String(existing.maxChars || 1200);
+          renderStoryProfileOptions([existing.aiChatProfileId, existing.aiStoryProfileId, existing.aiMemoryProfileId]);
+          memoryAutoInput.checked = existing.memoryAuto !== false;
           editorTimeMode = existing.timeMode === 'virtual' ? 'virtual' : 'realtime';
           rateInput.value = String(existing.rate || 1);
           clockInput.value = localInputValue(storyNow(existing));
@@ -542,6 +561,8 @@
           worldInput.value = '';
           minCharsInput.value = '500';
           maxCharsInput.value = '1200';
+          renderStoryProfileOptions([]);
+          memoryAutoInput.checked = true;
           editorTimeMode = 'realtime';
           rateInput.value = '24';
           clockInput.value = localInputValue(Date.now());
@@ -748,7 +769,7 @@
         memoryBusy = true;
         if (memoryMask.classList.contains('show')) renderMemoryPanel();
         try {
-          const raw = await window.AIMEAI.requestReply({ messages: [{ role: 'system', content: prompt }], scene: 'memory', temperature: .2, maxTokens: 900 });
+          const raw = await window.AIMEAI.requestReply({ messages: [{ role: 'system', content: prompt }], scene: 'memory', profileId: story.aiMemoryProfileId || undefined, temperature: .2, maxTokens: 900 });
           if (seq !== memoryRequestSeq) return;
           const clean = String(raw || '').replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim();
           const from = clean.indexOf('{'), to = clean.lastIndexOf('}');
@@ -790,6 +811,7 @@
       }
       async function maybeUpdateMemory(story) {
         if (memoryBusy || !story || !story.memory) return;
+        if (story.memoryAuto === false) return;
         const covered = Math.min(story.memory.coveredCount || 0, story.messages.length);
         const pending = story.messages.slice(covered);
         let chatPending = [];
@@ -974,7 +996,7 @@
             } catch (err) { console.error('AIME story linked chat read failed', err); }
           }
           const messages = storyRequestMessages(story, kind, onlineBlock);
-          const raw = await window.AIMEAI.requestReply({ messages, scene: 'story', temperature: 0.94, maxTokens: 1400 });
+          const raw = await window.AIMEAI.requestReply({ messages, scene: 'story', profileId: story.aiStoryProfileId || undefined, temperature: 0.94, maxTokens: 1400 });
           if (seq !== requestSeq) return;
           if (!active || !currentStory || currentStory.id !== sid) return;
           const reply = String(raw || '').trim();
@@ -1075,7 +1097,8 @@
           const id = newId('story');
           const story = normalizeStory({
             id, roleId: editorRoleId, title: titleInput.value.trim() || ('与 ' + role.name + ' 的故事'), world: worldInput.value,
-            timeMode: editorTimeMode, rate, minChars, maxChars, virtualTime: Number.isFinite(parsedClock) ? parsedClock : nowMs,
+            timeMode: editorTimeMode, rate, minChars, maxChars, aiChatProfileId: chatProfileSelect.value, aiStoryProfileId: storyProfileSelect.value, aiMemoryProfileId: memoryProfileSelect.value, memoryAuto: memoryAutoInput.checked,
+            virtualTime: Number.isFinite(parsedClock) ? parsedClock : nowMs,
             virtualRealAt: nowMs, bgImage: editorBgImage, createdAt: nowMs, updatedAt: nowMs, messages: [],
           });
           try { await dbPut(story); stories.push(story); closeEditor(); navigate('story/' + id); }
@@ -1087,6 +1110,7 @@
         existing.timeMode = editorTimeMode;
         existing.rate = rate;
         existing.minChars = minChars; existing.maxChars = maxChars;
+        existing.aiChatProfileId = chatProfileSelect.value; existing.aiStoryProfileId = storyProfileSelect.value; existing.aiMemoryProfileId = memoryProfileSelect.value; existing.memoryAuto = memoryAutoInput.checked;
         existing.bgImage = editorBgImage || '';
         if (editorTimeMode === 'virtual') {
           existing.virtualTime = Number.isFinite(parsedClock) ? parsedClock : storyNow(existing);

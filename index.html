@@ -6,10 +6,10 @@
 <meta name="theme-color" content="#FDFBF8">
 <meta name="robots" content="noindex, nofollow">
 <title>AIME</title>
-<link rel="stylesheet" href="./aime.css?v=20261225v">
-<link rel="stylesheet" href="./aime-story.css?v=20261225v">
-  <link rel="stylesheet" href="./aime-games.css?v=20261225v">
-  <link rel="stylesheet" href="./aime-universe.css?v=20261225v">
+<link rel="stylesheet" href="./aime.css?v=20261225w">
+<link rel="stylesheet" href="./aime-story.css?v=20261225w">
+  <link rel="stylesheet" href="./aime-games.css?v=20261225w">
+  <link rel="stylesheet" href="./aime-universe.css?v=20261225w">
 </head>
 <body data-route="splash">
 <div id="app">
@@ -1174,6 +1174,13 @@
           <input id="storyMaxChars" type="number" min="100" max="3000" step="50" value="1200" inputmode="numeric" aria-label="最多字数">
           <span>字</span>
         </div>
+        <div class="story-field-label" style="margin-top:13px">这条线路用的 AI</div>
+        <div class="story-line-ai-grid">
+          <label>线上聊天<select id="storyChatProfile"></select></label>
+          <label>线下剧情<select id="storyStoryProfile"></select></label>
+          <label>记忆整理<select id="storyMemoryProfile"></select></label>
+        </div>
+        <label class="story-check-line"><input id="storyMemoryAuto" type="checkbox" checked><span>达到阈值时自动整理记忆</span></label>
 
         <div class="story-field-label" style="margin-top:13px">时间怎么走</div>
         <div class="story-segment" role="group" aria-label="剧情时间模式">
@@ -2248,18 +2255,18 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <noscript><p class="noscript">这个页面需要启用 JavaScript 才能显示。</p></noscript>
-<script src="./aime-chat.js?v=20261225v" defer></script>
-<script src="./aime-mood.js?v=20261225v" defer></script>
-  <script src="./aime-games.js?v=20261225v" defer></script>
-<script src="./aime-universe.js?v=20261225v" defer></script>
-<script src="./aime-role.js?v=20261225v" defer></script>
-<script src="./aime-crop.js?v=20261225v" defer></script>
-<script src="./aime-appearance.js?v=20261225v" defer></script>
-<script src="./aime-ai.js?v=20261225v" defer></script>
-<script src="./aime-story.js?v=20261225v" defer></script>
-<script src="./aime-invite.js?v=20261225v" defer></script>
-<script src="./aime-settings.js?v=20261225v" defer></script>
-<script src="./aime-page-bg.js?v=20261225v" defer></script>
-<script src="./aime.js?v=20261225v" defer></script>
+<script src="./aime-chat.js?v=20261225w" defer></script>
+<script src="./aime-mood.js?v=20261225w" defer></script>
+  <script src="./aime-games.js?v=20261225w" defer></script>
+<script src="./aime-universe.js?v=20261225w" defer></script>
+<script src="./aime-role.js?v=20261225w" defer></script>
+<script src="./aime-crop.js?v=20261225w" defer></script>
+<script src="./aime-appearance.js?v=20261225w" defer></script>
+<script src="./aime-ai.js?v=20261225w" defer></script>
+<script src="./aime-story.js?v=20261225w" defer></script>
+<script src="./aime-invite.js?v=20261225w" defer></script>
+<script src="./aime-settings.js?v=20261225w" defer></script>
+<script src="./aime-page-bg.js?v=20261225w" defer></script>
+<script src="./aime.js?v=20261225w" defer></script>
 </body>
 </html>

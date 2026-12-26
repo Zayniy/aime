@@ -620,3 +620,8 @@
 .story-range-row { display: flex; align-items: center; gap: 8px; margin-top: 7px; color: var(--ink-soft); font-size: 11.5px; }
 .story-range-row input { width: 86px; height: 42px; padding: 0 10px; border: 1px solid #e4d9cb; border-radius: 12px; background: #fffdf9; color: var(--ink); font: inherit; font-size: 12.5px; text-align: center; box-sizing: border-box; }
 .story-range-row input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent); }
+
+.story-line-ai-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 7px; }
+.story-line-ai-grid label { display: flex; flex-direction: column; gap: 5px; min-width: 0; color: var(--ink-soft); font-size: 11px; line-height: 1.5; }
+.story-line-ai-grid select { min-width: 0; width: 100%; height: 42px; padding: 0 8px; border: 1px solid #e4d9cb; border-radius: 12px; background: #fffdf9; color: var(--ink); font: inherit; font-size: 12px; }
+@media (max-width: 390px) { .story-line-ai-grid { grid-template-columns: 1fr; } }

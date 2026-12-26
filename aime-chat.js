@@ -1134,7 +1134,9 @@
             try { await dbPut('messages', trigger); } catch (err) { console.error('AI request snapshot did not save', err); }
           }
           const payload = messages.map(m => ({ role: m.role, content: m.content }));
-          const raw = await window.AIMEAI.requestReply({ messages: payload, scene: 'chat', temperature: 0.88, maxTokens: 900 });
+          let lineProfileId = '';
+          if (currentConv.linkedStoryId) { const rec = await readLinkedStoryRecord(currentConv.linkedStoryId); lineProfileId = rec && rec.aiChatProfileId || ''; }
+          const raw = await window.AIMEAI.requestReply({ messages: payload, scene: 'chat', profileId: lineProfileId || undefined, temperature: 0.88, maxTokens: 900 });
           if (seq !== aiRequestSeq || !active || mode !== 'room' || !currentConv || currentConv.id !== convId) return;
           const text = String(raw || '').trim();
           if (!text) throw new Error('empty-reply');
