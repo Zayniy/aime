@@ -1468,6 +1468,19 @@
       return '这张图片读不出来，换一张试试';
     }
 
+    function bindMomentLongPressDelete(card, onDelete) {
+      let timer = null, startX = 0, startY = 0, lastPrompt = 0;
+      const cancelTimer = () => { if (timer) { clearTimeout(timer); timer = null; } };
+      const trigger = () => { const now = Date.now(); if (now - lastPrompt < 900) return; lastPrompt = now; cancelTimer(); onDelete(); };
+      const isControl = target => !!(target && target.closest && target.closest('button, a, input, textarea, select, label, [role="button"], .moment-actions, .moment-comments, .moment-comment-box'));
+      card.addEventListener('pointerdown', e => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return; if (isControl(e.target)) return;
+        cancelTimer(); startX = e.clientX; startY = e.clientY; timer = setTimeout(trigger, 620);
+      });
+      card.addEventListener('pointermove', e => { if (timer && (Math.abs(e.clientX - startX) > 10 || Math.abs(e.clientY - startY) > 10)) cancelTimer(); });
+      card.addEventListener('pointerup', cancelTimer); card.addEventListener('pointercancel', cancelTimer); card.addEventListener('pointerleave', cancelTimer);
+      card.addEventListener('contextmenu', e => { if (isControl(e.target)) return; e.preventDefault(); trigger(); });
+    }
     function buildPostCard(post) {
       const article = document.createElement('article');
       article.className = 'moment-card';
@@ -1546,6 +1559,12 @@
         });
         article.append(comments);
       }
+      bindMomentLongPressDelete(article, () => {
+        if (!window.confirm('删除这条朋友圈？')) return;
+        const at = state.posts.findIndex(p => p.id === post.id); if (at < 0) return; const old = state.posts.splice(at, 1)[0];
+        if (!persistState()) { state.posts.splice(at, 0, old); showToast('本地空间不足，没删掉'); return; }
+        renderFeed(); showToast('朋友圈已删除');
+      });
       return article;
     }
 

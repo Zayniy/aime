@@ -1999,7 +1999,8 @@
         if (!characterMoment) return;
         characterCover.style.backgroundImage = characterMoment.cover ? `url("${characterMoment.cover}")` : '';
         characterCover.classList.toggle('has-cover', !!characterMoment.cover);
-        characterCoverClear.hidden = !characterMoment.cover;
+        if (characterCoverClear) characterCoverClear.hidden = true;
+        const coverPick = characterCover.querySelector('.character-cover-pick'); if (coverPick) coverPick.hidden = true;
       }
       function renderCharacterComments() {
         characterComments.textContent = '';
@@ -2017,6 +2018,16 @@
             item.append(quot, txt); characterComments.append(item);
           });
         } catch (_) {}
+      }
+      function bindMomentLongPressDelete(card, onDelete) {
+        let timer = null, startX = 0, startY = 0, lastPrompt = 0;
+        const cancelTimer = () => { if (timer) { clearTimeout(timer); timer = null; } };
+        const trigger = () => { const now = Date.now(); if (now - lastPrompt < 900) return; lastPrompt = now; cancelTimer(); onDelete(); };
+        const isControl = target => !!(target && target.closest && target.closest('button, a, input, textarea, select, label, [role="button"], .moment-actions, .moment-comments, .character-comment-box'));
+        card.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button !== 0) return; if (isControl(e.target)) return; cancelTimer(); startX = e.clientX; startY = e.clientY; timer = setTimeout(trigger, 620); });
+        card.addEventListener('pointermove', e => { if (timer && (Math.abs(e.clientX - startX) > 10 || Math.abs(e.clientY - startY) > 10)) cancelTimer(); });
+        card.addEventListener('pointerup', cancelTimer); card.addEventListener('pointercancel', cancelTimer); card.addEventListener('pointerleave', cancelTimer);
+        card.addEventListener('contextmenu', e => { if (isControl(e.target)) return; e.preventDefault(); trigger(); });
       }
       function buildCharacterMomentCard(c, post) {
         const article = document.createElement('article'); article.className = 'moment-card'; article.dataset.id = post.id;
@@ -2064,6 +2075,11 @@
           });
           article.append(comments);
         }
+        bindMomentLongPressDelete(article, () => {
+          if (!characterId || !characterMoment || !window.confirm('删除这条角色朋友圈？')) return;
+          characterMoment.posts = characterMoment.posts.filter(item => item.id !== post.id);
+          if (saveCharacterMoment()) { renderCharacterPage(); showToast('朋友圈已删除'); }
+        });
         return article;
       }
       function characterMomentMe() { try { const d = JSON.parse(localStorage.getItem('aime.moments.v1') || 'null'); const p = d && d.profile ? d.profile : {}; return { name: typeof p.name === 'string' && p.name.trim() ? p.name.trim() : '我', avatar: typeof p.avatar === 'string' ? p.avatar : '' }; } catch (_) { return { name: '我', avatar: '' }; } }
