@@ -5,10 +5,10 @@
   const KINDS = { letter: '信', mood: '心情', moments: '朋友圈', journal: '手账', note: '留言' };
   function readAll() { try { const raw = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(raw) ? raw : []; } catch (_) { return []; } }
   function writeAll(list) { localStorage.setItem(KEY, JSON.stringify(list.slice(-400))); }
-  function add({ roleId, roleName = '', kind = 'note', text = '' }) {
+  function add({ roleId, roleName = '', kind = 'note', text = '', sourceKind = '', sourceId = '' }) {
     const clean = String(text || '').trim().slice(0, 4000);
     if (!roleId || !clean) throw new Error('empty-inbox-message');
-    const list = readAll(); const item = { id: 'ib_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6), roleId, roleName, kind: KINDS[kind] ? kind : 'note', text: clean, createdAt: Date.now(), readAt: 0, replies: [] };
+    const list = readAll(); const item = { id: 'ib_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6), roleId, roleName, kind: KINDS[kind] ? kind : 'note', text: clean, createdAt: Date.now(), readAt: 0, replies: [], sourceKind, sourceId };
     list.push(item); writeAll(list); try { window.dispatchEvent(new CustomEvent('aime:inbox-changed', { detail: item })); } catch (_) {}
     return item;
   }
@@ -35,7 +35,7 @@
   let composeEl = null;
   function loadRoles() { try { const raw = JSON.parse(localStorage.getItem('aime.characters.v1') || '[]'); return Array.isArray(raw) ? raw.filter(r => r && r.id && r.name) : []; } catch (_) { return []; } }
   function closeComposer() { if (composeEl) { composeEl.classList.remove('show'); composeEl.setAttribute('aria-hidden', 'true'); } }
-  function openComposer(kind = 'note', text = '') {
+  function openComposer(kind = 'note', text = '', opts = {}) {
     if (!composeEl) {
       composeEl = document.createElement('section'); composeEl.id = 'inboxComposeMask'; composeEl.className = 'inbox-compose-mask'; composeEl.setAttribute('aria-hidden', 'true');
       composeEl.innerHTML = '<form class="inbox-compose" role="dialog" aria-modal="true" aria-labelledby="inboxComposeTitle"><button class="letter-sheet-close" id="inboxComposeClose" type="button" aria-label="收起">×</button><h2 id="inboxComposeTitle">发给 TA</h2><label class="inbox-field"><span>发给谁</span><select id="inboxRoleSelect"></select></label><label class="inbox-field"><span>内容</span><textarea id="inboxText" rows="6" maxlength="4000"></textarea></label><div class="inbox-reply" id="inboxReply" hidden></div><p class="inbox-note" id="inboxNote"></p><div class="inbox-actions"><button class="letter-secondary" id="inboxCancel" type="button">取消</button><button class="letter-primary" id="inboxSend" type="submit">放进收件箱</button></div></form>';
@@ -50,13 +50,13 @@
         if (!role) { note.textContent = '先选一个角色。'; return; }
         if (!value) { note.textContent = '写点内容再发送。'; return; }
         let item;
-        try { item = add({ roleId: role.id, roleName: role.name, kind: composeEl.dataset.kind || 'note', text: value }); }
+        try { item = add({ roleId: role.id, roleName: role.name, kind: composeEl.dataset.kind || 'note', text: value, sourceKind: composeEl.dataset.sourceKind || '', sourceId: composeEl.dataset.sourceId || '' }); }
         catch (err) { note.textContent = '没有保存成功，再试一次。'; return; }
         note.textContent = '已送达 ' + role.name + '。TA 正在读…'; replyEl.hidden = false; replyEl.textContent = '正在等 TA 的回应…'; btn.disabled = true; btn.textContent = '正在等回应…';
         try {
           const reply = await generateInboxReply(role, item);
           if (!reply) throw new Error('empty-reply');
-          appendReply(item.id, reply); replyEl.textContent = reply; note.textContent = '已送达 ' + role.name + ' · TA 的回应在下面';
+          appendReply(item.id, reply); replyEl.textContent = reply; note.textContent = '已送达 ' + role.name + ' · TA 的回应在下面'; try { window.dispatchEvent(new CustomEvent('aime:inbox-reply', { detail: { itemId: item.id, sourceKind: item.sourceKind, sourceId: item.sourceId, roleName: role.name, reply } })); } catch (_) {}
           btn.disabled = false; btn.textContent = '再寄一封';
         } catch (err) {
           console.error('AIME inbox reply failed', err); replyEl.hidden = true; note.textContent = '已送达 ' + role.name + '。这次没有生成回应，下次聊天或剧情会带上。'; btn.disabled = false; btn.textContent = '放进收件箱';
@@ -64,8 +64,8 @@
       });
     }
     const roles = loadRoles(); const sel = composeEl.querySelector('#inboxRoleSelect');
-    sel.textContent = ''; if (!roles.length) { const o = document.createElement('option'); o.value = ''; o.textContent = '还没有角色'; sel.append(o); } else roles.forEach(r => { const o = document.createElement('option'); o.value = r.id; o.textContent = r.name; sel.append(o); });
-    composeEl.dataset.kind = KINDS[kind] ? kind : 'note';
+    sel.textContent = ''; if (!roles.length) { const o = document.createElement('option'); o.value = ''; o.textContent = '还没有角色'; sel.append(o); } else { roles.forEach(r => { const o = document.createElement('option'); o.value = r.id; o.textContent = r.name; sel.append(o); }); if (opts.roleName) { const match = roles.find(r => r.name === opts.roleName); if (match) sel.value = match.id; } }
+    composeEl.dataset.kind = KINDS[kind] ? kind : 'note'; composeEl.dataset.sourceKind = opts.sourceKind || ''; composeEl.dataset.sourceId = opts.sourceId || '';
     composeEl.querySelector('#inboxComposeTitle').textContent = '发给 TA · ' + (KINDS[kind] || '留言');
     composeEl.querySelector('#inboxText').value = String(text || '').trim().slice(0, 4000);
     composeEl.querySelector('#inboxNote').textContent = '寄出后会请 TA 回应（1 次 AI 调用）；内容也会进入站内收件箱。';
@@ -74,7 +74,9 @@
     composeEl.classList.add('show'); composeEl.setAttribute('aria-hidden', 'false');
   }
   function attachSendButtons() {
-    // Send actions live on each saved reading view; saving never opens a popup.
+    const actions = document.querySelector('.letter-reader-actions'); if (actions && !actions.querySelector('#inboxLetterSend')) {
+      const btn = document.createElement('button'); btn.type = 'button'; btn.id = 'inboxLetterSend'; btn.textContent = '发给 TA'; btn.addEventListener('click', () => { const rd = document.querySelector('#letterReader'); const id = rd && rd.dataset.letterId; const t = document.querySelector('#letterReaderTitle'); const body = document.querySelector('#letterReaderBody'); const to = document.querySelector('#letterReaderTo'); if (!id) return; openComposer('letter', [t && t.textContent.trim(), body && body.textContent.trim()].filter(Boolean).join('\n\n'), { sourceKind: 'letter', sourceId: id, roleName: to ? to.textContent.trim() : '' }); }); actions.insertBefore(btn, actions.firstChild);
+    }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', attachSendButtons, { once: true });
   else attachSendButtons();

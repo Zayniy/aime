@@ -1027,7 +1027,7 @@
     function openReader(id, opener = null) {
       const letter = letters.find(l => l.id === id);
       if (!letter) return;
-      readingId = id;
+      readingId = id; reader.dataset.letterId = id;
       lastFocus = opener || document.activeElement;
       renderReader(letter);
       reader.scrollTop = 0;
@@ -1044,6 +1044,14 @@
       replyMask.setAttribute('aria-hidden', 'true');
       if (restoreFocus && lastFocus && document.contains(lastFocus)) lastFocus.focus({ preventScroll: true });
     }
+
+    window.addEventListener('aime:inbox-reply', e => {
+      const d = e.detail || {}; if (d.sourceKind !== 'letter' || d.sourceId !== readingId) return;
+      const letter = letters.find(l => l.id === d.sourceId); if (!letter) return;
+      letter.replies = Array.isArray(letter.replies) ? letter.replies : [];
+      letter.replies.push({ id: 'r_ai_' + Date.now().toString(36), from: d.roleName || '角色', content: d.reply || '', createdAt: Date.now() });
+      persist(); renderReplies(letter); renderList();
+    });
 
     function syncColorLabels() {
       bowColorName.textContent = BOW_NAMES[fieldBowColor.value.toLowerCase()] || '自定义';
