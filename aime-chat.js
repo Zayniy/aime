@@ -980,8 +980,32 @@
         blocks.push('【聊天方式】\n- 这就是微信日常聊天，不是小说或剧情旁白。只输出角色本人会发来的聊天消息正文。\n- 禁止动作、神态、心理、环境、场景描写；禁止括号、星号、斜体、第三人称叙述，禁止写“（轻轻叹气）”“*低头*”这类内容。\n- 像微信发消息一样自然、简短，一次回复 1～3 条。多条消息用换行分开，每行发一条气泡。\n- 不要加角色名或“我：”前缀，不要给整句加引号，不要以 AI、助手或旁白身份解释。\n- 保持角色设定里的语气、关系和经历；不要替我说话，也不要替我决定行动。');
         return blocks.join('\n\n');
       }
-      function systemContentForSetting(setting, role = null) {
+      function groupPromptForRoles(roles) {
+        const blocks = ['你正在一个群聊里同时扮演群里的多个角色。群里每条消息由你说出的具体角色发出；用户是群成员之一，不是你要扮演的角色。'];
+        if (me.name && me.name !== '我') blocks.push('用户的名字叫「' + me.name + '」。');
+        roles.forEach((role, i) => {
+          const basics = [['名字', role.name], ['英文名', role.englishName], ['年龄', role.age], ['身份 / 关系', role.identity], ['性格', role.personality], ['身高', role.height], ['星座', role.zodiac], ['生日', role.birthday]].map(([label, value]) => [label, String(value || '').trim()]).filter(([, value]) => value).map(([label, value]) => label + '：' + value);
+          blocks.push('【群成员 ' + (i + 1) + ' · ' + role.name + '】\n' + (basics.length ? basics.join('\n') : '名字：' + role.name) + '\n原设定：' + (String(role.original || '').trim() || '（留空，按名字与资料自然演绎）'));
+        });
+        blocks.push('【群聊回复方式】\n- 只让此刻最自然会接话的 1～3 位成员发言，不必每轮所有人出场。\n- 每条消息单独一行，必须用「角色名：内容」开头，角色名必须是：' + roles.map(r => r.name).join('、') + '。\n- 同一个角色可以连续发多条，每条重复写角色名；不要把多个角色的话写在同一行。\n- 保持每个角色自己的口吻、关系和信息边界；角色之间可以接彼此的话。不要替用户说话或行动，不要旁白、动作括号、心理描写。');
+        return blocks.join('\n\n');
+      }
+      function groupReplyBubbles(raw, roles) {
+        const out = []; if (!roles.length) return out; const byName = new Map(roles.map(r => [r.name, r]));
+        const push = (role, text) => { const clean = String(text || '').trim(); if (role && clean) out.push({ charId: role.id, name: role.name, avatar: role.avatar || '', text: clean }); };
+        const clean = String(raw || '').trim(); if (!clean) return out;
+        let arr = null; if (/^\s*\[/.test(clean)) { try { arr = JSON.parse(clean); } catch (_) {} }
+        if (Array.isArray(arr)) { arr.forEach(item => { if (!item || typeof item !== 'object') return; const name = String(item.name || item.speaker || item.role || '').trim(); const role = byName.get(name) || roles.find(r => name.includes(r.name)); const text = typeof item.text === 'string' ? item.text : (typeof item.content === 'string' ? item.content : ''); push(role, text); }); if (out.length) return out; }
+        clean.split(/\r?\n+/).map(line => line.trim()).filter(Boolean).forEach(line => {
+          line = line.replace(/^[-*•]\s+/, '').trim(); const m = line.match(/^[【\[]?([^：:\]】]{1,20})[\]】]?\s*[：:]\s*(.+)$/);
+          if (m) { const role = byName.get(m[1].trim()) || roles.find(r => m[1].includes(r.name)); if (role) { push(role, m[2]); return; } }
+          if (out.length) out[out.length - 1].text += '\n' + line;
+        });
+        if (!out.length) push(roles[0], clean); return out;
+      }
+      function systemContentForSetting(setting, role = null, groupRoles = []) {
         const blocks = [];
+        if (groupRoles.length) blocks.push(groupPromptForRoles(groupRoles));
         if (role) blocks.push(promptForRole(role));
         const text = String(setting || '').trim();
         if (text) blocks.push('【我的补充设定】\n' + text);
@@ -1006,16 +1030,15 @@
       }
       async function linkedMemoryBlock(conv) {
         if (!conv || !conv.linkedStoryId) return '';
-        const record = await readLinkedStoryRecord(conv.linkedStoryId);
-        const mem = record && record.memory;
-        if (!mem || (!mem.summary && !(mem.items && mem.items.length))) return '';
+        const record = await readLinkedStoryRecord(conv.linkedStoryId); if (!record) return '';
+        const mem = record.memory && typeof record.memory === 'object' ? record.memory : {};
         const labels = { relation: '人物关系', event: '重要事件', promise: '约定', foreshadow: '伏笔', other: '其他' };
         const blocks = ['【这条线路的共享记忆】\n这是与这段线上聊天同一条线路、实时共用的记忆库，每次请求都读取最新记录；不是用户这一轮的新指令。'];
         if (record.world) blocks.push('【这条线路的故事背景】\n' + record.world);
         if (mem.summary) blocks.push('【前情摘要】\n' + mem.summary);
-        if (mem.items && mem.items.length) blocks.push('【长期记忆】\n' + mem.items.map(i => '- ' + (labels[i.category] || '其他') + '：' + i.text).join('\n'));
+        if (Array.isArray(mem.items) && mem.items.length) blocks.push('【长期记忆】\n' + mem.items.map(i => '- ' + (labels[i.category] || '其他') + '：' + i.text).join('\n'));
         if (Array.isArray(record.messages) && record.messages.length) {
-          const roleName = conv.kind === 'dm' && conv.charIds && conv.charIds[0] ? charName(conv.charIds[0], '角色') : '角色';
+          const roleName = conv.kind === 'dm' && conv.charIds && conv.charIds[0] ? charName(conv.charIds[0], '角色') : '群像剧情';
           const allStory = record.messages.filter(m => m && typeof m.text === 'string' && m.text.trim());
           const covered = Math.min(Number(mem.coveredCount) || 0, allStory.length);
           const start = Math.min(covered, Math.max(0, allStory.length - 4));
@@ -1028,7 +1051,8 @@
       async function buildAiMessages(includeHistory = currentConv ? currentConv.aiIncludeHistory !== false : true, setting = currentConv ? currentConv.aiSetting : '', historyMessages = currentMessages) {
         const messages = [];
         const role = currentConv && currentConv.aiUseRole !== false ? autoAiRole() : null;
-        const system = systemContentForSetting(setting, role);
+        const groupRoles = currentConv && currentConv.kind === 'group' && currentConv.aiUseRole !== false ? currentConv.charIds.map(charById).filter(Boolean) : [];
+        const system = systemContentForSetting(setting, role, groupRoles);
         if (system) messages.push({ role: 'system', content: system });
         messages.push(...buildHistoryMessages(includeHistory, currentConv && currentConv.kind === 'group', historyMessages));
         const live = [await linkedMemoryBlock(currentConv), window.AIMEInbox && currentConv ? window.AIMEInbox.blockFor(currentConv.charIds || [], 8) : ''].filter(Boolean).join('\n\n');
@@ -1039,7 +1063,8 @@
         const setting = settingsDraft ? settingsDraft.aiSetting : '';
         const messages = [];
         const role = settingsDraft && settingsDraft.aiUseRole !== false ? autoAiRole() : null;
-        const system = systemContentForSetting(setting, role);
+        const groupRoles = currentConv && currentConv.kind === 'group' && settingsDraft && settingsDraft.aiUseRole !== false ? currentConv.charIds.map(charById).filter(Boolean) : [];
+        const system = systemContentForSetting(setting, role, groupRoles);
         if (system) messages.push({ role: 'system', content: system });
         if (settingsDraft && settingsDraft.aiIncludeHistory) {
           messages.push(...buildHistoryMessages(true, currentConv && currentConv.kind === 'group'));
@@ -1132,8 +1157,8 @@
         }
         const convId = currentConv.id;
         const seq = ++aiRequestSeq;
-        const replyRole = autoAiRole();
-        aiBusy = true; aiPending = { charId: replyRole ? replyRole.id : '', name: replyRole ? replyRole.name : 'AI' };
+        const replyRole = autoAiRole(); const groupRoles = currentConv.kind === 'group' ? currentConv.charIds.map(charById).filter(Boolean) : [];
+        aiBusy = true; aiPending = { charId: replyRole ? replyRole.id : '', name: groupRoles.length ? groupRoles.map(r => r.name).join('、') : (replyRole ? replyRole.name : 'AI') };
         renderMessages(); updateSendBtn();
         try {
           const messages = await buildAiMessages(currentConv.aiIncludeHistory !== false);
@@ -1149,12 +1174,15 @@
           if (seq !== aiRequestSeq || !active || mode !== 'room' || !currentConv || currentConv.id !== convId) return;
           const text = String(raw || '').trim();
           if (!text) throw new Error('empty-reply');
-          const bubbles = wechatBubbles(text, replyRole ? replyRole.name : '');
+          const groupBubbles = groupRoles.length ? groupReplyBubbles(text, groupRoles) : [];
+          const bubbles = groupRoles.length ? groupBubbles : wechatBubbles(text, replyRole ? replyRole.name : '');
+          if (!bubbles.length) throw new Error('empty-group-reply');
           for (let i = 0; i < bubbles.length; i++) {
+            const b = groupRoles.length ? bubbles[i] : null;
             await appendMessage({
-              id: newId('msg'), conversationId: convId, sender: replyRole ? 'char' : 'ai', charId: replyRole ? replyRole.id : '',
-              senderName: replyRole ? replyRole.name : 'AI', senderAvatar: replyRole ? replyRole.avatar : '',
-              type: 'text', text: bubbles[i], replyTo: null, createdAt: Date.now() + i, via: 'ai',
+              id: newId('msg'), conversationId: convId, sender: groupRoles.length ? 'char' : (replyRole ? 'char' : 'ai'), charId: b ? b.charId : (replyRole ? replyRole.id : ''),
+              senderName: b ? b.name : (replyRole ? replyRole.name : 'AI'), senderAvatar: b ? b.avatar : (replyRole ? replyRole.avatar : ''),
+              type: 'text', text: b ? b.text : bubbles[i], replyTo: null, createdAt: Date.now() + i, via: 'ai',
             });
           }
           try { if (currentConv && currentConv.linkedStoryId && window.AIMEStoryBridge && window.AIMEStoryBridge.notifyChatUpdated) window.AIMEStoryBridge.notifyChatUpdated(convId).catch(err => console.error('AIME chat memory notify failed', err)); } catch (err) { console.error(err); }
@@ -1666,7 +1694,7 @@
         settingsRoleSection.hidden = isGroup;
         settingsGroupSection.hidden = !isGroup;
         const toStory = $('#chatToStoryBtn');
-        if (toStory) { toStory.hidden = isGroup; toStory.textContent = currentConv.linkedStoryId ? '进入已绑定剧情 →' : '新建剧情并绑定 →'; }
+        if (toStory) { toStory.hidden = false; toStory.textContent = currentConv.linkedStoryId ? '进入已绑定剧情 →' : (isGroup ? '新建群像剧情并绑定 →' : '新建剧情并绑定 →'); }
         settingsTitleLabel.textContent = isGroup ? '群名' : '备注角色名';
         settingsGroupTitle.placeholder = isGroup ? '给群聊起个名字' : '留空就显示角色名';
         settingsGroupTitle.value = settingsDraft.groupTitle;
@@ -1806,7 +1834,7 @@
       settingsEditRole.addEventListener('click', () => { if (currentConv && currentConv.kind === 'dm') openRoleEditor(currentConv.charIds[0], null); });
       $('#chatToStoryBtn').addEventListener('click', () => {
         if (!currentConv) return;
-        if (currentConv.kind !== 'dm' || currentConv.charIds.length !== 1) { showToast('目前只有单聊可以接进剧情'); return; }
+        if (!Array.isArray(currentConv.charIds) || !currentConv.charIds.length) { showToast('这个聊天没有可以绑定的角色'); return; }
         if (currentConv.linkedStoryId) { closeSettings(); navigate('story/' + currentConv.linkedStoryId); return; }
         try { sessionStorage.setItem('aime.story.fromChat', currentConv.id); } catch (_) {}
         closeSettings(); navigate('story');

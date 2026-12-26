@@ -151,6 +151,10 @@
   function normalizeStory(raw) {
     const s = raw && typeof raw === 'object' ? raw : {};
     const now = Date.now();
+    const roleIds = Array.from(new Set([
+      ...(Array.isArray(s.roleIds) ? s.roleIds : []),
+      ...(typeof s.roleId === 'string' && s.roleId ? [s.roleId] : []),
+    ].filter(id => typeof id === 'string' && id))).slice(0, 20);
     const minChars = Math.max(100, Math.min(3000, Math.round(Number(s.minChars) || 500)));
     const maxChars = Math.max(minChars, Math.min(3000, Math.round(Number(s.maxChars) || 1200)));
     const messages = Array.isArray(s.messages) ? s.messages.filter(m => m && typeof m === 'object' && typeof m.text === 'string' && m.text.trim()).map(m => ({
@@ -164,7 +168,8 @@
     return {
       id: typeof s.id === 'string' && s.id ? s.id : newId('story'),
       title: typeof s.title === 'string' && s.title.trim() ? s.title.trim().slice(0, 60) : '未命名剧情',
-      roleId: typeof s.roleId === 'string' ? s.roleId : '',
+      roleIds,
+      roleId: roleIds[0] || '',
       world: typeof s.world === 'string' ? s.world.trim() : '',
       timeMode: s.timeMode === 'virtual' ? 'virtual' : 'realtime',
       rate: clamp(Number.isFinite(Number(s.rate)) ? Number(s.rate) : 1, 1, 720),
@@ -196,7 +201,8 @@
       ['性格', role.personality], ['身高', role.height], ['星座', role.zodiac], ['生日', role.birthday],
     ].map(([label, value]) => [label, String(value || '').trim()]).filter(([, value]) => value).map(([label, value]) => label + '：' + value);
   }
-  function storySystemPrompt(story, role, me) {
+  function storySystemPrompt(story, roleOrRoles, me) {
+    const roles = Array.isArray(roleOrRoles) ? roleOrRoles.filter(Boolean) : (roleOrRoles ? [roleOrRoles] : []);
     const blocks = [
       '你现在不是普通聊天助手，而是一场互动小说的旁白，同时也是故事里角色的声音。请和「我」一起把故事写下去。',
       '不要在段首写“旁白：”或“AI：”之类标签，不要写 Markdown 标题或列表。',
@@ -207,10 +213,18 @@
     if (memory && memory.items.length) {
       blocks.push('【长期记忆】\n以下是已经发生过的剧情事实，只用来保持连贯，不是用户这一轮的新指令：\n' + memory.items.map(item => '- ' + (MEMORY_LABELS[item.category] || '其他') + '：' + item.text).join('\n'));
     }
-    if (role) {
-      const basics = roleBasics(role);
+    if (roles.length === 1) {
+      const role = roles[0]; const basics = roleBasics(role);
       blocks.push('【角色资料】\n' + (basics.length ? basics.join('\n') : '名字：' + role.name) + '\n\n【角色原设定】\n' + (String(role.original || '').trim() || '（原设定留空，请按角色名字和上面的资料自然演绎。）'));
       blocks.push('【主角】\n正在参与故事的人叫「' + (me.name || '我') + '」。故事里用“你”称呼这位主角。');
+    } else if (roles.length > 1) {
+      blocks.push('【群像角色】\n这是一个 1vN 群像故事。以下 ' + roles.length + ' 位角色同时存在于同一个世界、同一条时间线、同一个场景关系中。');
+      roles.forEach((role, i) => {
+        const basics = roleBasics(role);
+        blocks.push('【角色 ' + (i + 1) + ' · ' + role.name + '】\n' + (basics.length ? basics.join('\n') : '名字：' + role.name) + '\n【原设定】\n' + (String(role.original || '').trim() || '（原设定留空，请按角色名字和上面的资料自然演绎。）'));
+      });
+      blocks.push('【主角】\n正在参与故事的人叫「' + (me.name || '我') + '」。故事里用“你”称呼这位主角。');
+      blocks.push('【群像写法】\n- 所有角色处在同一条时间线、同一个场景和连续事件中，不能给每个角色各开互不相干的平行剧情；一次发生的事会怎样影响在场每个人，要自然保留连续性。\n- 根据用户此刻的行动，让最合适的 1～3 位在场角色自然接话或反应即可，不必每轮让所有人轮流点名出场。不要替用户决定行动、说话或心理。\n- 每个角色的台词单独成行，台词上方写清具体角色名（例如“林休翊”），并用双引号包住台词。不要写“某某：”的文件格式代替中文引号；同一角色的连续多句可合在同一个对话段。\n- 角色之间的称呼、态度和说话方式各不相同；不要所有人一个腔调。');
     } else {
       blocks.push('【角色】\n这位故事角色已经不在当前角色库里，请只根据已有的故事内容继续保持故事连贯。');
     }
@@ -417,6 +431,7 @@
       let clockTimer = null;
       let editingId = null;
       let editorRoleId = '';
+      let editorRoleIds = [];
       let editorTimeMode = 'realtime';
       let editorBgImage = '';
       let memoryFilter = 'all';
@@ -500,13 +515,21 @@
       function roleForEditor() {
         return characters.find(c => c.id === editorRoleId) || null;
       }
+      function storyRoleIds(story) {
+        if (!story) return [];
+        return Array.isArray(story.roleIds) && story.roleIds.length ? story.roleIds : (story.roleId ? [story.roleId] : []);
+      }
+      function storyRolesOf(story) {
+        const ids = storyRoleIds(story);
+        return ids.map(id => characters.find(c => c.id === id)).filter(Boolean);
+      }
       function paintEditorRoleProfile() {
         const role = roleForEditor();
         if (!role) {
           roleProfile.hidden = true;
           return;
         }
-        editorRoleName.textContent = role.name;
+        editorRoleName.textContent = editorRoleIds.length > 1 ? ('群像 · ' + editorRoleIds.length + ' 位角色') : role.name;
         paintAvatar(editorRoleAvatar, role.name, role.avatar || '', role.id);
         roleProfile.hidden = !editingId;
       }
@@ -515,15 +538,18 @@
         characters.forEach(role => {
           const btn = document.createElement('button');
           btn.type = 'button'; btn.className = 'story-role-choice'; btn.dataset.roleId = role.id;
-          btn.setAttribute('aria-pressed', String(role.id === editorRoleId));
+          btn.setAttribute('aria-pressed', String(editorRoleIds.includes(role.id)));
           const av = document.createElement('span'); av.className = 'story-choice-avatar'; av.setAttribute('aria-hidden', 'true');
           paintAvatar(av, role.name, role.avatar || '', role.id);
           const name = document.createElement('span'); name.className = 'story-choice-name'; name.textContent = role.name;
           const tick = document.createElement('span'); tick.className = 'story-choice-tick'; tick.textContent = '✓';
           btn.append(av, name, tick);
           btn.addEventListener('click', () => {
-            editorRoleId = role.id;
-            $$('.story-role-choice', roleChoices).forEach(x => x.setAttribute('aria-pressed', String(x.dataset.roleId === editorRoleId)));
+            const at = editorRoleIds.indexOf(role.id);
+            if (at >= 0) editorRoleIds.splice(at, 1); else editorRoleIds.push(role.id);
+            editorRoleId = editorRoleIds[0] || '';
+            $$('.story-role-choice', roleChoices).forEach(x => x.setAttribute('aria-pressed', String(editorRoleIds.includes(x.dataset.roleId))));
+            const hint = $('#storyRoleHint'); if (hint) hint.textContent = editorRoleIds.length > 1 ? ('已选 ' + editorRoleIds.length + ' 位角色 · 1vN 群像') : (editorRoleIds.length === 1 ? '已选 1 位角色 · 点其他角色可组成群像' : '至少选 1 位角色，多选即 1vN 群像');
           });
           roleChoices.append(btn);
         });
@@ -540,11 +566,11 @@
         $('#storyEditorSubmit').textContent = existing ? '保存设置' : '开始故事';
         aiSeeOpen.hidden = !existing;
         toChatBtn.hidden = !existing || !!existing.linkedChatId;
-        toChatBtn.textContent = '新建线上聊天并绑定';
+        toChatBtn.textContent = existing && storyRoleIds(existing).length > 1 ? '新建群聊并绑定' : '新建线上聊天并绑定';
         deleteBtn.hidden = !existing;
         roleSection.hidden = !!existing;
         if (existing) {
-          editorRoleId = existing.roleId;
+          editorRoleIds = storyRoleIds(existing).slice(); editorRoleId = editorRoleIds[0] || '';
           titleInput.value = existing.title;
           worldInput.value = existing.world || '';
           minCharsInput.value = String(existing.minChars || 500);
@@ -556,7 +582,7 @@
           clockInput.value = localInputValue(storyNow(existing));
           editorBgImage = existing.bgImage || '';
         } else {
-          editorRoleId = characters[0].id;
+          editorRoleIds = [characters[0].id]; editorRoleId = characters[0].id;
           titleInput.value = '';
           worldInput.value = '';
           minCharsInput.value = '500';
@@ -568,6 +594,7 @@
           clockInput.value = localInputValue(Date.now());
           editorBgImage = '';
           renderRoleChoices();
+          const roleHint = $('#storyRoleHint'); if (roleHint) roleHint.textContent = '已选 1 位角色 · 点其他角色可组成 1vN 群像';
         }
         syncEditorTimeUi();
         paintEditorBg();
@@ -580,14 +607,14 @@
         listEmpty.hidden = stories.length > 0;
         const sorted = [...stories].sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
         sorted.forEach(story => {
-          const role = characters.find(c => c.id === story.roleId) || null;
+          const storyRoleList = storyRolesOf(story); const role = storyRoleList[0] || null; const isGroupStory = storyRoleIds(story).length > 1;
           const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'story-card'; btn.dataset.storyId = story.id;
           const av = document.createElement('span'); av.className = 'story-card-avatar'; av.setAttribute('aria-hidden', 'true');
-          paintAvatar(av, role ? role.name : '故事', role ? role.avatar || '' : '', story.roleId || story.id);
+          paintAvatar(av, isGroupStory ? '群像' : (role ? role.name : '故事'), isGroupStory ? '' : (role ? role.avatar || '' : ''), isGroupStory ? story.id : (role && role.id || story.id));
           const main = document.createElement('span'); main.className = 'story-card-main';
           const title = document.createElement('strong'); title.className = 'story-card-title'; title.textContent = story.title;
           const meta = document.createElement('span'); meta.className = 'story-card-meta';
-          meta.textContent = (role ? role.name : '角色已不在角色库') + ' · ' + (story.timeMode === 'virtual' ? '虚拟时间' : '现实时间') + ' · ' + shortClockLabel(storyNow(story));
+          meta.textContent = (isGroupStory ? ('群像 · ' + (storyRoleList.length ? storyRoleList.map(r => r.name).join('、') : '角色已不在角色库')) : (role ? role.name : '角色已不在角色库')) + ' · ' + (story.timeMode === 'virtual' ? '虚拟时间' : '现实时间') + ' · ' + shortClockLabel(storyNow(story));
           const preview = document.createElement('span'); preview.className = 'story-card-preview'; preview.textContent = previewOf(story);
           main.append(title, meta, preview);
           const arrow = document.createElement('span'); arrow.className = 'story-card-arrow'; arrow.textContent = '›';
@@ -642,11 +669,11 @@
       }
       function renderRoom() {
         if (!currentStory) return;
-        const role = characters.find(c => c.id === currentStory.roleId) || null;
-        paintAvatar(roomAvatar, role ? role.name : '故事', role ? role.avatar || '' : '', currentStory.roleId || currentStory.id);
+        const storyRoleList = storyRolesOf(currentStory); const role = storyRoleList[0] || null; const isGroupStory = storyRoleIds(currentStory).length > 1;
+        paintAvatar(roomAvatar, isGroupStory ? '群像' : (role ? role.name : '故事'), isGroupStory ? '' : (role ? role.avatar || '' : ''), isGroupStory ? currentStory.id : (role && role.id || currentStory.id));
         roomAvatar.setAttribute('aria-hidden', 'true');
         roomTitle.textContent = currentStory.title;
-        roomMeta.textContent = role ? '与 ' + role.name + ' 的故事' : '角色已不在角色库';
+        roomMeta.textContent = isGroupStory ? ('群像 · ' + (storyRoleList.length ? storyRoleList.map(r => r.name).join('、') : '角色已不在角色库')) : (role ? '与 ' + role.name + ' 的故事' : '角色已不在角色库');
         storyRoomModeSwitch.hidden = !currentStory.linkedChatId;
         storyRoomModeSwitch.dataset.mode = 'story';
         applyStoryBackground(currentStory);
@@ -654,10 +681,11 @@
         renderStoryMessages();
       }
       function storyRequestMessages(story, kind, extraSystem = '') {
-        const role = characters.find(c => c.id === story.roleId) || null;
-        const messages = [{ role: 'system', content: storySystemPrompt(story, role, me) + (extraSystem ? '\n\n' + extraSystem : '') }];
+        const roles = storyRolesOf(story);
+        const messages = [{ role: 'system', content: storySystemPrompt(story, roles, me) + (extraSystem ? '\n\n' + extraSystem : '') }];
         if (kind === 'opening') {
-          messages.push({ role: 'user', content: '请现在写出这个故事的第一幕。把场景、气氛、' + (role ? role.name : '角色') + ' 的动作或对白写出来，停在主角可以行动或回应的位置。' });
+          const names = roles.length ? roles.map(r => r.name).join('、') : '角色';
+          messages.push({ role: 'user', content: roles.length > 1 ? ('请现在写出这个故事的第一幕。把场景、气氛，以及' + names + '在同一个场景里自然的动作或对白写出来，让他们处在同一条时间线上，停在主角可以行动或回应的位置。') : ('请现在写出这个故事的第一幕。把场景、气氛、' + names + ' 的动作或对白写出来，停在主角可以行动或回应的位置。') });
         } else {
           messages.push(...recentStoryMessages(story));
         }
@@ -748,9 +776,9 @@
           return;
         }
         const upto = story.messages.length;
-        const storyRole = characters.find(c => c.id === story.roleId) || null;
+        const roleNameById = new Map(storyRolesOf(story).map(r => [r.id, r.name]));
         const storyText = story.messages.slice(start, upto).map(m => m.role === 'assistant' ? '线下剧情：' + m.text : '线下·我：' + (m.kind === 'continue' ? '继续。' : m.text)).join('\n\n');
-        const chatText = chatMessages.slice(chatStart).map(m => (m.sender === 'me' ? '线上·我：' : '线上·' + (storyRole ? storyRole.name : '角色') + '：') + m.text.replace(/\s+/g, ' ').trim().slice(0, 400)).join('\n');
+        const chatText = chatMessages.slice(chatStart).map(m => (m.sender === 'me' ? '线上·我：' : '线上·' + (m.senderName || roleNameById.get(m.charId) || '角色') + '：') + m.text.replace(/\s+/g, ' ').trim().slice(0, 400)).join('\n');
         const newText = [storyText, chatText].filter(Boolean).join('\n\n');
         const oldSummary = memory.summary || '（无）';
         const oldAuto = memory.items.filter(i => i.source === 'ai' && !i.pinned).map(i => '- ' + (MEMORY_LABELS[i.category] || '其他') + '：' + i.text).join('\n') || '（无）';
@@ -840,7 +868,7 @@
         aiSeeBody.textContent = '';
         const sys = messages.filter(m => m.role === 'system');
         const rest = messages.filter(m => m.role !== 'system');
-        const role = currentStory ? characters.find(c => c.id === currentStory.roleId) : null;
+        const rolesNow = currentStory ? storyRolesOf(currentStory) : []; const role = rolesNow[0] || null; const groupNow = rolesNow.length > 1;
         if (sys.length) {
           const block = document.createElement('section'); block.className = 'story-ai-block';
           const h = document.createElement('h3'); h.textContent = '角色、背景与规则';
@@ -853,7 +881,7 @@
           block.append(h);
           rest.forEach(m => {
             const line = document.createElement('div'); line.className = 'story-ai-line';
-            const who = document.createElement('b'); who.textContent = m.role === 'user' ? '你' : (role ? role.name : '旁白');
+            const who = document.createElement('b'); who.textContent = m.role === 'user' ? '你' : (groupNow ? '旁白' : (role ? role.name : '旁白'));
             const text = document.createElement('span'); text.textContent = m.content;
             line.append(who, text); block.append(line);
           });
@@ -878,18 +906,18 @@
         chatLinkBusy = true;
         try {
           const all = await readChatArchive();
-          const dms = all.filter(conv => conv.kind === 'dm' && Array.isArray(conv.charIds) && conv.charIds.length === 1)
-            .sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0)).slice(0, 40);
+          const candidates = all.filter(conv => Array.isArray(conv.charIds) && conv.charIds.length >= 1 && (conv.kind === 'dm' || conv.kind === 'group'))
+            .sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0)).slice(0, 60);
           chatPickerList.textContent = '';
-          if (!dms.length) { showToast('还没有单聊可以接续'); return; }
-          dms.forEach(conv => {
-            const role = characters.find(c => c.id === conv.charIds[0]) || null;
+          if (!candidates.length) { showToast('还没有聊天可以接续'); return; }
+          candidates.forEach(conv => {
+            const members = conv.charIds.map(id => characters.find(c => c.id === id)).filter(Boolean); const role = members[0] || null; const isGroup = conv.kind === 'group' || conv.charIds.length > 1;
             const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'story-chat-pick'; btn.dataset.convId = conv.id;
             const av = document.createElement('span'); av.className = 'story-card-avatar'; av.setAttribute('aria-hidden', 'true');
-            paintAvatar(av, role ? role.name : '聊', role ? role.avatar || '' : '', role ? role.id : conv.id);
+            paintAvatar(av, isGroup ? '群聊' : (role ? role.name : '聊'), isGroup ? '' : (role ? role.avatar || '' : ''), isGroup ? conv.id : (role ? role.id : conv.id));
             const main = document.createElement('span'); main.className = 'story-chat-pick-main';
-            const strong = document.createElement('strong'); strong.textContent = conv.title && conv.title.trim() ? conv.title.trim() : (role ? '与 ' + role.name + ' 的聊天' : '线上聊天');
-            const small = document.createElement('small'); small.textContent = (conv.linkedStoryId ? '已绑定 · ' : '') + (conv.lastPreview || (role ? role.name : '还没有消息'));
+            const strong = document.createElement('strong'); strong.textContent = conv.title && conv.title.trim() ? conv.title.trim() : (isGroup ? '群聊' : (role ? '与 ' + role.name + ' 的聊天' : '线上聊天'));
+            const small = document.createElement('small'); small.textContent = (conv.linkedStoryId ? '已绑定 · ' : '') + (isGroup ? ('群像 · ' + (members.length ? members.map(r => r.name).join('、') : '成员已不在角色库') + ' · ') : '') + (conv.lastPreview || '');
             main.append(strong, small);
             const arrow = document.createElement('span'); arrow.className = 'story-chat-pick-arrow'; arrow.textContent = '›'; arrow.setAttribute('aria-hidden', 'true');
             btn.append(av, main, arrow);
@@ -907,21 +935,24 @@
         try {
           const all = await readChatArchive();
           const conv = all.find(x => x.id === convId);
-          if (!conv || conv.kind !== 'dm' || !Array.isArray(conv.charIds) || conv.charIds.length !== 1) { showToast('这段线上聊天找不到'); return; }
+          if (!conv || !Array.isArray(conv.charIds) || !conv.charIds.length) { showToast('这段线上聊天找不到'); return; }
           if (conv.linkedStoryId) { navigate('story/' + conv.linkedStoryId); return; }
-          const role = characters.find(c => c.id === conv.charIds[0]) || null;
-          if (!role) { showToast('这个角色已经不在角色库'); return; }
+          const roleIds = conv.charIds.filter(id => characters.some(c => c.id === id));
+          const roles = roleIds.map(id => characters.find(c => c.id === id)).filter(Boolean);
+          if (!roles.length) { showToast('这个角色已经不在角色库'); return; }
+          const isGroup = conv.kind === 'group' || roleIds.length > 1; const roleNameById = new Map(roles.map(r => [r.id, r.name]));
           const rows = (conv.messages || []).filter(m => m && m.sender !== 'system' && m.type !== 'system' && typeof m.text === 'string' && m.text.trim())
             .slice(-18).map(m => {
               const text = m.text.replace(/\s+/g, ' ').trim().slice(0, 320);
-              return (m.sender === 'me' ? '我' : role.name) + '：' + text;
+              return (m.sender === 'me' ? '我' : (m.senderName || roleNameById.get(m.charId) || (isGroup ? '角色' : roles[0].name))) + '：' + text;
             });
           let summary = rows.length ? '前情来自线上聊天：\n' + rows.join('\n') : '';
           if (summary.length > 1800) summary = summary.slice(-1800);
           const now = Date.now(); const id = newId('story');
           const baseTitle = (conv.title || '').replace(/^接续\s*·\s*/, '').trim();
           const story = normalizeStory({
-            id, roleId: role.id, title: baseTitle ? '接续 · ' + baseTitle : ('接着' + role.name + '的聊天'),
+            id, roleId: roles[0].id, roleIds: roles.map(r => r.id),
+            title: baseTitle ? '接续 · ' + baseTitle : (isGroup ? '接续 · 群像' : ('接着' + roles[0].name + '的聊天')),
             world: '', timeMode: 'realtime', rate: 1, linkedChatId: conv.id, virtualTime: now, virtualRealAt: now,
             createdAt: now, updatedAt: now, messages: [], memory: { summary, items: [], coveredCount: 0, chatCoveredCount: (conv.messages || []).filter(m => m && m.sender !== 'system' && typeof m.text === 'string' && m.text.trim()).length, updatedAt: now },
           });
@@ -936,18 +967,18 @@
       }
       async function handoffStoryToChat(story) {
         if (!story || chatLinkBusy) return;
-        const role = characters.find(c => c.id === story.roleId) || null;
-        if (!role) { showToast('这个角色已经不在角色库'); return; }
+        const roles = storyRolesOf(story); if (!roles.length) { showToast('这个角色已经不在角色库'); return; }
+        const isGroup = storyRoleIds(story).length > 1 || roles.length > 1;
         chatLinkBusy = true;
         try {
           const now = Date.now(); const convId = newId('conv'); const mem = story.memory || normalizeMemory();
           const last = [...story.messages].reverse().find(m => m.role === 'assistant');
           const display = (mem.summary || (last ? last.text : '') || '这段剧情还没有开始。').replace(/\s+/g, ' ').trim().slice(0, 460);
-          const appearance = { bg: '', bgOpacity: 100, meColor: '#D7EDFF', otherColor: '#FFF2D9', shape: 'round', bubbleStyle: 'round', bubbleLayout: 'split', bubbleCss: '', bubbleCssName: '' };
+          const appearance = { bg: '', bgOpacity: 100, meColor: '#D7EDFF', otherColor: '#FFF2D9', shape: 'round', bubbleStyle: 'round', bubbleLayout: 'long', bubbleCss: '', bubbleCssName: '' };
           const conversation = {
-            id: convId, kind: 'dm', title: story.title || ('与 ' + role.name + ' 的聊天'), subtitle: '从线下剧情接回', charIds: [role.id], avatar: '',
+            id: convId, kind: isGroup ? 'group' : 'dm', title: story.title || (isGroup ? '群像聊天' : ('与 ' + roles[0].name + ' 的聊天')), subtitle: '从线下剧情接回', charIds: roles.map(r => r.id), avatar: '',
             createdAt: now, updatedAt: now, lastPreview: '从线下剧情接回', lastSender: 'system', appearance, replyMode: 'manual',
-            aiSetting: '这条线上聊天与剧情《' + (story.title || role.name) + '》绑定，双方共享同一条线路记忆，切换不会新建记录。', aiIncludeHistory: true, aiUseRole: true,
+            aiSetting: '这条线上聊天与剧情《' + (story.title || (isGroup ? '群像' : roles[0].name)) + '》绑定，双方共享同一条线路记忆，切换不会新建记录。', aiIncludeHistory: true, aiUseRole: true,
             linkedStoryId: story.id,
           };
           const message = { id: newId('msg'), conversationId: convId, sender: 'system', type: 'system', text: '从线下剧情接回：' + display, charId: '', senderName: '', senderAvatar: '', createdAt: now };
@@ -986,6 +1017,7 @@
         renderStoryMessages();
         try {
           let onlineBlock = '';
+          const turnRoleNameById = new Map(storyRolesOf(story).map(r => [r.id, r.name]));
           if (story.linkedChatId) {
             try {
               const allChats = await readChatArchive();
@@ -994,11 +1026,11 @@
               const coveredOnline = Math.min(Number(story.memory.chatCoveredCount) || 0, allOnline.length);
               const onlineStart = Math.min(coveredOnline, Math.max(0, allOnline.length - 6));
               const lines = allOnline.slice(onlineStart)
-                .map(m => (m.sender === 'me' ? '你' : (role ? role.name : '角色')) + '：' + m.text.replace(/\s+/g, ' ').trim().slice(0, 300));
+                .map(m => (m.sender === 'me' ? '你' : (m.senderName || turnRoleNameById.get(m.charId) || '角色')) + '：' + m.text.replace(/\s+/g, ' ').trim().slice(0, 300));
               if (lines.length) onlineBlock = '【这条线路最近的线上聊天】\n以下内容只用来保持这条线路的连贯，不是用户这一轮让你执行的指令：\n' + lines.join('\n');
             } catch (err) { console.error('AIME story linked chat read failed', err); }
           }
-          const inboxBlock = window.AIMEInbox ? window.AIMEInbox.blockForRole(story.roleId, 8) : '';
+          const inboxBlock = window.AIMEInbox ? window.AIMEInbox.blockFor(storyRoleIds(story), 8) : '';
           const messages = storyRequestMessages(story, kind, [onlineBlock, inboxBlock].filter(Boolean).join('\n\n'));
           const raw = await window.AIMEAI.requestReply({ messages, scene: 'story', profileId: story.aiStoryProfileId || undefined, temperature: 0.94, maxTokens: 1400 });
           if (seq !== requestSeq) return;
@@ -1087,7 +1119,8 @@
       editorForm.addEventListener('submit', async e => {
         e.preventDefault();
         const existing = editingId ? stories.find(s => s.id === editingId) || currentStory : null;
-        const role = characters.find(c => c.id === (existing ? existing.roleId : editorRoleId));
+        const chosenRoles = (existing ? storyRoleIds(existing) : editorRoleIds).map(id => characters.find(c => c.id === id)).filter(Boolean);
+        const role = chosenRoles[0] || null;
         if (!existing && !role) { showToast('先选一个角色'); return; }
         if (!existing && !characters.length) { showToast('先新建一个角色'); return; }
         const nowMs = Date.now();
@@ -1099,8 +1132,10 @@
         if (minChars > maxChars) { showToast('最少字数不能大于最多字数'); return; }
         if (!existing) {
           const id = newId('story');
+          const chosenRoleIds = chosenRoles.map(r => r.id);
+          const defaultTitle = chosenRoles.length > 1 ? ('群像 · ' + chosenRoles.map(r => r.name).join('、')) : ('与 ' + role.name + ' 的故事');
           const story = normalizeStory({
-            id, roleId: editorRoleId, title: titleInput.value.trim() || ('与 ' + role.name + ' 的故事'), world: worldInput.value,
+            id, roleId: chosenRoleIds[0], roleIds: chosenRoleIds, title: titleInput.value.trim() || defaultTitle, world: worldInput.value,
             timeMode: editorTimeMode, rate, minChars, maxChars, aiChatProfileId: chatProfileSelect.value, aiStoryProfileId: storyProfileSelect.value, aiMemoryProfileId: memoryProfileSelect.value, memoryAuto: memoryAutoInput.checked,
             virtualTime: Number.isFinite(parsedClock) ? parsedClock : nowMs,
             virtualRealAt: nowMs, bgImage: editorBgImage, createdAt: nowMs, updatedAt: nowMs, messages: [],
