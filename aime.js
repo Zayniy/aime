@@ -1718,7 +1718,16 @@
       showToast(role ? ('已用 ' + role.name + ' 的身份发朋友圈') : '已发到我的朋友圈');
       const first = feedEl.firstElementChild;
       if (first) first.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      if (role) recordRolePostMemory(role, post).catch(err => console.error('AIME role moment memory write failed', err));
     });
+    async function recordRolePostMemory(role, post) {
+      if (!role || !window.AIMEInbox || !window.AIMEInbox.appendLineMemory) return;
+      try {
+        const stories = await new Promise(resolve => { const req = indexedDB.open('aime-story'); req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains('stories')) req.result.createObjectStore('stories', { keyPath: 'id' }); }; req.onsuccess = () => { const db = req.result; if (!db.objectStoreNames.contains('stories')) { db.close(); resolve([]); return; } const tx = db.transaction('stories', 'readonly'); const q = tx.objectStore('stories').getAll(); tx.oncomplete = () => { db.close(); resolve(q.result || []); }; tx.onerror = () => { db.close(); resolve([]); }; }; req.onerror = () => resolve([]); });
+        const line = stories.filter(st => st && st.roleId === role.id).sort((a,b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0))[0]; if (!line) return;
+        await window.AIMEInbox.appendLineMemory(line.id, '【朋友圈】' + role.name + '发了：「' + String(post.text || '（图片动态）').replace(/\s+/g, ' ').trim().slice(0, 420) + '」', { category: 'event' });
+      } catch (err) { console.error('AIME role moment memory write failed', err); }
+    }
 
     /* comment composer + shared character library */
     function renderRolePicker() {
@@ -1851,11 +1860,11 @@
       const role = characters.find(c => c.id === targetRoleId) || (raw ? { id: raw.id, name: raw.name, avatar: raw.avatar || '' } : null);
       if (!role) return;
       const selectedStoryId = (target && target.storyId) || '';
-      let memory = '';
+      let memory = ''; let memoryStoryId = '';
       try {
         const stories = await new Promise(resolve => { const req = indexedDB.open('aime-story'); req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains('stories')) req.result.createObjectStore('stories', { keyPath: 'id' }); }; req.onsuccess = () => { const db = req.result; if (!db.objectStoreNames.contains('stories')) { db.close(); resolve([]); return; } const tx = db.transaction('stories', 'readonly'); const q = tx.objectStore('stories').getAll(); tx.oncomplete = () => { db.close(); resolve(q.result || []); }; tx.onerror = () => { db.close(); resolve([]); }; }; req.onerror = () => resolve([]); });
         const own = stories.filter(st => st && st.roleId === role.id); const line = own.find(st => st.id === selectedStoryId) || own.sort((a,b) => (Number(b.updatedAt)||0) - (Number(a.updatedAt)||0))[0];
-        if (line) { const m = line.memory || {}; if (line.title) memory += '\n当前线路：' + line.title; if (m.summary) memory += '\n前情摘要：' + m.summary; if (Array.isArray(m.items) && m.items.length) memory += '\n长期记忆：' + m.items.slice(-12).map(i => i.text).join('；'); const recent = (line.messages || []).slice(-3).map(m => (m.role === 'assistant' ? role.name : '用户') + '：' + m.text).join('\n'); if (recent) memory += '\n最近剧情：\n' + recent.slice(0, 1200); }
+        if (line) { memoryStoryId = line.id; const m = line.memory || {}; if (line.title) memory += '\n当前线路：' + line.title; if (m.summary) memory += '\n前情摘要：' + m.summary; if (Array.isArray(m.items) && m.items.length) memory += '\n长期记忆：' + m.items.slice(-12).map(i => i.text).join('；'); const recent = (line.messages || []).slice(-3).map(m => (m.role === 'assistant' ? role.name : '用户') + '：' + m.text).join('\n'); if (recent) memory += '\n最近剧情：\n' + recent.slice(0, 1200); }
       } catch (_) {}
       const thread = post.comments.slice(-10).map(c => (c.byMe ? (state.profile.name.trim() || '我') : c.name || '角色') + (c.replyToName ? ' 回复 ' + c.replyToName : '') + '：' + c.text).join('\n');
       const system = '你是「' + role.name + '」。你正在朋友圈评论区回复用户。请严格按照角色身份、性格、原设定和这条线路的实时记忆说话。只看你能知道的信息，不写旁白、动作、括号或场景描写。回复要短，一到两句，直接写评论正文。\n' + [raw && raw.identity ? '身份：' + raw.identity : '', raw && raw.personality ? '性格：' + raw.personality : '', raw && raw.original ? '原设定：' + String(raw.original).slice(0, 1800) : ''].filter(Boolean).join('\n') + memory + '\n\n【朋友圈正文】\n' + (post.text.trim() || '（只有图片，没有配文字）') + '\n\n【评论区】\n' + thread;
@@ -1864,6 +1873,7 @@
       const latest = state.posts.find(p => p.id === post.id); if (!latest || !latest.comments.some(c => c.id === userComment.id)) return;
       latest.comments.push({ id: newId('cm'), charId: role.id, name: role.name, avatar: role.avatar || '', text: reply, createdAt: Date.now(), replyToId: userComment.id, replyToName: state.profile.name.trim() || '我', storyId: selectedStoryId });
       persistState(); if (active) renderFeed();
+      if (memoryStoryId && window.AIMEInbox && window.AIMEInbox.appendLineMemory) { const clip = s => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 180); window.AIMEInbox.appendLineMemory(memoryStoryId, '【朋友圈评论】在朋友圈「' + clip(post.text || '（图片动态）') + '」下，' + (userComment.name || '用户') + '说：「' + clip(userComment.text) + '」；' + role.name + '回复：「' + clip(reply) + '」', { category: 'event' }).catch(err => console.error('AIME moment memory write failed', err)); }
     }
 
     document.addEventListener('keydown', (e) => {

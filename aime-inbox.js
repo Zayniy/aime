@@ -21,6 +21,31 @@
       req.onerror = () => resolve([]);
     });
   }
+  function appendLineMemory(storyId, text, opts = {}) {
+    const clean = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 600); if (!storyId || !clean) return Promise.resolve(false);
+    return new Promise(resolve => {
+      let req; try { req = indexedDB.open('aime-story'); } catch (_) { resolve(false); return; }
+      req.onupgradeneeded = () => { const db = req.result; if (!db.objectStoreNames.contains('stories')) db.createObjectStore('stories', { keyPath: 'id' }); };
+      req.onerror = () => resolve(false);
+      req.onsuccess = () => {
+        const db = req.result; if (!db.objectStoreNames.contains('stories')) { db.close(); resolve(false); return; }
+        let tx; try { tx = db.transaction('stories', 'readwrite'); } catch (_) { db.close(); resolve(false); return; }
+        const store = tx.objectStore('stories'); const get = store.get(storyId); let result = false;
+        get.onsuccess = () => { const story = get.result; if (!story) return; const now = Date.now(); story.memory = story.memory || {}; story.memory.items = Array.isArray(story.memory.items) ? story.memory.items : [];
+          if (story.memory.items.some(i => i && i.text === clean)) return;
+          const allowed = ['relation', 'event', 'promise', 'foreshadow', 'other']; story.memory.items.push({ id: 'mem_' + now.toString(36) + '_' + Math.random().toString(36).slice(2, 6), category: allowed.includes(opts.category) ? opts.category : 'event', text: clean, source: opts.source === 'user' ? 'user' : 'ai', pinned: false, createdAt: now, updatedAt: now }); story.memory.updatedAt = now; story.updatedAt = now; store.put(story); result = true; };
+        tx.oncomplete = () => { db.close(); resolve(result); }; tx.onerror = () => { db.close(); resolve(false); }; tx.onabort = () => { db.close(); resolve(false); };
+      };
+    });
+  }
+  async function recordInboxMemory(item, role, reply) {
+    try {
+      const stories = await listStoryRecords(); const line = stories.find(s => s.id === item.storyId) || stories.filter(s => s && s.roleId === role.id).sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0))[0];
+      if (!line) return false; const label = KINDS[item.kind] || '站内互动';
+      const src = String(item.text || '').replace(/\s+/g, ' ').trim().slice(0, 240); const answered = String(reply || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+      return await appendLineMemory(line.id, '【' + label + '】用户发给' + role.name + '：「' + src + '」；' + role.name + '回应：「' + answered + '」', { category: 'event' });
+    } catch (err) { console.error('AIME inbox memory write failed', err); return false; }
+  }
   async function generateInboxReply(role, item) {
     if (!window.AIMEAI || !window.AIMEAI.isConfigured()) throw new Error('ai-not-ready');
     const kindLabel = KINDS[item.kind] || '留言';
@@ -86,7 +111,7 @@
         try {
           const reply = await generateInboxReply(role, item);
           if (!reply) throw new Error('empty-reply');
-          appendReply(item.id, reply, role.name); replyEl.textContent = reply; note.textContent = '已送达 ' + role.name + ' · TA 的回应在下面'; try { window.dispatchEvent(new CustomEvent('aime:inbox-reply', { detail: { itemId: item.id, sourceKind: item.sourceKind, sourceId: item.sourceId, roleName: role.name, reply } })); } catch (_) {}
+          appendReply(item.id, reply, role.name); recordInboxMemory(item, role, reply).catch(err => console.error('AIME inbox memory write failed', err)); replyEl.textContent = reply; note.textContent = '已送达 ' + role.name + ' · TA 的回应在下面'; try { window.dispatchEvent(new CustomEvent('aime:inbox-reply', { detail: { itemId: item.id, sourceKind: item.sourceKind, sourceId: item.sourceId, roleName: role.name, reply } })); } catch (_) {}
           btn.disabled = false; btn.textContent = '再寄一封';
         } catch (err) {
           console.error('AIME inbox reply failed', err); replyEl.hidden = true; note.textContent = '已送达 ' + role.name + '。这次没有生成回应，下次聊天或剧情会带上。'; btn.disabled = false; btn.textContent = '放进收件箱';
@@ -195,5 +220,5 @@
     if (unread.length) markRead(unread);
     inboxViewEl.classList.add('show'); inboxViewEl.setAttribute('aria-hidden', 'false');
   }
-  window.AIMEInbox = { KINDS, add, listForRole, listForRoles, markRead, blockFor, blockForRole, remove, clear, openComposer, appendReply, openInbox, listRecent };
+  window.AIMEInbox = { KINDS, add, listForRole, listForRoles, markRead, blockFor, blockForRole, remove, clear, openComposer, appendReply, openInbox, listRecent, appendLineMemory };
 })();
