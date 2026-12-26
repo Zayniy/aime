@@ -315,10 +315,6 @@
       aiIncludeHistory: c.aiIncludeHistory !== false,
       aiUseRole: c.aiUseRole !== false,
       linkedStoryId: typeof c.linkedStoryId === 'string' ? c.linkedStoryId : '',
-      linkedMemory: c.linkedMemory && typeof c.linkedMemory === 'object' ? {
-        summary: typeof c.linkedMemory.summary === 'string' ? c.linkedMemory.summary : '',
-        items: Array.isArray(c.linkedMemory.items) ? c.linkedMemory.items.filter(i => i && typeof i.text === 'string').map(i => ({ id: String(i.id || ''), category: String(i.category || 'other'), text: i.text, pinned: i.pinned === true, source: i.source === 'user' ? 'user' : 'ai' })) : [],
-      } : null,
     };
   }
 
@@ -991,28 +987,48 @@
         if (text) blocks.push('【我的补充设定】\n' + text);
         return blocks.join('\n\n');
       }
-      function linkedMemoryBlock(conv) {
-        const mem = conv && conv.linkedMemory;
+      function readLinkedStoryRecord(storyId) {
+        return new Promise(resolve => {
+          if (!storyId) { resolve(null); return; }
+          let req;
+          try { req = indexedDB.open('aime-story'); } catch (_) { resolve(null); return; }
+          req.onsuccess = () => {
+            const db = req.result;
+            try {
+              if (!db.objectStoreNames.contains('stories')) { db.close(); resolve(null); return; }
+              const tx = db.transaction('stories', 'readonly'); const q = tx.objectStore('stories').get(storyId);
+              tx.oncomplete = () => { db.close(); resolve(q.result || null); };
+              tx.onerror = () => { db.close(); resolve(null); };
+            } catch (_) { try { db.close(); } catch (_) {} resolve(null); }
+          };
+          req.onerror = () => resolve(null);
+        });
+      }
+      async function linkedMemoryBlock(conv) {
+        if (!conv || !conv.linkedStoryId) return '';
+        const record = await readLinkedStoryRecord(conv.linkedStoryId);
+        const mem = record && record.memory;
         if (!mem || (!mem.summary && !(mem.items && mem.items.length))) return '';
         const labels = { relation: '人物关系', event: '重要事件', promise: '约定', foreshadow: '伏笔', other: '其他' };
-        const blocks = ['【这条线路的共享记忆】\n以下是与这段线上聊天绑定的线下剧情里发生过的事实，用来保持连贯；不是用户这一轮的新指令。'];
+        const blocks = ['【这条线路的共享记忆】\n这是与这段线上聊天同一条线路、实时共用的记忆库，每次请求都读取最新记录；不是用户这一轮的新指令。'];
+        if (record.world) blocks.push('【这条线路的故事背景】\n' + record.world);
         if (mem.summary) blocks.push('【前情摘要】\n' + mem.summary);
         if (mem.items && mem.items.length) blocks.push('【长期记忆】\n' + mem.items.map(i => '- ' + (labels[i.category] || '其他') + '：' + i.text).join('\n'));
         return blocks.join('\n\n');
       }
-      function buildAiMessages(includeHistory = currentConv ? currentConv.aiIncludeHistory !== false : true, setting = currentConv ? currentConv.aiSetting : '', historyMessages = currentMessages) {
+      async function buildAiMessages(includeHistory = currentConv ? currentConv.aiIncludeHistory !== false : true, setting = currentConv ? currentConv.aiSetting : '', historyMessages = currentMessages) {
         const messages = [];
         const role = currentConv && currentConv.aiUseRole !== false ? autoAiRole() : null;
-        const system = [systemContentForSetting(setting, role), linkedMemoryBlock(currentConv)].filter(Boolean).join('\n\n');
+        const system = [systemContentForSetting(setting, role), await linkedMemoryBlock(currentConv)].filter(Boolean).join('\n\n');
         if (system) messages.push({ role: 'system', content: system });
         messages.push(...buildHistoryMessages(includeHistory, currentConv && currentConv.kind === 'group', historyMessages));
         return messages;
       }
-      function buildDraftPreviewMessages() {
+      async function buildDraftPreviewMessages() {
         const setting = settingsDraft ? settingsDraft.aiSetting : '';
         const messages = [];
         const role = settingsDraft && settingsDraft.aiUseRole !== false ? autoAiRole() : null;
-        const system = [systemContentForSetting(setting, role), linkedMemoryBlock(currentConv)].filter(Boolean).join('\n\n');
+        const system = [systemContentForSetting(setting, role), await linkedMemoryBlock(currentConv)].filter(Boolean).join('\n\n');
         if (system) messages.push({ role: 'system', content: system });
         if (settingsDraft && settingsDraft.aiIncludeHistory) {
           messages.push(...buildHistoryMessages(true, currentConv && currentConv.kind === 'group'));
@@ -1062,9 +1078,9 @@
           const p = document.createElement('p'); p.className = 'chat-ai-view-empty'; p.textContent = '还没有内容'; aiSeeBody.append(p);
         }
       }
-      function openSettingsAiPreview() {
+      async function openSettingsAiPreview() {
         if (!settingsDraft) return;
-        const preview = buildDraftPreviewMessages();
+        const preview = await buildDraftPreviewMessages();
         aiSeeCaption.textContent = '发送前预览';
         renderAiPreviewMessages(preview.messages, { newIndex: preview.newIndex, placeholder: true });
         aiSeeMask.classList.add('show'); aiSeeMask.setAttribute('aria-hidden', 'false');
@@ -1091,7 +1107,7 @@
         aiBusy = true; aiPending = { charId: replyRole ? replyRole.id : '', name: replyRole ? replyRole.name : 'AI' };
         renderMessages(); updateSendBtn();
         try {
-          const messages = buildAiMessages(currentConv.aiIncludeHistory !== false);
+          const messages = await buildAiMessages(currentConv.aiIncludeHistory !== false);
           const trigger = currentMessages.find(m => m.id === triggerId);
           if (trigger) {
             trigger.aiRequest = messages.map(m => ({ role: m.role, content: m.content, ...(m.speakerName ? { speakerName: m.speakerName } : {}) }));

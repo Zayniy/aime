@@ -144,6 +144,7 @@
       summary: typeof m.summary === 'string' ? m.summary.trim() : '',
       items,
       coveredCount: Math.max(0, Math.floor(Number(m.coveredCount) || 0)),
+      chatCoveredCount: Math.max(0, Math.floor(Number(m.chatCoveredCount) || 0)),
       updatedAt: Number(m.updatedAt) || 0,
     };
   }
@@ -647,16 +648,6 @@
         const i = stories.findIndex(x => x.id === story.id);
         if (i >= 0) stories[i] = story; else stories.push(story);
       }
-      async function syncLinkedMemory(story) {
-        if (!story || !story.linkedChatId) return;
-        try {
-          const all = await readChatArchive();
-          const conv = all.find(c => c.id === story.linkedChatId);
-          if (!conv) return;
-          conv.linkedMemory = { summary: story.memory.summary || '', items: story.memory.items.map(i => ({ id: i.id, category: i.category, text: i.text, pinned: i.pinned, source: i.source })) };
-          await updateChatConversation(conv);
-        } catch (err) { console.error('AIME linked memory sync failed', err); }
-      }
       /* memory library */
       function syncMemoryTabs() {
         $$('[data-memory-filter]', memoryTabs).forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.memoryFilter === memoryFilter)));
@@ -723,24 +714,35 @@
         }
         const memory = story.memory;
         const start = Math.min(memory.coveredCount || 0, story.messages.length);
-        if (start >= story.messages.length) {
-          if (options.manual) showToast('没有新的剧情需要整理');
+        let chatMessages = [];
+        if (story.linkedChatId) {
+          try {
+            const all = await readChatArchive(); const conv = all.find(c => c.id === story.linkedChatId);
+            chatMessages = (conv && conv.messages || []).filter(m => m && m.sender !== 'system' && typeof m.text === 'string' && m.text.trim());
+          } catch (err) { console.error('AIME story memory chat read failed', err); }
+        }
+        const chatStart = Math.min(memory.chatCoveredCount || 0, chatMessages.length);
+        if (start >= story.messages.length && chatStart >= chatMessages.length) {
+          if (options.manual) showToast('没有新的内容需要整理');
           return;
         }
         const upto = story.messages.length;
-        const newText = story.messages.slice(start, upto).map(m => m.role === 'assistant' ? '剧情：' + m.text : '我：' + (m.kind === 'continue' ? '继续。' : m.text)).join('\n\n');
+        const storyRole = characters.find(c => c.id === story.roleId) || null;
+        const storyText = story.messages.slice(start, upto).map(m => m.role === 'assistant' ? '线下剧情：' + m.text : '线下·我：' + (m.kind === 'continue' ? '继续。' : m.text)).join('\n\n');
+        const chatText = chatMessages.slice(chatStart).map(m => (m.sender === 'me' ? '线上·我：' : '线上·' + (storyRole ? storyRole.name : '角色') + '：') + m.text.replace(/\s+/g, ' ').trim().slice(0, 400)).join('\n');
+        const newText = [storyText, chatText].filter(Boolean).join('\n\n');
         const oldSummary = memory.summary || '（无）';
         const oldAuto = memory.items.filter(i => i.source === 'ai' && !i.pinned).map(i => '- ' + (MEMORY_LABELS[i.category] || '其他') + '：' + i.text).join('\n') || '（无）';
         const locked = memory.items.filter(i => i.source === 'user' || i.pinned).map(i => '- ' + (MEMORY_LABELS[i.category] || '其他') + '：' + i.text).join('\n') || '（无）';
         const prompt = [
-          '你是互动小说的记忆整理员。请把旧记忆和新增剧情合并成一份新的长期记忆。',
+          '你是互动小说的线路记忆整理员。请把旧记忆、新增线下剧情和同一条线路的线上聊天合并成一份新的长期记忆。',
           '只输出一个 JSON 对象，不要 Markdown 代码块，不要解释：',
           '{"summary":"前情摘要，按时间顺序用简洁文字写已经发生的主要情节，400 字以内","items":[{"category":"relation|event|promise|foreshadow|other","text":"一条长期有用的记忆"}]}',
           '规则：只记录以后还会用到的事实——人物关系变化、重要事件、约定、尚未解决的伏笔；不要写一次性的气氛、修辞和普通对白；不要编造；不要把角色原设定当成剧情新发生的事。items 最多 12 条，每条 60 字以内，分类只能从 relation / event / promise / foreshadow / other 中选。',
           '已有的前情摘要：\n' + oldSummary,
           '已有的自动长期记忆：\n' + oldAuto,
           '用户添加或固定的记忆（必须原样保留，不要复述进 items）：\n' + locked,
-          '新增剧情：\n' + newText,
+          '新增内容（同一条线路的线下剧情与线上聊天）：\n' + newText,
         ].join('\n\n');
         const seq = ++memoryRequestSeq;
         memoryBusy = true;
@@ -768,10 +770,10 @@
           memory.summary = summary;
           memory.items = [...keep, ...autoItems.filter(i => !lockedKeys.has(i.text.replace(/\s+/g, '').toLowerCase()))];
           memory.coveredCount = upto;
+          memory.chatCoveredCount = chatMessages.length;
           memory.updatedAt = Date.now();
           story.updatedAt = Date.now();
           await dbPut(story);
-          await syncLinkedMemory(story);
           if (currentStory && currentStory.id === story.id) {
             if (memoryMask.classList.contains('show')) renderMemoryPanel();
             if (options.manual) showToast('记忆已整理');
@@ -887,7 +889,7 @@
             createdAt: now, updatedAt: now, messages: [], memory: { summary, items: [], coveredCount: 0, updatedAt: now },
           });
           await dbPut(story); stories.push(story);
-          conv.linkedStoryId = id; conv.linkedMemory = { summary, items: [] };
+          conv.linkedStoryId = id; delete conv.linkedMemory;
           await updateChatConversation(conv);
           showToast('这条线路已绑定');
           navigate('story/' + id);
@@ -902,20 +904,14 @@
         chatLinkBusy = true;
         try {
           const now = Date.now(); const convId = newId('conv'); const mem = story.memory || normalizeMemory();
-          const blocks = ['你刚从一段线下互动剧情回到线上聊天。请记得下面已经发生的事，并以「' + role.name + '」的身份自然接着聊天。'];
-          if (story.title) blocks.push('【故事】' + story.title);
-          if (story.world) blocks.push('【故事背景】' + story.world);
-          if (mem.summary) blocks.push('【前情摘要】\n' + mem.summary);
-          if (mem.items.length) blocks.push('【长期记忆】\n' + mem.items.map(i => '- ' + (MEMORY_LABELS[i.category] || '其他') + '：' + i.text).join('\n'));
           const last = [...story.messages].reverse().find(m => m.role === 'assistant');
-          if (last) blocks.push('【最近一段剧情】\n' + last.text.slice(0, 900));
           const display = (mem.summary || (last ? last.text : '') || '这段剧情还没有开始。').replace(/\s+/g, ' ').trim().slice(0, 460);
-          const appearance = { bg: '', bgOpacity: 100, meColor: '#D7EDFF', otherColor: '#FFF2D9', shape: 'round', bubbleStyle: 'round', bubbleLayout: 'long', bubbleCss: '', bubbleCssName: '' };
+          const appearance = { bg: '', bgOpacity: 100, meColor: '#D7EDFF', otherColor: '#FFF2D9', shape: 'round', bubbleStyle: 'round', bubbleLayout: 'split', bubbleCss: '', bubbleCssName: '' };
           const conversation = {
             id: convId, kind: 'dm', title: story.title || ('与 ' + role.name + ' 的聊天'), subtitle: '从线下剧情接回', charIds: [role.id], avatar: '',
             createdAt: now, updatedAt: now, lastPreview: '从线下剧情接回', lastSender: 'system', appearance, replyMode: 'manual',
-            aiSetting: blocks.join('\n\n').slice(0, 6000), aiIncludeHistory: true, aiUseRole: true,
-            linkedStoryId: story.id, linkedMemory: { summary: mem.summary, items: mem.items.map(i => ({ ...i })) },
+            aiSetting: '这条线上聊天与剧情《' + (story.title || role.name) + '》绑定，双方共享同一条线路记忆，切换不会新建记录。', aiIncludeHistory: true, aiUseRole: true,
+            linkedStoryId: story.id,
           };
           const message = { id: newId('msg'), conversationId: convId, sender: 'system', type: 'system', text: '从线下剧情接回：' + display, charId: '', senderName: '', senderAvatar: '', createdAt: now };
           await writeChatArchive(conversation, message);
@@ -1115,7 +1111,7 @@
         } else if (btn.dataset.memAction === 'pin') {
           item.pinned = !item.pinned; item.updatedAt = Date.now();
         } else return;
-        try { await persistStory(currentStory); await syncLinkedMemory(currentStory); renderMemoryPanel(); }
+        try { await persistStory(currentStory); renderMemoryPanel(); }
         catch (err) { console.error(err); showToast('没存下，再试一次'); }
       });
       memorySummarizeBtn.addEventListener('click', () => { if (currentStory) summarizeStoryMemory(currentStory, { manual: true }); });
@@ -1137,7 +1133,7 @@
         } else {
           currentStory.memory.items.push({ id: newId('mem'), category: memoryEditingCat, text: text.slice(0, 600), source: 'user', pinned: memoryPinned.checked, createdAt: Date.now(), updatedAt: Date.now() });
         }
-        try { await persistStory(currentStory); await syncLinkedMemory(currentStory); closeMemoryEditor(); renderMemoryPanel(); }
+        try { await persistStory(currentStory); closeMemoryEditor(); renderMemoryPanel(); }
         catch (err) { console.error(err); showToast('没存下，再试一次'); }
       });
       aiSeeOpen.addEventListener('click', previewNextRequest);
