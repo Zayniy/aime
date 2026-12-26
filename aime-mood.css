@@ -13,3 +13,12 @@
 .mp-them-card .mp-them-date { margin-top: 10px; color: var(--ink-soft, #6a5d50); font-size: 12px; }
 .mp-them-card .mp-them-name { margin-top: 3px; font-family: var(--font-serif, Georgia, serif); font-size: 20px; font-weight: 500; }
 .mp-them-card p { margin: 10px 0 0; font-size: 13px; line-height: 1.85; white-space: pre-wrap; }
+
+/* large reference-style 我/他 switch */
+.mp-side-switch { display: grid; grid-template-columns: 1fr 1fr; width: 100%; box-sizing: border-box; gap: 4px; margin: 2px 0 14px; padding: 5px; border: 1px solid rgba(255,255,255,.75); border-radius: 999px; background: rgba(255,255,255,.35); }
+.mp-side-switch button { min-height: 46px; min-width: 0; border-radius: 999px; font-size: 16px; font-weight: 500; color: var(--ink-soft, #6a5d50); }
+.mp-side-switch button[aria-pressed="true"] { background: rgba(255,255,255,.9); color: var(--ink, #3d342c); box-shadow: 0 2px 8px rgba(80,60,40,.07); }
+.mp-calendar[hidden], #moodEditorSection[hidden] { display: none !important; }
+.mp-them-note-field { display: flex; flex-direction: column; gap: 5px; margin-top: 10px; color: var(--ink-soft, #6a5d50); font-size: 11px; }
+.mp-them-note-field textarea { width: 100%; box-sizing: border-box; padding: 10px 11px; border: 1px solid var(--ink-line, #e0d6c9); border-radius: 13px; background: #fffdf9; color: var(--ink); font: inherit; font-size: 13px; line-height: 1.7; resize: vertical; }
+.mp-them-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }

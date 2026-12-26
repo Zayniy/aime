@@ -6,10 +6,11 @@
 <meta name="theme-color" content="#FDFBF8">
 <meta name="robots" content="noindex, nofollow">
 <title>AIME</title>
-<link rel="stylesheet" href="./aime.css?v=20261226r">
-<link rel="stylesheet" href="./aime-story.css?v=20261226r">
-  <link rel="stylesheet" href="./aime-games.css?v=20261226r">
-  <link rel="stylesheet" href="./aime-universe.css?v=20261226r">
+<link rel="stylesheet" href="./aime.css?v=20261226s">
+<link rel="stylesheet" href="./aime-story.css?v=20261226s">
+<link rel="stylesheet" href="./aime-mood.css?v=20261226s">
+  <link rel="stylesheet" href="./aime-games.css?v=20261226s">
+  <link rel="stylesheet" href="./aime-universe.css?v=20261226s">
 </head>
 <body data-route="splash">
 <div id="app">
@@ -607,16 +608,21 @@
       <div class="mp-app">
         <header class="mp-head">
           <h1 class="mp-title">心情拍立得</h1>
-          <div class="mp-side-switch" id="moodSideSwitch" role="group" aria-label="谁的心情">
-            <button type="button" data-mood-side="me" aria-pressed="true">我</button>
-            <button type="button" data-mood-side="them" aria-pressed="false">他</button>
-          </div>
         </header>
+        <div class="mp-side-switch" id="moodSideSwitch" role="group" aria-label="谁的心情">
+          <button type="button" data-mood-side="me" aria-pressed="true">我</button>
+          <button type="button" data-mood-side="them" aria-pressed="false">他</button>
+        </div>
         <section class="mp-them-panel" id="moodThemPanel" hidden>
           <div class="mp-them-controls">
             <label>给谁写<select id="moodThemRole"></select></label>
             <label>日期<input id="moodThemDate" type="date"></label>
-            <button class="mp-save-btn" id="moodThemGenerate" type="button">让 TA 写这一天</button>
+            <label>心情<select id="moodThemMood"></select></label>
+          </div>
+          <label class="mp-them-note-field">角色的话<textarea id="moodThemNote" rows="3" maxlength="180" placeholder="写一句角色这一天的心情……"></textarea></label>
+          <div class="mp-them-actions">
+            <button class="mp-save-btn" id="moodThemSave" type="button">保存这一张</button>
+            <button class="mp-save-btn" id="moodThemGenerate" type="button">让 AI 写</button>
           </div>
           <p class="mp-them-status" id="moodThemStatus"></p>
           <div id="moodThemPreview"></div>
@@ -2295,19 +2301,19 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <noscript><p class="noscript">这个页面需要启用 JavaScript 才能显示。</p></noscript>
-<script src="./aime-chat.js?v=20261226r" defer></script>
-<script src="./aime-mood.js?v=20261226r" defer></script>
-  <script src="./aime-games.js?v=20261226r" defer></script>
-<script src="./aime-universe.js?v=20261226r" defer></script>
-<script src="./aime-role.js?v=20261226r" defer></script>
-<script src="./aime-crop.js?v=20261226r" defer></script>
-<script src="./aime-appearance.js?v=20261226r" defer></script>
-  <script src="./aime-ai.js?v=20261226r" defer></script>
-  <script src="./aime-inbox.js?v=20261226r" defer></script>
-  <script src="./aime-story.js?v=20261226r" defer></script>
-<script src="./aime-invite.js?v=20261226r" defer></script>
-<script src="./aime-settings.js?v=20261226r" defer></script>
-<script src="./aime-page-bg.js?v=20261226r" defer></script>
-<script src="./aime.js?v=20261226r" defer></script>
+<script src="./aime-chat.js?v=20261226s" defer></script>
+<script src="./aime-mood.js?v=20261226s" defer></script>
+  <script src="./aime-games.js?v=20261226s" defer></script>
+<script src="./aime-universe.js?v=20261226s" defer></script>
+<script src="./aime-role.js?v=20261226s" defer></script>
+<script src="./aime-crop.js?v=20261226s" defer></script>
+<script src="./aime-appearance.js?v=20261226s" defer></script>
+  <script src="./aime-ai.js?v=20261226s" defer></script>
+  <script src="./aime-inbox.js?v=20261226s" defer></script>
+  <script src="./aime-story.js?v=20261226s" defer></script>
+<script src="./aime-invite.js?v=20261226s" defer></script>
+<script src="./aime-settings.js?v=20261226s" defer></script>
+<script src="./aime-page-bg.js?v=20261226s" defer></script>
+<script src="./aime.js?v=20261226s" defer></script>
 </body>
 </html>

@@ -222,6 +222,9 @@ const S = '#4A4038';
       const themRole = $('#moodThemRole');
       const themDate = $('#moodThemDate');
       const themGenerate = $('#moodThemGenerate');
+      const themSave = $('#moodThemSave');
+      const themMood = $('#moodThemMood');
+      const themNote = $('#moodThemNote');
       const themStatus = $('#moodThemStatus');
       const themPreview = $('#moodThemPreview');
       const calendarSection = $('.mp-calendar');
@@ -405,7 +408,11 @@ const S = '#4A4038';
       function renderThemCurrent() {
         const key = themDate.value, rec = roleMoods[key], selected = themRole.value;
         themPreview.textContent = '';
-        if (!rec || (selected && rec.roleId !== selected)) { themStatus.textContent = selected ? '选好角色后会自动写这一天的心情。' : '先选一名角色。'; return; }
+        if (!rec || (selected && rec.roleId !== selected)) {
+          themNote.value = ''; themStatus.textContent = selected ? '可以直接写这张角色拍立得，也可以点「让 AI 写」。' : '先选一名角色，再写或让 AI 写这一天的心情。';
+          return;
+        }
+        themMood.value = rec.mood || 'happy'; themNote.value = rec.note || '';
         themStatus.textContent = '角色拍立得已保存，点开可以看详情。';
         const card = document.createElement('button'); card.type = 'button'; card.className = 'mp-them-card';
         const face = document.createElement('div'); face.className = 'mp-them-face'; face.innerHTML = buildMoodSvg(rec.mood);
@@ -413,18 +420,23 @@ const S = '#4A4038';
         const name = document.createElement('div'); name.className = 'mp-them-name'; name.textContent = rec.roleName || '角色';
         const note = document.createElement('p'); note.textContent = rec.note || '';
         card.append(face, date, name, note);
-        card.addEventListener('click', () => {
-          const [y, m, d] = key.split('-').map(Number); openDetailModal(key, y, m - 1, d, rec);
-          modalDate.textContent = modalDate.textContent + ' · ' + (rec.roleName || '角色');
-          modalReplies.hidden = true; modalReplies.textContent = ''; modalSend.hidden = true;
-        });
+        card.addEventListener('click', () => { const [y, m, d] = key.split('-').map(Number); openDetailModal(key, y, m - 1, d, rec); modalDate.textContent = modalDate.textContent + ' · ' + (rec.roleName || '角色'); modalReplies.hidden = true; modalReplies.textContent = ''; modalSend.hidden = true; });
         themPreview.append(card);
+      }
+      function saveThemMood() {
+        const role = loadThemRoles().find(r => r.id === themRole.value), key = themDate.value, note = themNote.value.trim(), moodKey = themMood.value;
+        if (!role || !key) { themStatus.textContent = '先选日期和角色。'; return; }
+        if (!MOOD_MAP[moodKey]) { themStatus.textContent = '先选一个心情。'; return; }
+        if (!note) { themStatus.textContent = '写一句角色这一天的话，或者点「让 AI 写」。'; themNote.focus(); return; }
+        const old = roleMoods[key]; if (old && old.roleId !== role.id && !window.confirm('这一天已经记录了「' + old.roleName + '」的心情，换成「' + role.name + '」吗？')) { themRole.value = old.roleId; renderThemCurrent(); return; }
+        roleMoods[key] = { roleId: role.id, roleName: role.name, mood: moodKey, note: note.slice(0, 180), createdAt: Date.now() }; saveRoleMoods(); renderThemCurrent();
+        if (!old || old.roleId !== role.id || old.mood !== moodKey || old.note !== note.slice(0, 180)) appendRoleMoodToMemory(role.id, key + ' · ' + role.name + '的心情：' + MOOD_MAP[moodKey].name + '。' + note.slice(0, 180));
       }
       function setMoodSide(side) {
         moodSide = side === 'them' ? 'them' : 'me';
         $$('[data-mood-side]', sideSwitch).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.moodSide === moodSide)));
         themPanel.hidden = moodSide !== 'them'; calendarSection.hidden = moodSide === 'them'; editorSection.hidden = moodSide === 'them';
-        if (moodSide === 'them') { populateThemRoles(); renderThemCurrent(); } else { renderCalendar(); }
+        if (moodSide === 'them') { if (!themMood.options.length) MOODS.forEach(m => { const o = document.createElement('option'); o.value = m.key; o.textContent = m.name; themMood.append(o); }); populateThemRoles(); renderThemCurrent(); } else { renderCalendar(); }
       }
       async function generateThemMood() {
         if (themBusy) return;
@@ -559,7 +571,8 @@ const S = '#4A4038';
       $('#moodModalCloseBtn').addEventListener('click', closeDetailModal);
       sideSwitch.addEventListener('click', e => { const btn = e.target.closest('[data-mood-side]'); if (btn) setMoodSide(btn.dataset.moodSide); });
       themDate.addEventListener('change', () => { const rec = roleMoods[themDate.value]; if (rec) { populateThemRoles(rec.roleId); themRole.value = rec.roleId; } renderThemCurrent(); });
-      themRole.addEventListener('change', () => { if (!themRole.value) { renderThemCurrent(); return; } const rec = roleMoods[themDate.value]; if (!rec || rec.roleId !== themRole.value) generateThemMood(); else renderThemCurrent(); });
+      themRole.addEventListener('change', renderThemCurrent);
+      themSave.addEventListener('click', saveThemMood);
       themGenerate.addEventListener('click', generateThemMood);
       modalSend.addEventListener('click', () => { const key = detailModal.dataset.moodKey; const rec = records[key]; if (!key || !rec || !window.AIMEInbox) return; window.AIMEInbox.openComposer('mood', rec.note || '这一天只留下了心情。', { sourceKind: 'mood', sourceId: key }); });
       window.addEventListener('aime:inbox-reply', e => { const d = e.detail || {}; if (d.sourceKind !== 'mood') return; const rec = records[d.sourceId]; if (!rec) return; rec.replies = Array.isArray(rec.replies) ? rec.replies : []; rec.replies.push({ content: d.reply || '', createdAt: Date.now(), roleName: d.roleName || '' }); saveRecords(); if (detailModal.classList.contains('show') && detailModal.dataset.moodKey === d.sourceId) renderMoodReplies(d.sourceId); });
