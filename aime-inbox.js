@@ -5,10 +5,10 @@
   const KINDS = { letter: '信', mood: '心情', moments: '朋友圈', journal: '手账', note: '留言' };
   function readAll() { try { const raw = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(raw) ? raw : []; } catch (_) { return []; } }
   function writeAll(list) { localStorage.setItem(KEY, JSON.stringify(list.slice(-400))); }
-  function add({ roleId, roleName = '', kind = 'note', text = '', sourceKind = '', sourceId = '' }) {
+  function add({ roleId, roleName = '', kind = 'note', text = '', sourceKind = '', sourceId = '', storyId = '' }) {
     const clean = String(text || '').trim().slice(0, 4000);
     if (!roleId || !clean) throw new Error('empty-inbox-message');
-    const list = readAll(); const item = { id: 'ib_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6), roleId, roleName, kind: KINDS[kind] ? kind : 'note', text: clean, createdAt: Date.now(), readAt: 0, replies: [], sourceKind, sourceId };
+    const list = readAll(); const item = { id: 'ib_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6), roleId, roleName, kind: KINDS[kind] ? kind : 'note', text: clean, createdAt: Date.now(), readAt: 0, replies: [], sourceKind, sourceId, storyId };
     list.push(item); writeAll(list); try { window.dispatchEvent(new CustomEvent('aime:inbox-changed', { detail: item })); } catch (_) {}
     return item;
   }
@@ -16,6 +16,7 @@
   function listStoryRecords() {
     return new Promise(resolve => {
       let req; try { req = indexedDB.open('aime-story'); } catch (_) { resolve([]); return; }
+      req.onupgradeneeded = () => { const db = req.result; if (!db.objectStoreNames.contains('stories')) db.createObjectStore('stories', { keyPath: 'id' }); };
       req.onsuccess = () => { const db = req.result; try { if (!db.objectStoreNames.contains('stories')) { db.close(); resolve([]); return; } const tx = db.transaction('stories', 'readonly'); const q = tx.objectStore('stories').getAll(); tx.oncomplete = () => { db.close(); resolve(q.result || []); }; tx.onerror = () => { db.close(); resolve([]); }; } catch (_) { try { db.close(); } catch (_) {} resolve([]); } };
       req.onerror = () => resolve([]);
     });
@@ -27,7 +28,7 @@
     let lineContext = '';
     try {
       const stories = (await listStoryRecords()).filter(st => st && st.roleId === role.id).sort((x, y) => (Number(y.updatedAt) || 0) - (Number(x.updatedAt) || 0));
-      const line = stories[0];
+      const line = stories.find(st => st.id === item.storyId) || stories[0];
       if (line) {
         const mem = line.memory || {}; const bits = ['【这条线路 —— ' + (line.title || role.name) + '】'];
         if (line.world) bits.push('世界背景：' + line.world);
@@ -56,10 +57,15 @@
   let composeEl = null;
   function loadRoles() { try { const raw = JSON.parse(localStorage.getItem('aime.characters.v1') || '[]'); return Array.isArray(raw) ? raw.filter(r => r && r.id && r.name) : []; } catch (_) { return []; } }
   function closeComposer() { if (composeEl) { composeEl.classList.remove('show'); composeEl.setAttribute('aria-hidden', 'true'); } }
+  async function refreshInboxLines(selected = '') {
+    if (!composeEl) return; const roleId = composeEl.querySelector('#inboxRoleSelect').value; const lineSel = composeEl.querySelector('#inboxLineSelect'); if (!lineSel) return; lineSel.textContent = '';
+    const auto = document.createElement('option'); auto.value = ''; auto.textContent = '不指定线路（仅角色卡）'; lineSel.append(auto);
+    try { const stories = (await listStoryRecords()).filter(st => st && st.roleId === roleId).sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0)); stories.forEach(st => { const o = document.createElement('option'); o.value = st.id; o.textContent = st.title || '未命名剧情'; lineSel.append(o); }); if (stories.some(st => st.id === selected)) lineSel.value = selected; } catch (_) {}
+  }
   function openComposer(kind = 'note', text = '', opts = {}) {
     if (!composeEl) {
       composeEl = document.createElement('section'); composeEl.id = 'inboxComposeMask'; composeEl.className = 'inbox-compose-mask'; composeEl.setAttribute('aria-hidden', 'true');
-      composeEl.innerHTML = '<form class="inbox-compose" role="dialog" aria-modal="true" aria-labelledby="inboxComposeTitle"><button class="letter-sheet-close" id="inboxComposeClose" type="button" aria-label="收起">×</button><h2 id="inboxComposeTitle">发给 TA</h2><label class="inbox-field"><span>发给谁</span><select id="inboxRoleSelect"></select></label><label class="inbox-field"><span>内容</span><textarea id="inboxText" rows="6" maxlength="4000"></textarea></label><div class="inbox-reply" id="inboxReply" hidden></div><p class="inbox-note" id="inboxNote"></p><div class="inbox-actions"><button class="letter-secondary" id="inboxCancel" type="button">取消</button><button class="letter-primary" id="inboxSend" type="submit">放进收件箱</button></div></form>';
+      composeEl.innerHTML = '<form class="inbox-compose" role="dialog" aria-modal="true" aria-labelledby="inboxComposeTitle"><button class="letter-sheet-close" id="inboxComposeClose" type="button" aria-label="收起">×</button><h2 id="inboxComposeTitle">发给 TA</h2><label class="inbox-field"><span>发给谁</span><select id="inboxRoleSelect"></select></label><label class="inbox-field"><span>线路</span><select id="inboxLineSelect"></select></label><label class="inbox-field"><span>内容</span><textarea id="inboxText" rows="6" maxlength="4000"></textarea></label><div class="inbox-reply" id="inboxReply" hidden></div><p class="inbox-note" id="inboxNote"></p><div class="inbox-actions"><button class="letter-secondary" id="inboxCancel" type="button">取消</button><button class="letter-primary" id="inboxSend" type="submit">放进收件箱</button></div></form>';
       document.body.append(composeEl);
       composeEl.addEventListener('click', e => { if (e.target === composeEl) closeComposer(); });
       composeEl.querySelector('#inboxComposeClose').addEventListener('click', closeComposer);
@@ -71,7 +77,7 @@
         if (!role) { note.textContent = '先选一个角色。'; return; }
         if (!value) { note.textContent = '写点内容再发送。'; return; }
         let item;
-        try { item = add({ roleId: role.id, roleName: role.name, kind: composeEl.dataset.kind || 'note', text: value, sourceKind: composeEl.dataset.sourceKind || '', sourceId: composeEl.dataset.sourceId || '' }); }
+        try { item = add({ roleId: role.id, roleName: role.name, kind: composeEl.dataset.kind || 'note', text: value, sourceKind: composeEl.dataset.sourceKind || '', sourceId: composeEl.dataset.sourceId || '', storyId: composeEl.querySelector('#inboxLineSelect').value || '' }); }
         catch (err) { note.textContent = '没有保存成功，再试一次。'; return; }
         note.textContent = '已送达 ' + role.name + '。TA 正在读…'; replyEl.hidden = false; replyEl.textContent = '正在等 TA 的回应…'; btn.disabled = true; btn.textContent = '正在等回应…';
         try {
@@ -87,6 +93,8 @@
     const roles = loadRoles(); const sel = composeEl.querySelector('#inboxRoleSelect');
     sel.textContent = ''; if (!roles.length) { const o = document.createElement('option'); o.value = ''; o.textContent = '还没有角色'; sel.append(o); } else { roles.forEach(r => { const o = document.createElement('option'); o.value = r.id; o.textContent = r.name; sel.append(o); }); if (opts.roleName) { const match = roles.find(r => r.name === opts.roleName); if (match) sel.value = match.id; } }
     composeEl.dataset.kind = KINDS[kind] ? kind : 'note'; composeEl.dataset.sourceKind = opts.sourceKind || ''; composeEl.dataset.sourceId = opts.sourceId || '';
+    if (!sel.dataset.lineBound) { sel.dataset.lineBound = '1'; sel.addEventListener('change', () => refreshInboxLines('')); }
+    refreshInboxLines(opts.storyId || '');
     composeEl.querySelector('#inboxComposeTitle').textContent = '发给 TA · ' + (KINDS[kind] || '留言');
     composeEl.querySelector('#inboxText').value = String(text || '').trim().slice(0, 4000);
     composeEl.querySelector('#inboxNote').textContent = '寄出后会请 TA 回应（1 次 AI 调用）；内容也会进入站内收件箱。';
