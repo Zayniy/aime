@@ -1484,15 +1484,15 @@
       }
 
       const actions = document.createElement('div'); actions.className = 'moment-actions';
-      const taBtn = document.createElement('button'); taBtn.type = 'button'; taBtn.className = 'moment-action'; taBtn.textContent = '发给 TA';
-      taBtn.addEventListener('click', () => { if (window.AIMEInbox) window.AIMEInbox.openComposer('moments', post.text.trim() || '（一条带图片的朋友圈）', { sourceKind: 'moments', sourceId: post.id }); });
+      const taBtn = document.createElement('button'); taBtn.type = 'button'; taBtn.className = 'moment-action'; taBtn.textContent = '转发';
+      taBtn.addEventListener('click', () => { if (window.AIMEInbox) window.AIMEInbox.openComposer('moments', post.text.trim() || '（一条带图片的朋友圈）', { sourceKind: 'moments', sourceId: post.id, copy: buildPrompt(post) }); });
       const commentBtn = document.createElement('button'); commentBtn.type = 'button'; commentBtn.className = 'moment-action'; commentBtn.textContent = '评论';
       commentBtn.addEventListener('click', () => openComment(post.id, null, true));
       const shareBtn = document.createElement('button'); shareBtn.type = 'button'; shareBtn.className = 'moment-action'; shareBtn.textContent = '转发给剧情';
       shareBtn.addEventListener('click', () => sharePost(post, shareBtn));
       const replyBtn = document.createElement('button'); replyBtn.type = 'button'; replyBtn.className = 'moment-action'; replyBtn.textContent = '贴回评论';
       replyBtn.addEventListener('click', () => openComment(post.id));
-      actions.append(...(isCharPost ? [] : [taBtn]), commentBtn, shareBtn, replyBtn); article.append(actions);
+      actions.append(...(isCharPost ? [] : [taBtn]), commentBtn); article.append(actions);
 
       if (post.comments.length) {
         const comments = document.createElement('div'); comments.className = 'moment-comments';
@@ -1517,14 +1517,16 @@
         });
         article.append(comments);
       }
-      const inboxReplies = window.AIMEInbox ? window.AIMEInbox.listRecent(200).filter(i => i.sourceKind === 'moments' && i.sourceId === post.id).flatMap(i => (i.replies || []).map(r => ({ ...r, roleName: r.roleName || i.roleName || '' }))) : [];
+      const inboxReplies = window.AIMEInbox ? window.AIMEInbox.listRecent(200).filter(i => i.sourceKind === 'moments' && i.sourceId === post.id).flatMap(i => (i.replies || []).map(r => ({ ...r, charId: i.roleId || '', roleName: r.roleName || i.roleName || '' }))) : [];
       if (inboxReplies.length) {
         const comments = document.createElement('div'); comments.className = 'moment-comments moment-inbox-comments';
         inboxReplies.forEach(reply => {
           const row = document.createElement('div'); row.className = 'moment-comment moment-inbox-reply';
           const name = document.createElement('strong'); name.textContent = (reply.roleName || '角色') + '：';
           const text = document.createElement('span'); text.textContent = reply.text || '';
-          row.append(name, text); comments.append(row);
+          const rb = document.createElement('button'); rb.type = 'button'; rb.className = 'moment-reply-btn'; rb.textContent = '回复';
+          rb.addEventListener('click', () => openComment(post.id, { id: reply.id || ('ib_r_' + Date.now()), name: reply.roleName || '角色', charId: reply.charId || '', text: reply.text || '' }));
+          row.append(name, text, rb); comments.append(row);
         });
         article.append(comments);
       }

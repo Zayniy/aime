@@ -55,6 +55,8 @@
   function remove(id) { writeAll(readAll().filter(i => i.id !== id)); }
   function clear() { writeAll([]); }
   let composeEl = null;
+  let composerCopyValue = '';
+  async function copyPlainText(text) { try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); return true; } } catch (_) {} try { const ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.left = '-9999px'; document.body.append(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok; } catch (_) { return false; } }
   function loadRoles() { try { const raw = JSON.parse(localStorage.getItem('aime.characters.v1') || '[]'); return Array.isArray(raw) ? raw.filter(r => r && r.id && r.name) : []; } catch (_) { return []; } }
   function closeComposer() { if (composeEl) { composeEl.classList.remove('show'); composeEl.setAttribute('aria-hidden', 'true'); } }
   async function refreshInboxLines(selected = '') {
@@ -65,11 +67,12 @@
   function openComposer(kind = 'note', text = '', opts = {}) {
     if (!composeEl) {
       composeEl = document.createElement('section'); composeEl.id = 'inboxComposeMask'; composeEl.className = 'inbox-compose-mask'; composeEl.setAttribute('aria-hidden', 'true');
-      composeEl.innerHTML = '<form class="inbox-compose" role="dialog" aria-modal="true" aria-labelledby="inboxComposeTitle"><button class="letter-sheet-close" id="inboxComposeClose" type="button" aria-label="收起">×</button><h2 id="inboxComposeTitle">发给 TA</h2><label class="inbox-field"><span>发给谁</span><select id="inboxRoleSelect"></select></label><label class="inbox-field"><span>线路</span><select id="inboxLineSelect"></select></label><label class="inbox-field"><span>内容</span><textarea id="inboxText" rows="6" maxlength="4000"></textarea></label><div class="inbox-reply" id="inboxReply" hidden></div><p class="inbox-note" id="inboxNote"></p><div class="inbox-actions"><button class="letter-secondary" id="inboxCancel" type="button">取消</button><button class="letter-primary" id="inboxSend" type="submit">放进收件箱</button></div></form>';
+      composeEl.innerHTML = '<form class="inbox-compose" role="dialog" aria-modal="true" aria-labelledby="inboxComposeTitle"><button class="letter-sheet-close" id="inboxComposeClose" type="button" aria-label="收起">×</button><h2 id="inboxComposeTitle">发给 TA</h2><label class="inbox-field"><span>发给谁</span><select id="inboxRoleSelect"></select></label><label class="inbox-field"><span>线路</span><select id="inboxLineSelect"></select></label><label class="inbox-field"><span>内容</span><textarea id="inboxText" rows="6" maxlength="4000"></textarea></label><div class="inbox-reply" id="inboxReply" hidden></div><p class="inbox-note" id="inboxNote"></p><div class="inbox-actions"><button class="letter-secondary" id="inboxCopy" type="button">复制指令</button><button class="letter-secondary" id="inboxCancel" type="button">取消</button><button class="letter-primary" id="inboxSend" type="submit">发给角色</button></div></form>';
       document.body.append(composeEl);
       composeEl.addEventListener('click', e => { if (e.target === composeEl) closeComposer(); });
       composeEl.querySelector('#inboxComposeClose').addEventListener('click', closeComposer);
       composeEl.querySelector('#inboxCancel').addEventListener('click', closeComposer);
+      composeEl.querySelector('#inboxCopy').addEventListener('click', async () => { const ok = await copyPlainText(composerCopyValue || composeEl.querySelector('#inboxText').value.trim()); composeEl.querySelector('#inboxNote').textContent = ok ? '指令已复制，可以粘贴给外部 AI 了。' : '复制失败，请手动选中文字复制。'; });
       composeEl.querySelector('.inbox-compose').addEventListener('submit', async e => {
         e.preventDefault();
         const sel = composeEl.querySelector('#inboxRoleSelect'), ta = composeEl.querySelector('#inboxText'), note = composeEl.querySelector('#inboxNote'), btn = composeEl.querySelector('#inboxSend'), replyEl = composeEl.querySelector('#inboxReply');
@@ -97,7 +100,8 @@
     refreshInboxLines(opts.storyId || '');
     composeEl.querySelector('#inboxComposeTitle').textContent = '发给 TA · ' + (KINDS[kind] || '留言');
     composeEl.querySelector('#inboxText').value = String(text || '').trim().slice(0, 4000);
-    composeEl.querySelector('#inboxNote').textContent = '寄出后会请 TA 回应（1 次 AI 调用）；内容也会进入站内收件箱。';
+    const forwardLabel = KINDS[kind] || '内容'; const bodyText = String(text || '').trim(); composerCopyValue = opts.copy || ('请以你扮演的角色的身份，回应我发的这条' + forwardLabel + '：\n\n' + bodyText + '\n\n只写回应内容，不要解释。');
+    composeEl.querySelector('#inboxNote').textContent = '复制指令给外部 AI，或直接点「发给角色」。';
     const replyEl = composeEl.querySelector('#inboxReply'); replyEl.hidden = true; replyEl.textContent = '';
     const btn = composeEl.querySelector('#inboxSend'); btn.disabled = false; btn.textContent = '放进收件箱';
     composeEl.classList.add('show'); composeEl.setAttribute('aria-hidden', 'false');
@@ -122,6 +126,8 @@
       const text = [...slide.querySelectorAll('.uv-journal-textblock')].map(x => String(x.textContent || '').trim()).filter(Boolean).join('\n').trim() || '这一页手账。';
       openComposer('journal', text, { sourceKind: 'journal', sourceId: slide.dataset.pageId || '' });
     });
+    const inboxBtn = q('#chatInboxOpen'); if (inboxBtn) inboxBtn.addEventListener('click', openInbox);
+    const letterActions = q('.letter-reader-actions'); if (letterActions && !letterActions.querySelector('#inboxLetterSend')) { const lb = document.createElement('button'); lb.type = 'button'; lb.id = 'inboxLetterSend'; lb.textContent = '转发'; lb.addEventListener('click', () => { const rd = q('#letterReader'); const id = rd && rd.dataset.letterId; const title = q('#letterReaderTitle'), body = q('#letterReaderBody'), to = q('#letterReaderTo'); if (!id) return; openComposer('letter', [title && title.textContent.trim(), body && body.textContent.trim()].filter(Boolean).join('\n\n'), { sourceKind: 'letter', sourceId: id, roleName: to ? to.textContent.trim() : '' }); }); letterActions.insertBefore(lb, letterActions.firstChild); }
     const deck = q('#uvJournalDeck'); if (deck) { new MutationObserver(decorateJournalReplies).observe(deck, { childList: true }); decorateJournalReplies(); }
     window.addEventListener('aime:inbox-reply', decorateJournalReplies);
   }
