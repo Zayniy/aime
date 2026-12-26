@@ -1016,7 +1016,10 @@
         if (mem.items && mem.items.length) blocks.push('【长期记忆】\n' + mem.items.map(i => '- ' + (labels[i.category] || '其他') + '：' + i.text).join('\n'));
         if (Array.isArray(record.messages) && record.messages.length) {
           const roleName = conv.kind === 'dm' && conv.charIds && conv.charIds[0] ? charName(conv.charIds[0], '角色') : '角色';
-          const recent = record.messages.filter(m => m && typeof m.text === 'string' && m.text.trim()).slice(-4)
+          const allStory = record.messages.filter(m => m && typeof m.text === 'string' && m.text.trim());
+          const covered = Math.min(Number(mem.coveredCount) || 0, allStory.length);
+          const start = Math.min(covered, Math.max(0, allStory.length - 4));
+          const recent = allStory.slice(start)
             .map(m => (m.role === 'assistant' ? roleName : '你（故事主角）') + '：' + m.text.trim().slice(0, 1200)).join('\n\n');
           if (recent) blocks.push('【最近线下剧情原文】\n以下是刚刚发生的剧情，线上聊天时你要自然记得，但不要续写旁白或主动叙述；只当作用户现在和你聊天的背景。\n' + recent);
         }
@@ -1025,20 +1028,24 @@
       async function buildAiMessages(includeHistory = currentConv ? currentConv.aiIncludeHistory !== false : true, setting = currentConv ? currentConv.aiSetting : '', historyMessages = currentMessages) {
         const messages = [];
         const role = currentConv && currentConv.aiUseRole !== false ? autoAiRole() : null;
-        const system = [systemContentForSetting(setting, role), await linkedMemoryBlock(currentConv)].filter(Boolean).join('\n\n');
+        const system = systemContentForSetting(setting, role);
         if (system) messages.push({ role: 'system', content: system });
         messages.push(...buildHistoryMessages(includeHistory, currentConv && currentConv.kind === 'group', historyMessages));
+        const live = await linkedMemoryBlock(currentConv);
+        if (live) messages.push({ role: 'system', content: live });
         return messages;
       }
       async function buildDraftPreviewMessages() {
         const setting = settingsDraft ? settingsDraft.aiSetting : '';
         const messages = [];
         const role = settingsDraft && settingsDraft.aiUseRole !== false ? autoAiRole() : null;
-        const system = [systemContentForSetting(setting, role), await linkedMemoryBlock(currentConv)].filter(Boolean).join('\n\n');
+        const system = systemContentForSetting(setting, role);
         if (system) messages.push({ role: 'system', content: system });
         if (settingsDraft && settingsDraft.aiIncludeHistory) {
           messages.push(...buildHistoryMessages(true, currentConv && currentConv.kind === 'group'));
         }
+        const live = await linkedMemoryBlock(currentConv);
+        if (live) messages.push({ role: 'system', content: live });
         const fresh = input.value.trim();
         if (fresh) messages.push({ role: 'user', content: fresh });
         return { messages, newIndex: fresh ? messages.length - 1 : -1 };
@@ -1093,8 +1100,10 @@
       }
       function openActualAiPreview(msg) {
         if (!msg || !Array.isArray(msg.aiRequest) || !msg.aiRequest.length) return;
+        let newIndex = -1;
+        for (let i = msg.aiRequest.length - 1; i >= 0; i--) { if (msg.aiRequest[i].role !== 'system') { newIndex = i; break; } }
         aiSeeCaption.textContent = '本次实际发送';
-        renderAiPreviewMessages(msg.aiRequest, { newIndex: msg.aiRequest.length - 1, assistantName: autoAiRole() ? autoAiRole().name : 'AI' });
+        renderAiPreviewMessages(msg.aiRequest, { newIndex, assistantName: autoAiRole() ? autoAiRole().name : 'AI' });
         aiSeeMask.classList.add('show'); aiSeeMask.setAttribute('aria-hidden', 'false');
       }
       function closeAiPreview() {
