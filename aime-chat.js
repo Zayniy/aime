@@ -1588,6 +1588,7 @@
       }
       function openRoleEditor(roleId = null, onSaved = null) {
         refreshSharedPeople();
+        if (roleMask && roleMask.parentElement !== document.body) document.body.appendChild(roleMask);
         const role = roleId ? charById(roleId) : null;
         roleEditingId = role ? role.id : null;
         roleDraftAvatar = role ? role.avatar : '';
