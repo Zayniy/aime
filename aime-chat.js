@@ -333,7 +333,7 @@
       otherColor: typeof appearance.otherColor === 'string' ? appearance.otherColor : DEFAULT_APPEARANCE.otherColor,
       shape: appearance.shape === 'square' ? 'square' : 'round',
       bubbleStyle,
-      bubbleLayout: appearance.bubbleLayout === 'split' ? 'split' : 'long',
+      bubbleLayout: 'split',
       bubbleCss: typeof appearance.bubbleCss === 'string' ? appearance.bubbleCss : '',
       bubbleCssName: typeof appearance.bubbleCssName === 'string' ? appearance.bubbleCssName : '',
     };
@@ -348,6 +348,7 @@
       const listScroll = $('.chat-list-scroll', listPane);
       const listEl = $('#chatConversationList');
       const listEmpty = $('#chatListEmpty');
+      const chatKindSwitch = $('#chatKindSwitch');
       const meAvatarEl = $('#chatMeAvatar');
       const meNameEl = $('#chatMeName');
       const meProfileBtn = $('#chatMeProfileBtn');
@@ -486,6 +487,7 @@
 
       let active = false;
       let mode = 'list';
+      let listKind = 'dm';
       let me = { name: '我', avatar: '' };
       let characters = [];
       let conversations = [];
@@ -625,8 +627,10 @@
       }
       function renderConversationList() {
         listEl.textContent = '';
-        listEmpty.hidden = conversations.length > 0;
-        conversations.forEach(conv => {
+        const visibleConversations = conversations.filter(conv => (conv.kind === 'group' ? 'group' : 'dm') === listKind);
+        listEmpty.hidden = visibleConversations.length > 0;
+        const emptyTitle = listEmpty.querySelector('p'); if (emptyTitle) emptyTitle.textContent = listKind === 'group' ? '还没有群聊。' : '还没有单聊。';
+        visibleConversations.forEach(conv => {
           const btn = document.createElement('button');
           btn.type = 'button'; btn.className = 'chat-conv-card'; btn.dataset.id = conv.id;
           const av = document.createElement('span'); av.className = 'chat-conv-avatar'; av.setAttribute('aria-hidden', 'true');
@@ -681,7 +685,7 @@
         room.style.setProperty('--bubble-other-text', contrastColor(a.otherColor));
         room.style.setProperty('--bubble-radius', a.bubbleStyle === 'square' ? '5px' : '19px');
         room.dataset.bubbleStyle = a.bubbleStyle || 'round';
-        room.dataset.bubbleLayout = a.bubbleLayout === 'split' ? 'split' : 'long';
+        room.dataset.bubbleLayout = 'split';
         let customStyle = document.getElementById('chatRoomBubbleCustomStyle');
         if (!customStyle) { customStyle = document.createElement('style'); customStyle.id = 'chatRoomBubbleCustomStyle'; document.head.append(customStyle); }
         const safe = sanitizeBubbleCss(a.bubbleCss || '');
@@ -1305,6 +1309,14 @@
         const btn = e.target.closest('[data-mode]'); if (!btn || btn.dataset.mode !== 'story') return;
         if (currentConv && currentConv.linkedStoryId) navigate('story/' + currentConv.linkedStoryId);
       });
+      chatKindSwitch.addEventListener('click', e => {
+        const btn = e.target.closest('[data-chat-kind]'); if (!btn) return;
+        listKind = btn.dataset.chatKind === 'group' ? 'group' : 'dm';
+        chatKindSwitch.dataset.mode = listKind;
+        $$('[data-chat-kind]', chatKindSwitch).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.chatKind === listKind)));
+        renderConversationList();
+      });
+      $('#chatStoriesOpen').addEventListener('click', () => navigate('story'));
       input.addEventListener('input', () => { autoGrowInput(); updateSendBtn(); });
       input.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); sendTextMessage(); }

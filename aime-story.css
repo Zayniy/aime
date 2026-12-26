@@ -404,6 +404,8 @@
   transition: transform .22s ease;
 }
 .aime-mode-switch[data-mode="story"] .aime-mode-thumb { transform: translateX(100%); }
+.aime-mode-switch[data-mode="group"] .aime-mode-thumb { transform: translateX(100%); }
+.chat-bubble-layout-row { display: none !important; }
 .aime-mode-switch button {
   position: relative;
   z-index: 1;

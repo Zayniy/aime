@@ -1094,7 +1094,6 @@
           showToast('这段剧情已删除');
         } catch (err) { console.error(err); showToast('没删掉，再试一次'); }
       });
-      $('#storyModeSwitch [data-mode="online"]').addEventListener('click', () => navigate('chat'));
       storyRoomModeSwitch.addEventListener('click', e => {
         const btn = e.target.closest('[data-mode]'); if (!btn || btn.dataset.mode !== 'online') return;
         if (currentStory && currentStory.linkedChatId) navigate('chat/' + currentStory.linkedChatId);
