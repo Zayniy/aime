@@ -12,7 +12,7 @@
     list.push(item); writeAll(list); try { window.dispatchEvent(new CustomEvent('aime:inbox-changed', { detail: item })); } catch (_) {}
     return item;
   }
-  function appendReply(id, text) { const list = readAll(); const item = list.find(i => i.id === id); if (!item) return null; item.replies = Array.isArray(item.replies) ? item.replies : []; item.replies.push({ id: 'ir_' + Date.now().toString(36), text: String(text || '').trim(), createdAt: Date.now() }); writeAll(list); return item; }
+  function appendReply(id, text, roleName = '') { const list = readAll(); const item = list.find(i => i.id === id); if (!item) return null; item.replies = Array.isArray(item.replies) ? item.replies : []; item.replies.push({ id: 'ir_' + Date.now().toString(36), text: String(text || '').trim(), createdAt: Date.now(), roleName: roleName || item.roleName || '' }); writeAll(list); return item; }
   function listStoryRecords() {
     return new Promise(resolve => {
       let req; try { req = indexedDB.open('aime-story'); } catch (_) { resolve([]); return; }
@@ -83,7 +83,7 @@
         try {
           const reply = await generateInboxReply(role, item);
           if (!reply) throw new Error('empty-reply');
-          appendReply(item.id, reply); replyEl.textContent = reply; note.textContent = '已送达 ' + role.name + ' · TA 的回应在下面'; try { window.dispatchEvent(new CustomEvent('aime:inbox-reply', { detail: { itemId: item.id, sourceKind: item.sourceKind, sourceId: item.sourceId, roleName: role.name, reply } })); } catch (_) {}
+          appendReply(item.id, reply, role.name); replyEl.textContent = reply; note.textContent = '已送达 ' + role.name + ' · TA 的回应在下面'; try { window.dispatchEvent(new CustomEvent('aime:inbox-reply', { detail: { itemId: item.id, sourceKind: item.sourceKind, sourceId: item.sourceId, roleName: role.name, reply } })); } catch (_) {}
           btn.disabled = false; btn.textContent = '再寄一封';
         } catch (err) {
           console.error('AIME inbox reply failed', err); replyEl.hidden = true; note.textContent = '已送达 ' + role.name + '。这次没有生成回应，下次聊天或剧情会带上。'; btn.disabled = false; btn.textContent = '放进收件箱';
@@ -107,10 +107,10 @@
     deck.querySelectorAll('.uv-journal-slide').forEach(slide => {
       slide.querySelectorAll('.inbox-journal-reply').forEach(x => x.remove());
       const id = slide.dataset.pageId; if (!id) return;
-      const replies = listRecent(200).filter(i => i.sourceKind === 'journal' && i.sourceId === id).flatMap(i => i.replies || []).filter(r => r && r.text);
+      const replies = listRecent(200).filter(i => i.sourceKind === 'journal' && i.sourceId === id).flatMap(i => (i.replies || []).map(r => ({ ...r, roleName: r.roleName || i.roleName || '' }))).filter(r => r && r.text);
       if (!replies.length) return;
       const wrap = document.createElement('div'); wrap.className = 'inbox-journal-reply';
-      replies.slice(-3).forEach(r => { const line = document.createElement('p'); const b = document.createElement('strong'); b.textContent = (r.roleName || 'TA') + '：'; line.append(b, document.createTextNode(r.text)); wrap.append(line); });
+      replies.slice(-1).forEach(r => { const line = document.createElement('p'); const b = document.createElement('strong'); b.textContent = (r.roleName || '角色') + '：'; line.append(b, document.createTextNode(r.text)); wrap.append(line); });
       slide.append(wrap);
     });
   }
