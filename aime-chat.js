@@ -987,7 +987,7 @@
           const basics = [['名字', role.name], ['英文名', role.englishName], ['年龄', role.age], ['身份 / 关系', role.identity], ['性格', role.personality], ['身高', role.height], ['星座', role.zodiac], ['生日', role.birthday]].map(([label, value]) => [label, String(value || '').trim()]).filter(([, value]) => value).map(([label, value]) => label + '：' + value);
           blocks.push('【群成员 ' + (i + 1) + ' · ' + role.name + '】\n' + (basics.length ? basics.join('\n') : '名字：' + role.name) + '\n原设定：' + (String(role.original || '').trim() || '（留空，按名字与资料自然演绎）'));
         });
-        blocks.push('【群聊回复方式】\n- 只让此刻最自然会接话的 1～3 位成员发言，不必每轮所有人出场。\n- 每条消息单独一行，必须用「角色名：内容」开头，角色名必须是：' + roles.map(r => r.name).join('、') + '。\n- 同一个角色可以连续发多条，每条重复写角色名；不要把多个角色的话写在同一行。\n- 保持每个角色自己的口吻、关系和信息边界；角色之间可以接彼此的话。不要替用户说话或行动，不要旁白、动作括号、心理描写。');
+        blocks.push('【群聊回复方式】\n- 只让此刻最自然会接话的 1～3 位成员发言，不必每轮所有人出场。\n- 每条消息单独一行，必须用「角色名：内容」开头（不要用【】括住角色名），角色名必须是：' + roles.map(r => r.name).join('、') + '。\n- 同一个角色可以连续发多条，每条重复写角色名；不要把多个角色的话写在同一行。\n- 保持每个角色自己的口吻、关系和信息边界；角色之间可以接彼此的话。不要替用户说话或行动，不要旁白、动作括号、心理描写。');
         return blocks.join('\n\n');
       }
       function groupReplyBubbles(raw, roles) {
@@ -997,7 +997,10 @@
         let arr = null; if (/^\s*\[/.test(clean)) { try { arr = JSON.parse(clean); } catch (_) {} }
         if (Array.isArray(arr)) { arr.forEach(item => { if (!item || typeof item !== 'object') return; const name = String(item.name || item.speaker || item.role || '').trim(); const role = byName.get(name) || roles.find(r => name.includes(r.name)); const text = typeof item.text === 'string' ? item.text : (typeof item.content === 'string' ? item.content : ''); push(role, text); }); if (out.length) return out; }
         clean.split(/\r?\n+/).map(line => line.trim()).filter(Boolean).forEach(line => {
-          line = line.replace(/^[-*•]\s+/, '').trim(); const m = line.match(/^[【\[]?([^：:\]】]{1,20})[\]】]?\s*[：:]\s*(.+)$/);
+          line = line.replace(/^[-*•]\s+/, '').trim();
+          let m = line.match(/^[【\[]([^】\]]{1,20})[】\]]\s*[：:]?\s*(.+)$/);
+          if (m) { const role = byName.get(m[1].trim()) || roles.find(r => m[1].includes(r.name)); if (role) { push(role, m[2]); return; } }
+          m = line.match(/^([^：:\n]{1,20})\s*[：:]\s*(.+)$/);
           if (m) { const role = byName.get(m[1].trim()) || roles.find(r => m[1].includes(r.name)); if (role) { push(role, m[2]); return; } }
           if (out.length) out[out.length - 1].text += '\n' + line;
         });
@@ -1265,6 +1268,22 @@
       }
 
       /* enter a room */
+      async function repairLegacyGroupMessages() {
+        try {
+          const roles = currentConv && currentConv.kind === 'group' ? (currentConv.charIds || []).map(charById).filter(Boolean) : [];
+          if (roles.length < 2) return;
+          const out = []; let changed = false;
+          for (const msg of currentMessages) {
+            if (!msg || msg.via !== 'ai' || typeof msg.text !== 'string' || !msg.text.includes('【')) { out.push(msg); continue; }
+            const pieces = groupReplyBubbles(msg.text, roles); const distinct = new Set(pieces.map(p => p.charId));
+            if (pieces.length > 1 && distinct.size > 1) {
+              const base = Number(msg.createdAt) || Date.now();
+              for (let i = 0; i < pieces.length; i++) { const p = pieces[i]; const m = { ...msg, id: i === 0 ? msg.id : newId('msg'), sender: 'char', charId: p.charId, senderName: p.name, senderAvatar: p.avatar, text: p.text, createdAt: base + i }; out.push(m); await dbPut('messages', m); changed = true; }
+            } else out.push(msg);
+          }
+          if (changed) currentMessages = out.sort((a, b) => (a.createdAt - b.createdAt) || String(a.id).localeCompare(String(b.id)));
+        } catch (err) { console.error('AIME group message repair failed', err); }
+      }
       async function enterRoom(id) {
         active = true; api.active = true; mode = 'room';
         aiRequestSeq++; aiBusy = false; aiPending = null;
@@ -1275,6 +1294,7 @@
           if (!raw) { showToast('这段聊天找不到了'); navigate('chat', { replace: true }); return; }
           currentConv = normalizeConversation(raw);
           currentMessages = (await dbMessagesFor(id)).sort((a, b) => (a.createdAt - b.createdAt) || String(a.id).localeCompare(String(b.id)));
+          if (currentConv.kind === 'group') await repairLegacyGroupMessages();
           if (currentConv.kind === 'dm') {
             const replyRole = autoAiRole();
             if (replyRole) {

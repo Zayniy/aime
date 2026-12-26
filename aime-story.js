@@ -132,21 +132,28 @@
   }
   function normalizeMemory(raw) {
     const m = raw && typeof raw === 'object' ? raw : {};
+    const customTags = Array.from(new Set((Array.isArray(m.customTags) ? m.customTags : []).filter(t => typeof t === 'string' && t.trim()).map(t => t.trim().slice(0, 12)))).slice(0, 30);
     const items = Array.isArray(m.items) ? m.items.filter(i => i && typeof i === 'object' && typeof i.text === 'string' && i.text.trim()).map(i => ({
       id: typeof i.id === 'string' && i.id ? i.id : newId('mem'),
-      category: MEMORY_CATS.includes(i.category) ? i.category : 'other',
+      category: MEMORY_CATS.includes(i.category) || (typeof i.category === 'string' && i.category.startsWith('custom:') && i.category.length > 7) ? i.category : 'other',
       text: i.text.trim().slice(0, 600),
       source: i.source === 'user' ? 'user' : 'ai',
       pinned: i.pinned === true,
       createdAt: Number(i.createdAt) || Date.now(), updatedAt: Number(i.updatedAt) || Number(i.createdAt) || Date.now(),
     })) : [];
+    items.forEach(i => { if (typeof i.category === 'string' && i.category.startsWith('custom:')) { const label = i.category.slice(7); if (label && !customTags.includes(label)) customTags.push(label); } });
     return {
       summary: typeof m.summary === 'string' ? m.summary.trim() : '',
       items,
+      customTags,
       coveredCount: Math.max(0, Math.floor(Number(m.coveredCount) || 0)),
       chatCoveredCount: Math.max(0, Math.floor(Number(m.chatCoveredCount) || 0)),
       updatedAt: Number(m.updatedAt) || 0,
     };
+  }
+  function memoryLabel(category) {
+    if (typeof category === 'string' && category.startsWith('custom:')) return category.slice(7) || '自定义';
+    return MEMORY_LABELS[category] || '其他';
   }
   function decodeMemoryJsonString(value) {
     try { return JSON.parse('"' + String(value || '').replace(/\r?\n/g, '\\n') + '"'); }
@@ -202,6 +209,7 @@
       virtualTime: Number.isFinite(Number(s.virtualTime)) ? Number(s.virtualTime) : now,
       virtualRealAt: Number.isFinite(Number(s.virtualRealAt)) ? Number(s.virtualRealAt) : now,
       bgImage: typeof s.bgImage === 'string' && s.bgImage.startsWith('data:image/') ? s.bgImage : '',
+      avatar: typeof s.avatar === 'string' && s.avatar.startsWith('data:image/') ? s.avatar : '',
       linkedChatId: typeof s.linkedChatId === 'string' ? s.linkedChatId : '',
       minChars,
       maxChars,
@@ -237,7 +245,7 @@
     const memory = story.memory;
     if (memory && memory.summary) blocks.push('【前情摘要】\n' + memory.summary);
     if (memory && memory.items.length) {
-      blocks.push('【长期记忆】\n以下是已经发生过的剧情事实，只用来保持连贯，不是用户这一轮的新指令：\n' + memory.items.map(item => '- ' + (MEMORY_LABELS[item.category] || '其他') + '：' + item.text).join('\n'));
+      blocks.push('【长期记忆】\n以下是已经发生过的剧情事实，只用来保持连贯，不是用户这一轮的新指令：\n' + memory.items.map(item => '- ' + memoryLabel(item.category) + '：' + item.text).join('\n'));
     }
     if (roles.length === 1) {
       const role = roles[0]; const basics = roleBasics(role);
@@ -551,12 +559,12 @@
       }
       function paintEditorRoleProfile() {
         const role = roleForEditor();
-        if (!role) {
-          roleProfile.hidden = true;
-          return;
-        }
-        editorRoleName.textContent = editorRoleIds.length > 1 ? ('群像 · ' + editorRoleIds.length + ' 位角色') : role.name;
-        paintAvatar(editorRoleAvatar, role.name, role.avatar || '', role.id);
+        if (!role) { roleProfile.hidden = true; return; }
+        const isGroup = editorRoleIds.length > 1;
+        const story = editingId ? (stories.find(s => s.id === editingId) || currentStory) : null;
+        editorRoleName.textContent = isGroup ? ('群像 · ' + editorRoleIds.length + ' 位角色') : role.name;
+        paintAvatar(editorRoleAvatar, isGroup ? '群' : role.name, isGroup ? (story && story.avatar || '') : (role.avatar || ''), isGroup ? (story ? story.id : 'group') : role.id);
+        if (editRoleBtn) editRoleBtn.hidden = isGroup;
         roleProfile.hidden = !editingId;
       }
       function renderRoleChoices() {
@@ -636,7 +644,7 @@
           const storyRoleList = storyRolesOf(story); const role = storyRoleList[0] || null; const isGroupStory = storyRoleIds(story).length > 1;
           const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'story-card'; btn.dataset.storyId = story.id;
           const av = document.createElement('span'); av.className = 'story-card-avatar'; av.setAttribute('aria-hidden', 'true');
-          paintAvatar(av, isGroupStory ? '群像' : (role ? role.name : '故事'), isGroupStory ? '' : (role ? role.avatar || '' : ''), isGroupStory ? story.id : (role && role.id || story.id));
+          paintAvatar(av, isGroupStory ? '群像' : (role ? role.name : '故事'), isGroupStory ? (story.avatar || '') : (role ? role.avatar || '' : ''), isGroupStory ? story.id : (role && role.id || story.id));
           const main = document.createElement('span'); main.className = 'story-card-main';
           const title = document.createElement('strong'); title.className = 'story-card-title'; title.textContent = story.title;
           const meta = document.createElement('span'); meta.className = 'story-card-meta';
@@ -696,7 +704,7 @@
       function renderRoom() {
         if (!currentStory) return;
         const storyRoleList = storyRolesOf(currentStory); const role = storyRoleList[0] || null; const isGroupStory = storyRoleIds(currentStory).length > 1;
-        paintAvatar(roomAvatar, isGroupStory ? '群像' : (role ? role.name : '故事'), isGroupStory ? '' : (role ? role.avatar || '' : ''), isGroupStory ? currentStory.id : (role && role.id || currentStory.id));
+        paintAvatar(roomAvatar, isGroupStory ? '群像' : (role ? role.name : '故事'), isGroupStory ? (currentStory.avatar || '') : (role ? role.avatar || '' : ''), isGroupStory ? currentStory.id : (role && role.id || currentStory.id));
         roomAvatar.setAttribute('aria-hidden', 'true');
         roomTitle.textContent = currentStory.title;
         roomMeta.textContent = isGroupStory ? ('群像 · ' + (storyRoleList.length ? storyRoleList.map(r => r.name).join('、') : '角色已不在角色库')) : (role ? '与 ' + role.name + ' 的故事' : '角色已不在角色库');
@@ -727,17 +735,26 @@
       function syncMemoryTabs() {
         $$('[data-memory-filter]', memoryTabs).forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.memoryFilter === memoryFilter)));
       }
+      function renderMemoryTabs() {
+        if (!currentStory) return; const memory = currentStory.memory || {};
+        const defs = [['all', '全部'], ['relation', '人物关系'], ['event', '事件'], ['promise', '约定'], ['foreshadow', '伏笔']];
+        (Array.isArray(memory.customTags) ? memory.customTags : []).forEach(tag => defs.push(['custom:' + tag, tag]));
+        defs.push(['user', '我的']);
+        if (!defs.some(x => x[0] === memoryFilter)) memoryFilter = 'all';
+        memoryTabs.textContent = '';
+        defs.forEach(([key, label]) => { const btn = document.createElement('button'); btn.type = 'button'; btn.dataset.memoryFilter = key; btn.textContent = label; btn.setAttribute('aria-pressed', String(memoryFilter === key)); memoryTabs.append(btn); });
+      }
       function renderMemoryPanel() {
         if (!currentStory) return;
         const memory = currentStory.memory;
         memorySummary.textContent = memory.summary || '';
-        syncMemoryTabs();
+        renderMemoryTabs();
         memoryList.textContent = '';
         const items = memory.items.filter(item => memoryFilter === 'all' ? true : (memoryFilter === 'user' ? item.source === 'user' : item.category === memoryFilter));
         items.forEach(item => {
           const card = document.createElement('article'); card.className = 'story-memory-item' + (item.pinned ? ' is-pinned' : ''); card.dataset.memId = item.id;
           const head = document.createElement('div'); head.className = 'story-memory-item-head';
-          const cat = document.createElement('span'); cat.className = 'story-memory-cat-tag'; cat.textContent = MEMORY_LABELS[item.category] || '其他';
+          const cat = document.createElement('span'); cat.className = 'story-memory-cat-tag'; cat.textContent = memoryLabel(item.category);
           const origin = document.createElement('span'); origin.className = 'story-memory-origin'; origin.textContent = item.source === 'user' ? '我添加' : 'AI 整理';
           head.append(cat, origin);
           const text = document.createElement('p'); text.textContent = item.text;
@@ -766,6 +783,12 @@
       function syncMemoryCategories() {
         $$('[data-memory-cat]', memoryCats).forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.memoryCat === memoryEditingCat)));
       }
+      function renderMemoryCategoryChoices() {
+        if (!currentStory) return; const memory = currentStory.memory || {}; memoryCats.textContent = '';
+        const defs = MEMORY_CATS.map(key => [key, MEMORY_LABELS[key]]);
+        (Array.isArray(memory.customTags) ? memory.customTags : []).forEach(tag => defs.push(['custom:' + tag, tag]));
+        defs.forEach(([key, label]) => { const btn = document.createElement('button'); btn.type = 'button'; btn.dataset.memoryCat = key; btn.textContent = label; btn.setAttribute('aria-pressed', String(memoryEditingCat === key)); memoryCats.append(btn); });
+      }
       function openMemoryEditor(item = null) {
         if (!currentStory) return;
         memoryEditingId = item ? item.id : null;
@@ -773,7 +796,8 @@
         memoryEditorTitle.textContent = item ? '编辑记忆' : '添加记忆';
         memoryText.value = item ? item.text : '';
         memoryPinned.checked = item ? !!item.pinned : false;
-        syncMemoryCategories();
+        renderMemoryCategoryChoices();
+        const tgBox = $('#storyMemoryNewTagBox'), tgInput = $('#storyMemoryNewTagInput'); if (tgBox) tgBox.hidden = true; if (tgInput) tgInput.value = '';
         memoryEditorMask.classList.add('show'); memoryEditorMask.setAttribute('aria-hidden', 'false');
         setTimeout(() => memoryText.focus({ preventScroll: true }), 100);
       }
@@ -806,18 +830,20 @@
         const storyText = story.messages.slice(start, upto).map(m => m.role === 'assistant' ? '线下剧情：' + m.text : '线下·我：' + (m.kind === 'continue' ? '继续。' : m.text)).join('\n\n');
         const chatText = chatMessages.slice(chatStart).map(m => (m.sender === 'me' ? '线上·我：' : '线上·' + (m.senderName || roleNameById.get(m.charId) || '角色') + '：') + m.text.replace(/\s+/g, ' ').trim().slice(0, 400)).join('\n');
         const newText = [storyText, chatText].filter(Boolean).join('\n\n');
+        const customTags = Array.isArray(memory.customTags) ? memory.customTags : [];
+        const allowedCats = [...MEMORY_CATS, ...customTags.map(t => 'custom:' + t)];
         const oldSummary = memory.summary || '（无）';
-        const oldAuto = memory.items.filter(i => i.source === 'ai' && !i.pinned).map(i => '- ' + (MEMORY_LABELS[i.category] || '其他') + '：' + i.text).join('\n') || '（无）';
-        const locked = memory.items.filter(i => i.source === 'user' || i.pinned).map(i => '- ' + (MEMORY_LABELS[i.category] || '其他') + '：' + i.text).join('\n') || '（无）';
+        const oldAuto = memory.items.filter(i => i.source === 'ai' && !i.pinned).map(i => '- ' + memoryLabel(i.category) + '：' + i.text).join('\n') || '（无）';
+        const locked = memory.items.filter(i => i.source === 'user' || i.pinned).map(i => '- ' + memoryLabel(i.category) + '：' + i.text).join('\n') || '（无）';
         const prompt = [
           '你是互动小说的线路记忆整理员。请把旧记忆、新增线下剧情和同一条线路的线上聊天合并成一份新的长期记忆。',
           '只输出一个 JSON 对象，不要 Markdown 代码块，不要解释：',
-          '{"summary":"前情摘要，按时间顺序用简洁文字写已经发生的主要情节，300 字以内","items":[{"category":"relation|event|promise|foreshadow|other","text":"一条长期有用的记忆"}]}',
-          '规则：只记录以后还会用到的事实——人物关系变化、重要事件、约定、尚未解决的伏笔；不要写一次性的气氛、修辞和普通对白；不要编造；不要把角色原设定当成剧情新发生的事。items 最多 8 条，每条 45 字以内，分类只能从 relation / event / promise / foreshadow / other 中选。请确保 JSON 完整闭合，不要省略引号或括号。',
+          '{"summary":"前情摘要，按时间顺序用简洁文字写已经发生的主要情节，300 字以内","items":[{"category":"' + allowedCats.join('|') + '","text":"一条长期有用的记忆"}]}',
+          '规则：只记录以后还会用到的事实——人物关系变化、重要事件、约定、尚未解决的伏笔；不要写一次性的气氛、修辞和普通对白；不要编造；不要把角色原设定当成剧情新发生的事。items 最多 8 条，每条 45 字以内，分类只能从 ' + allowedCats.join(' / ') + ' 中选。' + (customTags.length ? ('用户自定义的标签（如' + customTags.join('、') + '）与内置标签同级；相关内容必须继续使用原自定义标签 custom:标签名，不要改成其他。') : '') + '请确保 JSON 完整闭合，不要省略引号或括号。',
           '已有的前情摘要：\n' + oldSummary,
           '已有的自动长期记忆：\n' + oldAuto,
           '用户添加或固定的记忆（必须原样保留，不要复述进 items）：\n' + locked,
-          '新增内容（同一条线路的线下剧情与线上聊天）：\n' + newText,
+          '新增内容（同一条线路线下剧情与线上聊天）：\n' + newText,
         ].join('\n\n');
         const seq = ++memoryRequestSeq;
         memoryBusy = true;
@@ -842,7 +868,11 @@
             const key = text.replace(/\s+/g, '').toLowerCase();
             if (seen.has(key)) continue;
             seen.add(key);
-            autoItems.push({ id: newId('mem'), category: MEMORY_CATS.includes(item.category) ? item.category : 'other', text, source: 'ai', pinned: false, createdAt: Date.now(), updatedAt: Date.now() });
+            let cat = typeof item.category === 'string' ? item.category.trim() : '';
+            if (cat.startsWith('custom:')) { const label = cat.slice(7).trim().slice(0, 12); cat = label && memory.customTags.includes(label) ? 'custom:' + label : 'other'; }
+            else if (memory.customTags.includes(cat)) cat = 'custom:' + cat;
+            else if (!MEMORY_CATS.includes(cat)) cat = 'other';
+            autoItems.push({ id: newId('mem'), category: cat, text, source: 'ai', pinned: false, createdAt: Date.now(), updatedAt: Date.now() });
             if (autoItems.length >= 8) break;
           }
           const keep = memory.items.filter(i => i.source === 'user' || i.pinned);
@@ -985,7 +1015,7 @@
             id, roleId: roles[0].id, roleIds: roles.map(r => r.id),
             title: baseTitle ? '接续 · ' + baseTitle : (isGroup ? '接续 · 群像' : ('接着' + roles[0].name + '的聊天')),
             world: '', timeMode: 'realtime', rate: 1, linkedChatId: conv.id, virtualTime: now, virtualRealAt: now,
-            createdAt: now, updatedAt: now, messages: [], memory: { summary, items: [], coveredCount: 0, chatCoveredCount: (conv.messages || []).filter(m => m && m.sender !== 'system' && typeof m.text === 'string' && m.text.trim()).length, updatedAt: now },
+            createdAt: now, updatedAt: now, avatar: isGroup ? (conv.avatar || '') : '', messages: [], memory: { summary, items: [], coveredCount: 0, chatCoveredCount: (conv.messages || []).filter(m => m && m.sender !== 'system' && typeof m.text === 'string' && m.text.trim()).length, updatedAt: now },
           });
           await dbPut(story); stories.push(story);
           conv.linkedStoryId = id; delete conv.linkedMemory;
@@ -1007,7 +1037,7 @@
           const display = (mem.summary || (last ? last.text : '') || '这段剧情还没有开始。').replace(/\s+/g, ' ').trim().slice(0, 460);
           const appearance = { bg: '', bgOpacity: 100, meColor: '#D7EDFF', otherColor: '#FFF2D9', shape: 'round', bubbleStyle: 'round', bubbleLayout: 'long', bubbleCss: '', bubbleCssName: '' };
           const conversation = {
-            id: convId, kind: isGroup ? 'group' : 'dm', title: story.title || (isGroup ? '群像聊天' : ('与 ' + roles[0].name + ' 的聊天')), subtitle: '从线下剧情接回', charIds: roles.map(r => r.id), avatar: '',
+            id: convId, kind: isGroup ? 'group' : 'dm', title: story.title || (isGroup ? '群像聊天' : ('与 ' + roles[0].name + ' 的聊天')), subtitle: '从线下剧情接回', charIds: roles.map(r => r.id), avatar: isGroup ? (story.avatar || '') : '',
             createdAt: now, updatedAt: now, lastPreview: '从线下剧情接回', lastSender: 'system', appearance, replyMode: 'manual',
             aiSetting: '这条线上聊天与剧情《' + (story.title || (isGroup ? '群像' : roles[0].name)) + '》绑定，双方共享同一条线路记忆，切换不会新建记录。', aiIncludeHistory: true, aiUseRole: true,
             linkedStoryId: story.id,
@@ -1231,6 +1261,23 @@
         const btn = e.target.closest('[data-memory-cat]'); if (!btn) return;
         memoryEditingCat = btn.dataset.memoryCat; syncMemoryCategories();
       });
+      const memoryAddTagBtn = $('#storyMemoryAddTag'), memoryNewTagBox = $('#storyMemoryNewTagBox'), memoryNewTagInput = $('#storyMemoryNewTagInput'), memoryNewTagSave = $('#storyMemoryNewTagSave'), memoryNewTagCancel = $('#storyMemoryNewTagCancel');
+      function closeNewTagBox() { if (memoryNewTagBox) memoryNewTagBox.hidden = true; if (memoryNewTagInput) memoryNewTagInput.value = ''; }
+      async function saveNewMemoryTag() {
+        if (!currentStory || !memoryNewTagInput) return;
+        const label = memoryNewTagInput.value.trim().replace(/^custom:/i, '').replace(/[<>]/g, '').slice(0, 12).trim(); if (!label) { showToast('先输入一个标签名，比如：世界观'); memoryNewTagInput.focus(); return; }
+        const builtin = MEMORY_CATS.find(k => MEMORY_LABELS[k] === label);
+        if (builtin) { memoryEditingCat = builtin; syncMemoryCategories(); closeNewTagBox(); return; }
+        if (!Array.isArray(currentStory.memory.customTags)) currentStory.memory.customTags = [];
+        if (!currentStory.memory.customTags.includes(label)) currentStory.memory.customTags.push(label);
+        memoryEditingCat = 'custom:' + label;
+        try { await persistStory(currentStory); renderMemoryCategoryChoices(); renderMemoryPanel(); closeNewTagBox(); showToast('已添加标签：' + label); }
+        catch (err) { console.error(err); showToast('标签没存下，再试一次'); }
+      }
+      if (memoryAddTagBtn) memoryAddTagBtn.addEventListener('click', () => { memoryNewTagBox.hidden = false; memoryNewTagInput.value = ''; memoryNewTagInput.focus(); });
+      if (memoryNewTagCancel) memoryNewTagCancel.addEventListener('click', closeNewTagBox);
+      if (memoryNewTagSave) memoryNewTagSave.addEventListener('click', saveNewMemoryTag);
+      if (memoryNewTagInput) memoryNewTagInput.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); saveNewMemoryTag(); } });
       memoryEditorForm.addEventListener('submit', async e => {
         e.preventDefault(); if (!currentStory) return;
         const text = memoryText.value.trim();
@@ -1266,6 +1313,15 @@
       bgClear.addEventListener('click', () => { editorBgImage = ''; paintEditorBg(); });
       roleAvatarInput.addEventListener('change', async () => {
         const file = roleAvatarInput.files && roleAvatarInput.files[0]; roleAvatarInput.value = ''; if (!file || !editingId) return;
+        if (editorRoleIds.length > 1) {
+          const story = stories.find(s => s.id === editingId) || currentStory; if (!story) return;
+          try {
+            const data = await compressStoryImage(file, { square: true, maxSide: 320 }); story.avatar = data; await persistStory(story); currentStory = story; paintEditorRoleProfile(); renderRoom();
+            if (story.linkedChatId) { try { const allChats = await readChatArchive(); const conv = allChats.find(c => c.id === story.linkedChatId); if (conv) { conv.avatar = data; await updateChatConversation(conv); } } catch (err) { console.error(err); } }
+            showToast('群像头像已换好');
+          } catch (err) { console.error('AIME group story avatar failed', err); showToast('这张头像读不出来，换一张试试'); }
+          return;
+        }
         const role = roleForEditor(); if (!role) return;
         try {
           const data = await compressStoryImage(file, { square: true, maxSide: 320 });

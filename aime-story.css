@@ -627,3 +627,9 @@
 @media (max-width: 390px) { .story-line-ai-grid { grid-template-columns: 1fr; } }
 
 .story-role-hint { margin-left: 6px; color: var(--ink-soft, #766b5f); font-size: 10px; font-weight: 400; letter-spacing: .02em; }
+
+.story-memory-custom-tag { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 8px; }
+.story-memory-custom-tag > span { display: inline-flex; align-items: center; gap: 5px; }
+.story-memory-custom-tag > span[hidden] { display: none !important; }
+.story-memory-custom-tag input { width: 112px; box-sizing: border-box; padding: 7px 9px; border: 1px solid #e6dbcd; border-radius: 11px; background: #fffdf8; color: var(--ink, #4b413a); font: inherit; font-size: 12px; }
+.story-memory-custom-tag .story-btn-soft { margin: 0; }

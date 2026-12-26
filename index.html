@@ -6,11 +6,11 @@
 <meta name="theme-color" content="#FDFBF8">
 <meta name="robots" content="noindex, nofollow">
 <title>AIME</title>
-<link rel="stylesheet" href="./aime.css?v=20261227d">
-<link rel="stylesheet" href="./aime-story.css?v=20261227d">
-<link rel="stylesheet" href="./aime-mood.css?v=20261227d">
-  <link rel="stylesheet" href="./aime-games.css?v=20261227d">
-  <link rel="stylesheet" href="./aime-universe.css?v=20261227d">
+<link rel="stylesheet" href="./aime.css?v=20261227e">
+<link rel="stylesheet" href="./aime-story.css?v=20261227e">
+<link rel="stylesheet" href="./aime-mood.css?v=20261227e">
+  <link rel="stylesheet" href="./aime-games.css?v=20261227e">
+  <link rel="stylesheet" href="./aime-universe.css?v=20261227e">
 </head>
 <body data-route="splash">
 <div id="app">
@@ -1282,9 +1282,17 @@
           <button type="button" data-memory-cat="event" aria-pressed="false">事件</button>
           <button type="button" data-memory-cat="promise" aria-pressed="false">约定</button>
           <button type="button" data-memory-cat="foreshadow" aria-pressed="false">伏笔</button>
-          <button type="button" data-memory-cat="other" aria-pressed="true">其他</button>
-        </div>
-        <label class="story-field"><span>内容</span><textarea id="storyMemoryText" rows="4" maxlength="600" placeholder="写下要记住的事。"></textarea></label>
+<button type="button" data-memory-cat="other" aria-pressed="true">其他</button>
+</div>
+<div class="story-memory-custom-tag">
+ <button type="button" class="story-btn-soft" id="storyMemoryAddTag">＋ 自定义标签</button>
+ <span id="storyMemoryNewTagBox" hidden>
+  <input id="storyMemoryNewTagInput" type="text" maxlength="12" placeholder="例如：世界观" autocomplete="off" aria-label="自定义记忆标签名">
+  <button type="button" class="story-btn-soft" id="storyMemoryNewTagSave">添加</button>
+  <button type="button" class="story-btn-soft" id="storyMemoryNewTagCancel">取消</button>
+ </span>
+</div>
+<label class="story-field"><span>内容</span><textarea id="storyMemoryText" rows="4" maxlength="600" placeholder="写下要记住的事。"></textarea></label>
         <label class="story-check-line"><input id="storyMemoryPinned" type="checkbox"><span>固定（不会被自动整理覆盖）</span></label>
         <div class="story-editor-actions">
           <button class="story-secondary-btn" id="storyMemoryEditorCancel" type="button">取消</button>
@@ -2292,19 +2300,19 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <noscript><p class="noscript">这个页面需要启用 JavaScript 才能显示。</p></noscript>
-<script src="./aime-chat.js?v=20261227d" defer></script>
-<script src="./aime-mood.js?v=20261227d" defer></script>
-  <script src="./aime-games.js?v=20261227d" defer></script>
-<script src="./aime-universe.js?v=20261227d" defer></script>
-<script src="./aime-role.js?v=20261227d" defer></script>
-<script src="./aime-crop.js?v=20261227d" defer></script>
-<script src="./aime-appearance.js?v=20261227d" defer></script>
-  <script src="./aime-ai.js?v=20261227d" defer></script>
-  <script src="./aime-inbox.js?v=20261227d" defer></script>
-  <script src="./aime-story.js?v=20261227d" defer></script>
-<script src="./aime-invite.js?v=20261227d" defer></script>
-<script src="./aime-settings.js?v=20261227d" defer></script>
-<script src="./aime-page-bg.js?v=20261227d" defer></script>
-<script src="./aime.js?v=20261227d" defer></script>
+<script src="./aime-chat.js?v=20261227e" defer></script>
+<script src="./aime-mood.js?v=20261227e" defer></script>
+  <script src="./aime-games.js?v=20261227e" defer></script>
+<script src="./aime-universe.js?v=20261227e" defer></script>
+<script src="./aime-role.js?v=20261227e" defer></script>
+<script src="./aime-crop.js?v=20261227e" defer></script>
+<script src="./aime-appearance.js?v=20261227e" defer></script>
+  <script src="./aime-ai.js?v=20261227e" defer></script>
+  <script src="./aime-inbox.js?v=20261227e" defer></script>
+  <script src="./aime-story.js?v=20261227e" defer></script>
+<script src="./aime-invite.js?v=20261227e" defer></script>
+<script src="./aime-settings.js?v=20261227e" defer></script>
+<script src="./aime-page-bg.js?v=20261227e" defer></script>
+<script src="./aime.js?v=20261227e" defer></script>
 </body>
 </html>
