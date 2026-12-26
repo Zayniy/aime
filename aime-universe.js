@@ -75,8 +75,24 @@
         { x: 10.3, y: 59.5, w: 17, h: 17, round: true }, { x: 10.3, y: 23.5, w: 17, h: 17, round: true },
       ],
     },
+    seasalt: {
+      name: 'AIME海盐黑巧', shape: 'art', slots: [
+        { x: 4.2, y: 4.0, w: 45.9, h: 20.1 },
+        { x: 1.9, y: 32.1, w: 17.5, h: 12.9 },
+        { x: 29.8, y: 42.1, w: 18.3, h: 13.9 },
+        { x: 51.1, y: 26.4, w: 45.9, h: 34.3, round: true },
+        { x: 3.4, y: 64.9, w: 27.0, h: 26.6 },
+        { x: 25.7, y: 76.2, w: 24.4, h: 20.6 },
+        { x: 53.5, y: 66.7, w: 43.5, h: 24.3 },
+      ],
+      texts: [
+        { text: 'Aime', x: 56, y: 7.4, size: 9.8, kind: 'logo' },
+        { text: 'Your private archive of AI love stories.', x: 2, y: 27.4, size: 2.9, kind: 'sub' },
+        { text: 'Love you', x: 1.5, y: 55.2, size: 8.7, kind: 'love' },
+      ],
+    },
   };
-  const BOARD_ORDER = ['kraft', 'polaroid', 'check', 'art'];
+  const BOARD_ORDER = ['kraft', 'polaroid', 'check', 'art', 'seasalt'];
   const PAGE_TITLES = { space: '小星球', together: '同频', boards: '痛板墙', journal: '手账本' };
   const AVATAR_BG = ['#D4E5E0', '#EDDCD0', '#DCDCF0', '#F2E3BC', '#E1E8D0', '#F0D8E0', '#D5E2EF', '#E7D7E7'];
   const JOURNAL_INKS = { ink: '#4b4138', brown: '#6d5042', rose: '#a36773', green: '#48685c', blue: '#4e6681' };
@@ -981,6 +997,14 @@
           el.style.left = s.x + '%'; el.style.top = s.y + '%'; el.style.width = s.w + '%'; el.style.height = s.h + '%';
           if (photos && photos[i]) el.style.backgroundImage = 'url("' + photos[i] + '")';
           board.append(el);
+        });
+        (Array.isArray(tpl.texts) ? tpl.texts : []).forEach(t => {
+          const label = document.createElement('span');
+          label.className = 'uv-board-word is-' + (t.kind || 'label');
+          label.setAttribute('aria-hidden', 'true');
+          label.textContent = t.text;
+          label.style.left = t.x + '%'; label.style.top = t.y + '%'; label.style.fontSize = t.size + 'cqw';
+          board.append(label);
         });
         return board;
       }

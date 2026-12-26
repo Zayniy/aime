@@ -6,11 +6,11 @@
 <meta name="theme-color" content="#FDFBF8">
 <meta name="robots" content="noindex, nofollow">
 <title>AIME</title>
-<link rel="stylesheet" href="./aime.css?v=20261227g">
-<link rel="stylesheet" href="./aime-story.css?v=20261227g">
-<link rel="stylesheet" href="./aime-mood.css?v=20261227g">
-  <link rel="stylesheet" href="./aime-games.css?v=20261227g">
-  <link rel="stylesheet" href="./aime-universe.css?v=20261227g">
+<link rel="stylesheet" href="./aime.css?v=20261227h">
+<link rel="stylesheet" href="./aime-story.css?v=20261227h">
+<link rel="stylesheet" href="./aime-mood.css?v=20261227h">
+  <link rel="stylesheet" href="./aime-games.css?v=20261227h">
+  <link rel="stylesheet" href="./aime-universe.css?v=20261227h">
 </head>
 <body data-route="splash">
 <div id="app">
@@ -948,8 +948,16 @@
               <button class="chat-clear-btn" id="chatRoleAvatarClear" type="button">不用头像</button>
             </div>
           </div>
-          <label class="chat-field"><span>角色名</span><input id="chatRoleNameInput" type="text" maxlength="30" placeholder="角色叫什么名字" autocomplete="off"></label>
-          <p class="chat-sheet-note">不需要一次建很多：同一位角色以后在聊天和朋友圈评论里都能直接选。</p>
+<label class="chat-field"><span>角色名</span><input id="chatRoleNameInput" type="text" maxlength="30" placeholder="角色叫什么名字" autocomplete="off"></label>
+<div class="chat-role-cover-row" id="chatRoleCoverRow" hidden>
+ <span class="chat-field-label">朋友圈封面图</span>
+ <div class="chat-role-cover-preview" id="chatRoleCoverPreview" aria-hidden="true"></div>
+ <div class="chat-role-cover-tools">
+  <label class="chat-file-btn">选择封面<input id="chatRoleCoverInput" type="file" accept="image/*" hidden></label>
+  <button class="chat-clear-btn" id="chatRoleCoverClear" type="button">不用封面</button>
+ </div>
+</div>
+<p class="chat-sheet-note">不需要一次建很多：同一位角色以后在聊天和朋友圈评论里都能直接选。</p>
           <div class="chat-sheet-actions">
             <button class="letter-secondary" id="chatRoleEditorCancel" type="button">取消</button>
             <button class="letter-primary" id="chatRoleEditorSave" type="submit">保存角色</button>
@@ -2300,19 +2308,19 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <noscript><p class="noscript">这个页面需要启用 JavaScript 才能显示。</p></noscript>
-<script src="./aime-chat.js?v=20261227g" defer></script>
-<script src="./aime-mood.js?v=20261227g" defer></script>
-  <script src="./aime-games.js?v=20261227g" defer></script>
-<script src="./aime-universe.js?v=20261227g" defer></script>
-<script src="./aime-role.js?v=20261227g" defer></script>
-<script src="./aime-crop.js?v=20261227g" defer></script>
-<script src="./aime-appearance.js?v=20261227g" defer></script>
-  <script src="./aime-ai.js?v=20261227g" defer></script>
-  <script src="./aime-inbox.js?v=20261227g" defer></script>
-  <script src="./aime-story.js?v=20261227g" defer></script>
-<script src="./aime-invite.js?v=20261227g" defer></script>
-<script src="./aime-settings.js?v=20261227g" defer></script>
-<script src="./aime-page-bg.js?v=20261227g" defer></script>
-<script src="./aime.js?v=20261227g" defer></script>
+<script src="./aime-chat.js?v=20261227h" defer></script>
+<script src="./aime-mood.js?v=20261227h" defer></script>
+  <script src="./aime-games.js?v=20261227h" defer></script>
+<script src="./aime-universe.js?v=20261227h" defer></script>
+<script src="./aime-role.js?v=20261227h" defer></script>
+<script src="./aime-crop.js?v=20261227h" defer></script>
+<script src="./aime-appearance.js?v=20261227h" defer></script>
+  <script src="./aime-ai.js?v=20261227h" defer></script>
+  <script src="./aime-inbox.js?v=20261227h" defer></script>
+  <script src="./aime-story.js?v=20261227h" defer></script>
+<script src="./aime-invite.js?v=20261227h" defer></script>
+<script src="./aime-settings.js?v=20261227h" defer></script>
+<script src="./aime-page-bg.js?v=20261227h" defer></script>
+<script src="./aime.js?v=20261227h" defer></script>
 </body>
 </html>

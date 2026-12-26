@@ -432,6 +432,10 @@
       const roleAvatarPreview = $('#chatRoleAvatarPreview');
       const roleAvatarInput = $('#chatRoleAvatarInput');
       const roleAvatarClear = $('#chatRoleAvatarClear');
+      const roleCoverRow = $('#chatRoleCoverRow');
+      const roleCoverPreview = $('#chatRoleCoverPreview');
+      const roleCoverInput = $('#chatRoleCoverInput');
+      const roleCoverClear = $('#chatRoleCoverClear');
       const roleNameInput = $('#chatRoleNameInput');
       const roleSave = $('#chatRoleEditorSave');
       const settingsMask = $('#chatSettingsMask');
@@ -503,6 +507,8 @@
       let newGroupSelected = new Set();
       let roleEditingId = null;
       let roleDraftAvatar = '';
+      let roleDraftCover = '';
+      let roleEditCoverEnabled = false;
       let roleOnSaved = null;
       let settingsDraft = null;
       let stickers = [];
@@ -1585,13 +1591,19 @@
 
       function renderRoleDraft() {
         paintAvatar(roleAvatarPreview, roleNameInput.value.trim() || '＋', roleDraftAvatar, roleEditingId || 'new-role');
+        if (roleCoverPreview) { roleCoverPreview.style.backgroundImage = roleDraftCover ? `url("${roleDraftCover}")` : ''; roleCoverPreview.classList.toggle('has-image', !!roleDraftCover); }
+        if (roleCoverClear) roleCoverClear.hidden = !roleDraftCover;
       }
-      function openRoleEditor(roleId = null, onSaved = null) {
+      function openRoleEditor(roleId = null, onSaved = null, showCover = false) {
         refreshSharedPeople();
         if (roleMask && roleMask.parentElement !== document.body) document.body.appendChild(roleMask);
         const role = roleId ? charById(roleId) : null;
         roleEditingId = role ? role.id : null;
         roleDraftAvatar = role ? role.avatar : '';
+        roleEditCoverEnabled = !!showCover && !!roleId && !!characterMoment;
+        roleDraftCover = roleEditCoverEnabled ? (characterMoment.cover || '') : '';
+        if (roleCoverRow) roleCoverRow.hidden = !roleEditCoverEnabled;
+        if (roleCoverInput) roleCoverInput.value = '';
         roleOnSaved = onSaved;
         roleTitle.textContent = role ? '编辑角色' : '新建角色';
         roleNameInput.value = role ? role.name : '';
@@ -1601,7 +1613,7 @@
       }
       function closeRoleEditor() {
         roleMask.classList.remove('show'); roleMask.setAttribute('aria-hidden', 'true');
-        roleEditingId = null; roleDraftAvatar = ''; roleOnSaved = null;
+        roleEditingId = null; roleDraftAvatar = ''; roleDraftCover = ''; roleEditCoverEnabled = false; roleOnSaved = null;
       }
       roleNameInput.addEventListener('input', renderRoleDraft);
       roleAvatarInput.addEventListener('change', async (e) => {
@@ -1611,6 +1623,12 @@
         catch (err) { showToast(imageError(err)); }
       });
       roleAvatarClear.addEventListener('click', () => { roleDraftAvatar = ''; renderRoleDraft(); });
+      if (roleCoverInput) roleCoverInput.addEventListener('change', async e => {
+        const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f || !roleEditCoverEnabled) return;
+        try { roleDraftCover = await compressImage(f, { maxSide: 1100, quality: .76 }); renderRoleDraft(); }
+        catch (err) { showToast(imageError(err)); }
+      });
+      if (roleCoverClear) roleCoverClear.addEventListener('click', () => { roleDraftCover = ''; renderRoleDraft(); });
       roleClose.addEventListener('click', closeRoleEditor);
       roleCancel.addEventListener('click', closeRoleEditor);
       roleMask.addEventListener('click', (e) => { if (e.target === roleMask) closeRoleEditor(); });
@@ -1633,6 +1651,9 @@
           characters.push(role);
           if (!writeCharacters()) { characters.pop(); showToast('角色没存下，再试一次'); return; }
         }
+        const applyCover = roleEditCoverEnabled && characterId === role.id && characterMoment;
+        const nextCover = roleDraftCover;
+        if (applyCover) { characterMoment.cover = nextCover || ''; saveCharacterMoment(); paintCharacterCover(); }
         const cb = roleOnSaved;
         closeRoleEditor();
         showToast(wasNew ? '角色已存进角色库' : '角色资料已更新');
@@ -2220,7 +2241,7 @@
         finally { characterMomentAiBusy = false; characterMomentAi.disabled = false; }
       }
       characterMomentAi.addEventListener('click', generateCharacterMomentDraft);
-      characterEditProfile.addEventListener('click', () => { if (characterId) openRoleEditor(characterId, null); });
+      characterEditProfile.addEventListener('click', () => { if (characterId) openRoleEditor(characterId, null, true); });
       characterCoverInput.addEventListener('change', async e => {
         const file = e.target.files && e.target.files[0]; e.target.value = '';
         if (!file || !characterMoment) return;
