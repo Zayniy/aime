@@ -4059,3 +4059,8 @@ html.invite-locked #app { display: none !important; }
 .moment-inbox-comments { margin-top: 7px; padding: 8px 10px; border-radius: 10px; background: rgba(230, 234, 228, .56); }
 .moment-inbox-reply { display: block; margin: 0; padding: 3px 0; font-size: 12px; line-height: 1.75; color: var(--ink, #3d342c); }
 .moment-inbox-reply strong { font-weight: 600; }
+.moment-comment-row { display: flex; align-items: flex-start; gap: 8px; }
+.moment-comment-body { flex: 1; min-width: 0; }
+.moment-reply-btn { flex: none; padding: 0; border: 0; background: transparent; color: var(--ink-soft, #75695c); font: inherit; font-size: 11px; cursor: pointer; }
+.moment-comment.is-reply { margin-left: 28px; padding-left: 9px; border-left: 2px solid rgba(126, 148, 132, .28); }
+.moment-comment.is-me .moment-comment-name { color: var(--accent-deep, #586a5e); }

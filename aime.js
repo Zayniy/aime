@@ -1289,6 +1289,8 @@
     let profileDraft = null;
     let draftImages = [];
     let commentingPostId = null;
+    let replyingToComment = null;
+    let userCommenting = false;
     let selectedCharId = '';
     let newRoleAvatarData = '';
     window.addEventListener('aime:inbox-reply', e => { const d = e.detail || {}; if (active && d.sourceKind === 'moments') renderFeed(); });
@@ -1321,6 +1323,9 @@
         avatar: typeof c.avatar === 'string' ? c.avatar : '',
         text: c.text,
         createdAt: Number(c.createdAt) || Date.now(),
+        byMe: c.byMe === true,
+        replyToId: typeof c.replyToId === 'string' ? c.replyToId : '',
+        replyToName: typeof c.replyToName === 'string' ? c.replyToName : '',
       };
     }
 
@@ -1332,6 +1337,9 @@
         id: typeof p.id === 'string' ? p.id : 'p_restored_' + i,
         text: typeof p.text === 'string' ? p.text : '',
         images,
+        charId: typeof p.charId === 'string' ? p.charId : '',
+        charName: typeof p.charName === 'string' ? p.charName : '',
+        charAvatar: typeof p.charAvatar === 'string' ? p.charAvatar : '',
         createdAt: Number(p.createdAt) || Date.now(),
         comments: cm,
       };
@@ -1449,11 +1457,14 @@
       article.className = 'moment-card';
       article.dataset.id = post.id;
 
+      const isCharPost = !!post.charId;
+      const authorName = isCharPost ? (post.charName || '角色') : (state.profile.name.trim() || '我');
+      const authorAvatar = isCharPost ? (post.charAvatar || '') : state.profile.avatar;
       const head = document.createElement('div'); head.className = 'moment-head';
       const av = document.createElement('div'); av.className = 'moment-avatar';
-      setAvatar(av, state.profile.avatar, state.profile.name.trim() || '我', 'profile');
+      setAvatar(av, authorAvatar, authorName, isCharPost ? post.charId : 'profile');
       const meta = document.createElement('div'); meta.className = 'moment-meta';
-      const nm = document.createElement('div'); nm.className = 'moment-name'; nm.textContent = state.profile.name.trim() || '我';
+      const nm = document.createElement('div'); nm.className = 'moment-name'; nm.textContent = authorName;
       const tm = document.createElement('div'); tm.className = 'moment-time'; tm.textContent = formatTime(post.createdAt);
       meta.append(nm, tm); head.append(av, meta); article.append(head);
 
@@ -1475,25 +1486,34 @@
       const actions = document.createElement('div'); actions.className = 'moment-actions';
       const taBtn = document.createElement('button'); taBtn.type = 'button'; taBtn.className = 'moment-action'; taBtn.textContent = '发给 TA';
       taBtn.addEventListener('click', () => { if (window.AIMEInbox) window.AIMEInbox.openComposer('moments', post.text.trim() || '（一条带图片的朋友圈）', { sourceKind: 'moments', sourceId: post.id }); });
+      const commentBtn = document.createElement('button'); commentBtn.type = 'button'; commentBtn.className = 'moment-action'; commentBtn.textContent = '评论';
+      commentBtn.addEventListener('click', () => openComment(post.id, null, true));
       const shareBtn = document.createElement('button'); shareBtn.type = 'button'; shareBtn.className = 'moment-action'; shareBtn.textContent = '转发给剧情';
       shareBtn.addEventListener('click', () => sharePost(post, shareBtn));
       const replyBtn = document.createElement('button'); replyBtn.type = 'button'; replyBtn.className = 'moment-action'; replyBtn.textContent = '贴回评论';
       replyBtn.addEventListener('click', () => openComment(post.id));
-      actions.append(taBtn, shareBtn, replyBtn); article.append(actions);
+      actions.append(...(isCharPost ? [] : [taBtn]), commentBtn, shareBtn, replyBtn); article.append(actions);
 
       if (post.comments.length) {
         const comments = document.createElement('div'); comments.className = 'moment-comments';
         post.comments.forEach(c => {
           const live = characters.find(ch => ch.id === c.charId);
-          const cname = (live ? live.name : c.name) || '角色';
-          const cavatar = live ? live.avatar : c.avatar;
-          const row = document.createElement('div'); row.className = 'moment-comment';
+          const cname = c.byMe ? (state.profile.name.trim() || '我') : ((live ? live.name : c.name) || '角色');
+          const cavatar = c.byMe ? state.profile.avatar : (live ? live.avatar : c.avatar);
+          const row = document.createElement('div'); row.className = 'moment-comment' + (c.replyToName ? ' is-reply' : '') + (c.byMe ? ' is-me' : '');
           const avEl = document.createElement('span'); avEl.className = 'moment-comment-avatar';
-          setAvatar(avEl, cavatar, cname, c.charId || cname);
+          setAvatar(avEl, cavatar, cname, c.byMe ? 'me' : (c.charId || cname));
           const main = document.createElement('div'); main.className = 'moment-comment-main';
-          const nameEl = document.createElement('div'); nameEl.className = 'moment-comment-name'; nameEl.textContent = cname;
+          const nameEl = document.createElement('div'); nameEl.className = 'moment-comment-name';
+          nameEl.textContent = c.replyToName ? (cname + ' 回复 ' + c.replyToName) : cname;
           const textEl = document.createElement('p'); textEl.className = 'moment-comment-text'; textEl.textContent = c.text;
-          main.append(nameEl, textEl); row.append(avEl, main); comments.append(row);
+          const rowTail = document.createElement('div'); rowTail.className = 'moment-comment-row';
+          const body = document.createElement('div'); body.className = 'moment-comment-body'; body.append(textEl);
+          const replyBtn = document.createElement('button'); replyBtn.type = 'button'; replyBtn.className = 'moment-reply-btn'; replyBtn.textContent = '回复';
+          replyBtn.addEventListener('click', () => openComment(post.id, c));
+          main.append(nameEl, textEl);
+          if (!c.byMe) rowTail.append(body, replyBtn); else rowTail.append(body);
+          main.append(rowTail); row.append(avEl, main); comments.append(row);
         });
         article.append(comments);
       }
@@ -1708,17 +1728,20 @@
       renderNewRolePreview();
     }
 
-    function openComment(postId) {
+    function openComment(postId, replyTo = null, asUser = false) {
       const post = state.posts.find(p => p.id === postId);
       if (!post) return;
-      commentingPostId = postId;
+      commentingPostId = postId; replyingToComment = replyTo || null; userCommenting = asUser === true;
+      const roleField = commentMask.querySelector('.moment-role-field'); if (roleField) roleField.hidden = !!replyTo || userCommenting;
+      const titleEl = document.getElementById('momentCommentTitle'); if (titleEl) titleEl.textContent = replyTo ? '回复 ' + replyTo.name : (userCommenting ? '写评论' : '贴回 TA 的评论');
+      const saveBtn = document.getElementById('momentCommentSave'); if (saveBtn) saveBtn.textContent = replyTo ? '发送回复' : (userCommenting ? '发送评论' : '收下评论');
       characters = loadCharacters();
       let last = '';
       try { last = localStorage.getItem(LAST_CHAR_KEY) || ''; } catch (_) {}
       if (characters.some(c => c.id === last)) selectedCharId = last;
       else selectedCharId = characters[0] ? characters[0].id : '';
       const excerpt = post.text.trim().replace(/\s+/g, ' ').slice(0, 68);
-      commentRef.textContent = excerpt || '（这是一条图片朋友圈）';
+      commentRef.textContent = replyTo ? ('回复 ' + replyTo.name + '：' + String(replyTo.text || '').slice(0, 70)) : (userCommenting ? ('评论：' + (post.text.trim().replace(/\s+/g, ' ').slice(0, 70) || '（带图朋友圈）')) : (excerpt || '（这是一条图片朋友圈）'));
       commentText.value = '';
       resetNewRoleForm();
       renderRolePicker();
@@ -1733,7 +1756,8 @@
     function closeComment() {
       commentMask.classList.remove('show');
       commentMask.setAttribute('aria-hidden', 'true');
-      commentingPostId = null;
+      commentingPostId = null; replyingToComment = null; userCommenting = false;
+      const roleField = commentMask.querySelector('.moment-role-field'); if (roleField) roleField.hidden = false;
     }
 
     commentClose.addEventListener('click', closeComment);
@@ -1772,12 +1796,21 @@
     });
     commentForm.addEventListener('submit', (e) => {
       e.preventDefault();
-      const role = characters.find(c => c.id === selectedCharId);
-      if (!role) { showToast('先选一个角色，或者新建一个角色'); return; }
       const text = commentText.value.trim();
-      if (!text) { showToast('把 AI 给你的评论粘贴进来'); commentText.focus(); return; }
+      if (!text) { showToast(replyingToComment ? '写点回复内容' : '把 AI 给你的评论粘贴进来'); commentText.focus(); return; }
       const post = state.posts.find(p => p.id === commentingPostId);
       if (!post) { showToast('找不到这条朋友圈'); return; }
+      if (replyingToComment || userCommenting) {
+        const target = replyingToComment;
+        const comment = { id: newId('cm'), charId: '', name: state.profile.name.trim() || '我', avatar: state.profile.avatar || '', text, createdAt: Date.now(), byMe: true, ...(target ? { replyToId: target.id, replyToName: target.name || '角色' } : {}) };
+        post.comments.push(comment);
+        if (!persistState()) { post.comments.pop(); showToast('本地空间不足，回复没存下'); return; }
+        closeComment(); renderFeed();
+        if (target || post.charId) generateMomentFollowUp(post, comment, target).catch(err => console.error('AIME moment follow-up failed', err));
+        return;
+      }
+      const role = characters.find(c => c.id === selectedCharId);
+      if (!role) { showToast('先选一个角色，或者新建一个角色'); return; }
       const comment = { id: newId('cm'), charId: role.id, name: role.name, avatar: role.avatar, text, createdAt: Date.now() };
       post.comments.push(comment);
       if (!persistState()) {
@@ -1788,6 +1821,20 @@
       renderFeed();
       showToast('评论已收进这条朋友圈');
     });
+    async function generateMomentFollowUp(post, userComment, target) {
+      if (!window.AIMEAI || !window.AIMEAI.isConfigured()) return;
+      const targetRoleId = (target && target.charId) || post.charId || '';
+      const raw = (() => { try { const arr = JSON.parse(localStorage.getItem('aime.characters.v1') || '[]'); return Array.isArray(arr) ? arr.find(r => r && r.id === targetRoleId) : null; } catch (_) { return null; } })();
+      const role = characters.find(c => c.id === targetRoleId) || (raw ? { id: raw.id, name: raw.name, avatar: raw.avatar || '' } : null);
+      if (!role) return;
+      const thread = post.comments.slice(-10).map(c => (c.byMe ? (state.profile.name.trim() || '我') : c.name || '角色') + (c.replyToName ? ' 回复 ' + c.replyToName : '') + '：' + c.text).join('\n');
+      const system = '你是「' + role.name + '」。你正在朋友圈评论区回复用户。请严格按照角色身份、性格和原设定说话。只看你能知道的信息，不写旁白、动作、括号或场景描写。回复要短，一到两句，直接写评论正文。\n' + [raw && raw.identity ? '身份：' + raw.identity : '', raw && raw.personality ? '性格：' + raw.personality : '', raw && raw.original ? '原设定：' + String(raw.original).slice(0, 1800) : ''].filter(Boolean).join('\n') + '\n\n【朋友圈正文】\n' + (post.text.trim() || '（只有图片，没有配文字）') + '\n\n【评论区】\n' + thread;
+      const reply = (await window.AIMEAI.requestReply({ messages: [{ role: 'system', content: system }, { role: 'user', content: '请回复我。' }], scene: 'moments', temperature: 0.84, maxTokens: 300 })).trim();
+      if (!reply) return;
+      const latest = state.posts.find(p => p.id === post.id); if (!latest || !latest.comments.some(c => c.id === userComment.id)) return;
+      latest.comments.push({ id: newId('cm'), charId: role.id, name: role.name, avatar: role.avatar || '', text: reply, createdAt: Date.now(), replyToId: userComment.id, replyToName: state.profile.name.trim() || '我' });
+      persistState(); if (active) renderFeed();
+    }
 
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape' || !active) return;
@@ -1795,6 +1842,23 @@
       else if (composeMask.classList.contains('show')) closePostComposer();
       else if (commentMask.classList.contains('show')) closeComment();
     });
+    async function generateCharacterMoment() {
+      const chars = loadCharacters(); if (!chars.length) { showToast('还没有角色，先去角色库新建一个'); return; }
+      const nameAnswer = window.prompt('让哪个角色发朋友圈？输入名字：\n' + chars.map(c => c.name).join('、')); if (!nameAnswer) return;
+      const role = chars.find(c => c.name === nameAnswer.trim()); if (!role) { showToast('没有找到这个角色'); return; }
+      if (!window.AIMEAI || !window.AIMEAI.isConfigured()) { showToast('先到 设置 → AI 配好模型'); return; }
+      let rawRole = null; try { rawRole = JSON.parse(localStorage.getItem(CHAR_KEY) || '[]').find(r => r.id === role.id); } catch (_) {}
+      let memory = '';
+      try { const stories = await new Promise(resolve => { const req = indexedDB.open('aime-story'); req.onsuccess = () => { const db = req.result; if (!db.objectStoreNames.contains('stories')) { db.close(); resolve([]); return; } const tx = db.transaction('stories', 'readonly'); const q = tx.objectStore('stories').getAll(); tx.oncomplete = () => { db.close(); resolve(q.result || []); }; tx.onerror = () => { db.close(); resolve([]); }; }; req.onerror = () => resolve([]); }); const line = stories.filter(st => st.roleId === role.id).sort((a,b)=>(Number(b.updatedAt)||0)-(Number(a.updatedAt)||0))[0]; if (line && line.memory) { if (line.memory.summary) memory += '\n前情摘要：' + line.memory.summary; if (Array.isArray(line.memory.items)) memory += '\n长期记忆：' + line.memory.items.slice(-8).map(i => i.text).join('；'); } } catch (_) {}
+      showToast(role.name + ' 正在发朋友圈…');
+      try {
+        const system = '你是「' + role.name + '」。请以角色本人身份，写一条发在自己朋友圈里的短动态。像微信朋友圈一样自然、简短、有生活感，40到100字；可以是心情、刚发生的事或一句想说的话。不要旁白，不要动作括号，不要写标题或解释。\n' + [rawRole && rawRole.identity ? '身份：' + rawRole.identity : '', rawRole && rawRole.personality ? '性格：' + rawRole.personality : '', rawRole && rawRole.original ? '原设定：' + String(rawRole.original).slice(0,1800) : ''].filter(Boolean).join('\n') + memory;
+        const text = (await window.AIMEAI.requestReply({ messages: [{role:'system',content:system},{role:'user',content:'请写一条你的朋友圈。'}], scene:'moments', temperature:0.9, maxTokens:320 })).trim(); if (!text) return;
+        const post = { id: newId('post'), text, images: [], createdAt: Date.now(), comments: [], charId: role.id, charName: role.name, charAvatar: role.avatar || '' };
+        state.posts.unshift(post); if (!persistState()) { state.posts.shift(); showToast('本地空间不足，动态没存下'); return; } renderFeed(); showToast(role.name + ' 发了一条朋友圈');
+      } catch (err) { console.error('AIME character moment failed', err); showToast(window.AIMEAI ? window.AIMEAI.describeError(err) : '角色朋友圈生成失败'); }
+    }
+    const rolePostBtn = $('#momentsRolePostBtn'); if (rolePostBtn) rolePostBtn.addEventListener('click', generateCharacterMoment);
     api.enter = () => {
       active = true; api.active = true;
       state = loadState(); characters = loadCharacters();
