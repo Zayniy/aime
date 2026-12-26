@@ -1014,6 +1014,12 @@
         if (record.world) blocks.push('【这条线路的故事背景】\n' + record.world);
         if (mem.summary) blocks.push('【前情摘要】\n' + mem.summary);
         if (mem.items && mem.items.length) blocks.push('【长期记忆】\n' + mem.items.map(i => '- ' + (labels[i.category] || '其他') + '：' + i.text).join('\n'));
+        if (Array.isArray(record.messages) && record.messages.length) {
+          const roleName = conv.kind === 'dm' && conv.charIds && conv.charIds[0] ? charName(conv.charIds[0], '角色') : '角色';
+          const recent = record.messages.filter(m => m && typeof m.text === 'string' && m.text.trim()).slice(-4)
+            .map(m => (m.role === 'assistant' ? roleName : '你（故事主角）') + '：' + m.text.trim().slice(0, 1200)).join('\n\n');
+          if (recent) blocks.push('【最近线下剧情原文】\n以下是刚刚发生的剧情，线上聊天时你要自然记得，但不要续写旁白或主动叙述；只当作用户现在和你聊天的背景。\n' + recent);
+        }
         return blocks.join('\n\n');
       }
       async function buildAiMessages(includeHistory = currentConv ? currentConv.aiIncludeHistory !== false : true, setting = currentConv ? currentConv.aiSetting : '', historyMessages = currentMessages) {
