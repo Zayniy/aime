@@ -977,7 +977,7 @@
         if (basics.length) blocks.push('【角色资料】\n' + basics.join('\n'));
         const original = String(role.original || '').trim();
         if (original) blocks.push('【原设定】\n' + original);
-        blocks.push('【聊天方式】\n- 直接用第一人称和我说话，不要以 AI、助手或旁白身份解释。\n- 保持角色设定里的语气、关系和经历；不要替我说话，也不要替我决定行动。\n- 像日常聊天一样自然、简洁，不必每句都称呼我；除非我要求，不写总结、列表或 Markdown。');
+        blocks.push('【聊天方式】\n- 这就是微信日常聊天，不是小说或剧情旁白。只输出角色本人会发来的聊天消息正文。\n- 禁止动作、神态、心理、环境、场景描写；禁止括号、星号、斜体、第三人称叙述，禁止写“（轻轻叹气）”“*低头*”这类内容。\n- 像微信发消息一样自然、简短，一次回复 1～3 条。多条消息用换行分开，每行发一条气泡。\n- 不要加角色名或“我：”前缀，不要给整句加引号，不要以 AI、助手或旁白身份解释。\n- 保持角色设定里的语气、关系和经历；不要替我说话，也不要替我决定行动。');
         return blocks.join('\n\n');
       }
       function systemContentForSetting(setting, role = null) {
@@ -1094,6 +1094,20 @@
       function closeAiPreview() {
         aiSeeMask.classList.remove('show'); aiSeeMask.setAttribute('aria-hidden', 'true');
       }
+      function wechatBubbles(raw, roleName) {
+        const rawLines = String(raw || '').split(/\r?\n+/);
+        const out = [];
+        rawLines.forEach(rawLine => {
+          let line = rawLine.trim(); if (!line) return;
+          line = line.replace(/\*[^*\n]{1,80}\*/g, '').trim();
+          if (roleName && (line.startsWith(roleName + '：') || line.startsWith(roleName + ':'))) line = line.slice(roleName.length + 1).trim();
+          line = line.replace(/[（(][^（）()]{0,40}[）)]/g, '').trim();
+          if ((line.startsWith('“') && line.endsWith('”')) || (line.startsWith('"') && line.endsWith('"'))) line = line.slice(1, -1).trim();
+          line = line.replace(/^[-*•]\s+/, '').trim();
+          if (line) out.push(line);
+        });
+        return out.length ? out.slice(0, 5) : [String(raw || '').trim()].filter(Boolean);
+      }
 
       async function generateAiReply(triggerId = '') {
         if (!currentConv || !aiMode || aiBusy) return;
@@ -1118,11 +1132,15 @@
           if (seq !== aiRequestSeq || !active || mode !== 'room' || !currentConv || currentConv.id !== convId) return;
           const text = String(raw || '').trim();
           if (!text) throw new Error('empty-reply');
-          await appendMessage({
-            id: newId('msg'), conversationId: convId, sender: replyRole ? 'char' : 'ai', charId: replyRole ? replyRole.id : '',
-            senderName: replyRole ? replyRole.name : 'AI', senderAvatar: replyRole ? replyRole.avatar : '',
-            type: 'text', text, replyTo: null, createdAt: Date.now(), via: 'ai',
-          });
+          const bubbles = wechatBubbles(text, replyRole ? replyRole.name : '');
+          for (let i = 0; i < bubbles.length; i++) {
+            await appendMessage({
+              id: newId('msg'), conversationId: convId, sender: replyRole ? 'char' : 'ai', charId: replyRole ? replyRole.id : '',
+              senderName: replyRole ? replyRole.name : 'AI', senderAvatar: replyRole ? replyRole.avatar : '',
+              type: 'text', text: bubbles[i], replyTo: null, createdAt: Date.now() + i, via: 'ai',
+            });
+          }
+          try { if (currentConv && currentConv.linkedStoryId && window.AIMEStoryBridge && window.AIMEStoryBridge.notifyChatUpdated) window.AIMEStoryBridge.notifyChatUpdated(convId).catch(err => console.error('AIME chat memory notify failed', err)); } catch (err) { console.error(err); }
         } catch (err) {
           console.error('AIME AI reply failed', err);
           if (seq === aiRequestSeq) showToast(window.AIMEAI ? window.AIMEAI.describeError(err) : 'AI 没有成功回复');

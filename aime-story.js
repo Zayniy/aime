@@ -792,8 +792,23 @@
         if (memoryBusy || !story || !story.memory) return;
         const covered = Math.min(story.memory.coveredCount || 0, story.messages.length);
         const pending = story.messages.slice(covered);
-        const chars = pending.reduce((n, m) => n + String(m.text || '').length, 0);
-        if (pending.length >= MEMORY_TRIGGER_MESSAGES || chars >= MEMORY_TRIGGER_CHARS) await summarizeStoryMemory(story, { manual: false });
+        let chatPending = [];
+        if (story.linkedChatId) {
+          try {
+            const all = await readChatArchive(); const conv = all.find(c => c.id === story.linkedChatId);
+            chatPending = (conv && conv.messages || []).filter(m => m && m.sender !== 'system' && typeof m.text === 'string' && m.text.trim()).slice(Math.min(story.memory.chatCoveredCount || 0, (conv && conv.messages || []).length));
+          } catch (err) { console.error('AIME story chat pending read failed', err); }
+        }
+        const chars = pending.reduce((n, m) => n + String(m.text || '').length, 0) + chatPending.reduce((n, m) => n + String(m.text || '').length, 0);
+        if (pending.length + chatPending.length >= MEMORY_TRIGGER_MESSAGES || chars >= MEMORY_TRIGGER_CHARS) await summarizeStoryMemory(story, { manual: false });
+      }
+      async function notifyChatUpdated(chatId) {
+        if (!chatId || memoryBusy) return;
+        try {
+          const raw = await dbGetAll();
+          const story = raw.map(normalizeStory).find(s => s.linkedChatId === chatId);
+          if (story) await maybeUpdateMemory(story);
+        } catch (err) { console.error('AIME story chat memory update failed', err); }
       }
 
       /* AI preview */
@@ -1185,6 +1200,7 @@
         get active() { return active; },
         enterList,
         enterRoom,
+        notifyChatUpdated,
         leave() { active = false; requestSeq++; memoryRequestSeq++; memoryBusy = false; busy = false; stopClock(); hideMasks(); setError(''); },
       };
     },

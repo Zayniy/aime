@@ -227,6 +227,8 @@
     } else if (route === 'chat' || CHAT_ROOM_RE.test(route)) {
       $('#view-chat').classList.add('is-active');
       if (!chatAPI) chatAPI = window.AIMEChat.create({ navigate, showToast, goBack });
+      if (!storyAPI) storyAPI = window.AIMEStory.create({ navigate, showToast, goBack });
+      window.AIMEStoryBridge = storyAPI;
       if (CHAT_ROOM_RE.test(route)) {
         document.title = 'AIME · 聊天';
         chatAPI.enterRoom(route.slice('chat/'.length));
@@ -237,6 +239,7 @@
     } else if (route === 'story' || STORY_ROOM_RE.test(route)) {
       $('#view-story').classList.add('is-active');
       if (!storyAPI) storyAPI = window.AIMEStory.create({ navigate, showToast, goBack });
+      window.AIMEStoryBridge = storyAPI;
       if (STORY_ROOM_RE.test(route)) {
         document.title = 'AIME · 剧情';
         storyAPI.enterRoom(route.slice('story/'.length));

@@ -4,7 +4,7 @@
 
 根据 2026-12-21 指定的 5 个初稿合并成的一个小站。纯静态，无构建步骤、无外部库、无外部图片、无登录、无云同步。
 
-> 静态资源都带 `?v=20261225s` 缓存版本号（见 `index.html`）。以后上传新的 JS/CSS 时同步改这个版本号，避免浏览器拿着旧的脚本和新的页面混用。
+> 静态资源都带 `?v=20261225t` 缓存版本号（见 `index.html`）。以后上传新的 JS/CSS 时同步改这个版本号，避免浏览器拿着旧的脚本和新的页面混用。
 
 ## 主流程
 
@@ -71,6 +71,7 @@
 - **线路绑定与字数区间（缓存 q）**：聊天 → 剧情不再是每点一次就新建；绑定后聊天顶部 `#chatRoomModeSwitch`、剧情顶部 `#storyRoomModeSwitch` 在同一线路内直接互跳，来回切换不产生新记录。`story.linkedChatId` ↔ `conversation.linkedStoryId` 双向保存；`conversation.linkedMemory` 保存该线路的共享记忆副本（摘要+分类条目），线上 AI 的 system 与“AI 会看到什么”预览会带上【这条线路的共享记忆】；记忆新增/编辑/删除/固定/整理后 `syncLinkedMemory` 同步。已绑定聊天的设置按钮变成“进入已绑定剧情”，已绑定剧情的设置里不再显示“新建聊天并绑定”。剧情 prompt 的【写法】重写：描写具体有层次、对白与描写分行、角色声音按人设、可写在场 NPC/环境/家族关系、禁止读心与替用户决定；不照搬 > 状态栏，不强制统一字数。每条剧情新增 `minChars`(100–3000, 默认500)、`maxChars`(100–3000, 默认1200, 必须≥min)，在“描写字数”两栏里填，每段剧情独立保存，prompt 会写“约 min～max 个汉字”。未做：多角色/群聊线路、记忆重要度分层/提醒、手动绑定已有聊天和剧情的选择器。
 - **聊天分类与线上气泡（缓存 r）**：聊天主页去掉外层「线上聊天/线下剧情」大切换，改成 `#chatKindSwitch`「单人聊天 / 群聊聊天」；头部增加「剧情库」按钮 `#chatStoriesOpen`。剧情列表改称「剧情库」并去掉外层切换（storyModeSwitch 已删除）。线上聊天 `normalizeChatAppearance` 强制 `bubbleLayout:'split'`，聊天设置里「长段 / 微信分割」行隐藏；所有聊天气泡固定微信分段。线路绑定后的聊天内 `#chatRoomModeSwitch` / 剧情内 `#storyRoomModeSwitch` 保留，切换不新建。说明：当前仍只实现单聊（DM）绑定剧情；群聊分类可筛选，但群聊↔群像剧情绑定尚未实现。
 - **单一来源实时线路记忆（缓存 s）**：删除 conversation.linkedMemory 复制字段（normalizeConversation 不再读取，handoff 不再写、aiSetting 不再存记忆快照，syncLinkedMemory 已删除）。聊天 AI 请求与「AI 会看到什么」预览通过 `readLinkedStoryRecord` 每次实时读取链接剧情存储里的 memory（并且读取该线 world），因此只改剧情记忆、不写聊天副本，聊天下一次请求即可用最新同一份。剧情 summarizer 还会读取绑定聊天的未覆盖消息（`memory.chatCoveredCount`），与剧情新增内容一起归并到同一个 memory；`summary` 成功后同时写 coveredCount 和 chatCoveredCount。QA 通过：聊天无 linkedMemory 副本、只改剧情记忆后聊天 AI 预览立即读取到新摘要/条目；线上新消息会在同一线路整理时进入同一个 memory。
+- **纯微信线上回复＋线上触发记忆（缓存 t）**：promptForRole 重写聊天方式——微信日常聊天，只输出本人消息正文；禁止动作/神态/心理/环境描写、括号、星号、斜体、第三人称叙述、角色名前缀、整句引号；一次1～3条，换行分条。generateAiReply 新增 wechatBubbles：按换行拆成多条气泡（最多5条），去掉 *动作* 与括号动作、角色名前缀与整句引号。aime.js 在聊天路由也创建 storyAPI 并挂 window.AIMEStoryBridge，生成回复后调用 notifyChatUpdated(convId)（如果已绑定）→ 读取剧情并 maybeUpdateMemory（现在会把未覆盖的线上聊天与剧情 pending 都计数），达到阈值就自动整理同一线路 memory。
 - **未做**：普通聊天/剧情独立模型配置、长线多套摘要——留到下一轮。
 - **爱宇宙**（四张各自满屏的页面，低饱和留白；底部四页签 / 顶栏各页操作；进入默认第一页）：`小星球 / 同频 / 痛板墙 / 手账本`。**四页顶栏都有「背景」**：每页各自可选 6 种淡色背景、换自己的图片、恢复默认，互不影响（`pageBackgrounds`，小星球沿用顶层 `background/bgPreset`）。
   - **小星球**：用户球固定存在，角色球来自共用角色库（最多 6 位；旧版已邀请成员保留，首次会加入现有角色）。背景铺满整屏，点顶栏「背景」或「布置」都能换背景。拖动用户球时它跟着手指/鼠标走，松手滑一小段后停下、不弹回原位；角色球会追着用户球靠过来轻轻贴贴，也会自己慢慢晃动。轻点任意球随机冒出它的一句语录；没写时显示「还没有写一句话」。旧版「一起听」按钮不再放这里。
