@@ -526,3 +526,13 @@
   .uv-page-title { grid-area: title; }
   .uv-actions { grid-area: actions; justify-self: stretch; justify-content: flex-end; }
 }
+
+/* keep page titles centered after the toolbar overlap fix */
+.uv-top { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+.uv-page-title { justify-self: center; text-align: center; padding-left: 0; }
+@media (max-width: 620px) {
+  .uv-top { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); grid-template-areas: "back title ." "actions actions actions"; }
+  .uv-back { grid-area: back; justify-self: start; }
+  .uv-page-title { grid-area: title; justify-self: center; }
+  .uv-actions { grid-area: actions; }
+}

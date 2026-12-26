@@ -4082,3 +4082,22 @@ html.invite-locked #app { display: none !important; }
 #uvJournalDeck .uv-journal-slide.is-layout-edit .inbox-reply-style { display: inline-flex; }
 #uvJournalDeck .uv-journal-slide.is-layout-edit .inbox-journal-reply { cursor: grab; touch-action: none; }
 #uvJournalDeck .inbox-journal-reply.is-dragging { cursor: grabbing; opacity: .9; }
+
+/* 朋友圈回复按微信评论：不要左侧竖线 */
+.moment-comment.is-reply { margin-left: 0; padding-left: 0; border-left: 0; }
+
+/* 同频 / 手账本等页面标题居中，同时避免被操作按钮遮住 */
+.uv-top { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+.uv-page-title { justify-self: center; text-align: center; padding-left: 0; }
+@media (max-width: 620px) {
+  .uv-top { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); grid-template-areas: "back title ." "actions actions actions"; }
+  .uv-back { grid-area: back; justify-self: start; }
+  .uv-page-title { grid-area: title; justify-self: center; }
+  .uv-actions { grid-area: actions; }
+}
+.mp-role-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 2px 12px; padding: 8px 10px; border: 1px solid rgba(255,255,255,.65); border-radius: 16px; background: rgba(255,255,255,.4); color: var(--ink-soft, #6a5d50); font-size: 12px; }
+.mp-role-bar[hidden] { display: none !important; }
+.mp-role-bar select { flex: 1; min-width: 100px; min-height: 36px; padding: 0 10px; border: 1px solid var(--ink-line, #e0d6c9); border-radius: 11px; background: #fffdf9; color: var(--ink); font: inherit; }
+.mp-role-bar .mp-save-btn { flex: none; }
+#uvJournalDeck .inbox-journal-reply { pointer-events: auto; }
+#uvJournalDeck .inbox-journal-reply .inbox-reply-style { pointer-events: auto; }

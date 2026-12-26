@@ -148,7 +148,7 @@
           const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); if (moved) writeReplyLayouts(layouts); };
           el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
         });
-        slide.append(el);
+        const pageEl = slide.querySelector('.uv-journal-page'); (pageEl || slide).append(el);
       });
     });
   }
