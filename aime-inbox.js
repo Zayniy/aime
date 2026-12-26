@@ -13,11 +13,32 @@
     return item;
   }
   function appendReply(id, text) { const list = readAll(); const item = list.find(i => i.id === id); if (!item) return null; item.replies = Array.isArray(item.replies) ? item.replies : []; item.replies.push({ id: 'ir_' + Date.now().toString(36), text: String(text || '').trim(), createdAt: Date.now() }); writeAll(list); return item; }
+  function listStoryRecords() {
+    return new Promise(resolve => {
+      let req; try { req = indexedDB.open('aime-story'); } catch (_) { resolve([]); return; }
+      req.onsuccess = () => { const db = req.result; try { if (!db.objectStoreNames.contains('stories')) { db.close(); resolve([]); return; } const tx = db.transaction('stories', 'readonly'); const q = tx.objectStore('stories').getAll(); tx.oncomplete = () => { db.close(); resolve(q.result || []); }; tx.onerror = () => { db.close(); resolve([]); }; } catch (_) { try { db.close(); } catch (_) {} resolve([]); } };
+      req.onerror = () => resolve([]);
+    });
+  }
   async function generateInboxReply(role, item) {
     if (!window.AIMEAI || !window.AIMEAI.isConfigured()) throw new Error('ai-not-ready');
     const kindLabel = KINDS[item.kind] || '留言';
     const instruction = item.kind === 'letter' ? '请以角色身份写一封简短回信（150～350字）。有称呼、有正文、有落款；保持角色口吻，不写旁白、动作、括号、场景描写。' : '请以角色身份写一条简短回应（1～3句，最多80字）。像微信评论或随口回复，不要旁白、动作、括号、场景描写。';
-    const system = '你是「' + role.name + '」。下面是这个角色的设定，请严格按人设回应。\n' + [role.identity ? '身份/关系：' + role.identity : '', role.personality ? '性格：' + role.personality : '', role.original ? '原设定：' + String(role.original).slice(0, 2200) : ''].filter(Boolean).join('\n') + '\n\n用户刚把一条' + kindLabel + '寄到你的站内收件箱：\n' + item.text + '\n\n' + instruction;
+    let lineContext = '';
+    try {
+      const stories = (await listStoryRecords()).filter(st => st && st.roleId === role.id).sort((x, y) => (Number(y.updatedAt) || 0) - (Number(x.updatedAt) || 0));
+      const line = stories[0];
+      if (line) {
+        const mem = line.memory || {}; const bits = ['【这条线路 —— ' + (line.title || role.name) + '】'];
+        if (line.world) bits.push('世界背景：' + line.world);
+        if (mem.summary) bits.push('前情摘要：' + mem.summary);
+        if (Array.isArray(mem.items) && mem.items.length) bits.push('长期记忆：' + mem.items.slice(-16).map(i => (KINDS[i.category] || i.category || '记忆') + '：' + i.text).join('；'));
+        const recentStory = (Array.isArray(line.messages) ? line.messages : []).filter(m => m && typeof m.text === 'string' && m.text.trim()).slice(-4).map(m => (m.role === 'assistant' ? role.name : '用户') + '：' + m.text.slice(0, 500)).join('\n');
+        if (recentStory) bits.push('最近线下剧情：\n' + recentStory);
+        lineContext = bits.join('\n');
+      }
+    } catch (_) {}
+    const system = '你是「' + role.name + '」。下面是这个角色的设定，请严格按人设回应。\n' + [role.identity ? '身份/关系：' + role.identity : '', role.personality ? '性格：' + role.personality : '', role.original ? '原设定：' + String(role.original).slice(0, 2200) : ''].filter(Boolean).join('\n') + (lineContext ? '\n\n' + lineContext : '') + '\n\n用户刚把一条' + kindLabel + '寄到你的站内收件箱：\n' + item.text + '\n\n' + instruction;
     const profileId = window.AIMEAI.getAssignedProfileId ? window.AIMEAI.getAssignedProfileId('chat') : '';
     return (await window.AIMEAI.requestReply({ messages: [{ role: 'system', content: system }, { role: 'user', content: '请回应。' }], scene: 'inbox', profileId: profileId || undefined, temperature: 0.82, maxTokens: 600 })).trim();
   }
