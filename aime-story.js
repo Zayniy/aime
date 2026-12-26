@@ -748,7 +748,7 @@
         memoryBusy = true;
         if (memoryMask.classList.contains('show')) renderMemoryPanel();
         try {
-          const raw = await window.AIMEAI.requestReply({ messages: [{ role: 'system', content: prompt }], temperature: .2, maxTokens: 900 });
+          const raw = await window.AIMEAI.requestReply({ messages: [{ role: 'system', content: prompt }], scene: 'memory', temperature: .2, maxTokens: 900 });
           if (seq !== memoryRequestSeq) return;
           const clean = String(raw || '').replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim();
           const from = clean.indexOf('{'), to = clean.lastIndexOf('}');
@@ -974,7 +974,7 @@
             } catch (err) { console.error('AIME story linked chat read failed', err); }
           }
           const messages = storyRequestMessages(story, kind, onlineBlock);
-          const raw = await window.AIMEAI.requestReply({ messages, temperature: 0.94, maxTokens: 1400 });
+          const raw = await window.AIMEAI.requestReply({ messages, scene: 'story', temperature: 0.94, maxTokens: 1400 });
           if (seq !== requestSeq) return;
           if (!active || !currentStory || currentStory.id !== sid) return;
           const reply = String(raw || '').trim();

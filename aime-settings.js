@@ -261,6 +261,13 @@
       const aiClearBtn = $('#apeAiClearBtn');
       const aiFillDeepSeek = $('#apeAiFillDeepSeek');
       const aiStatus = $('#apeAiStatus');
+      const aiProfileSelect = $('#apeAiProfileSelect');
+      const aiProfileNew = $('#apeAiProfileNew');
+      const aiProfileDefault = $('#apeAiProfileDefault');
+      const aiProfileDelete = $('#apeAiProfileDelete');
+      const aiProfileName = $('#apeAiProfileName');
+      const aiPriceIn = $('#apeAiPriceIn');
+      const aiPriceOut = $('#apeAiPriceOut');
       const saveBtn = $('#apeSaveBtn');
       const saveStatus = $('#apeSaveStatus');
       const exitBtn = $('#apeExitBtn');
@@ -274,6 +281,7 @@
       let draft = null;
       let dirty = false;
       let aiDirty = false;
+      let aiProfileId = '';
       let activeTab = 'splash';
       let themeLibrary = [];
       const updaters = [];
@@ -388,20 +396,41 @@
         if (p.models.length) setAiStatus(`已填入 ${p.name} 的地址和常用模型。接着粘贴 API Key，再点「测试连接」。`);
         else setAiStatus(`已填入 ${p.name} 的地址。粘贴 Key 后点「从接口获取模型」，或手动填模型名。`);
       }
-      function loadAiFields() {
+      function fillAiProfileFields(p) {
+        aiProfileName.value = p ? p.name || '' : '';
+        aiEndpointInput.value = p ? p.endpoint || '' : '';
+        aiKeyInput.value = p ? p.apiKey || '' : '';
+        aiModelInput.value = p ? p.model || '' : '';
+        aiPriceIn.value = p && p.priceIn ? String(p.priceIn) : '';
+        aiPriceOut.value = p && p.priceOut ? String(p.priceOut) : '';
+        aiKeyInput.type = 'password'; aiKeyToggle.textContent = '显示';
+      }
+      function renderAiProfileSelect(selectedId) {
+        const profiles = window.AIMEAI.listProfiles();
+        aiProfileSelect.textContent = '';
+        if (!profiles.length) { const o = document.createElement('option'); o.value = ''; o.textContent = '还没有保存的 AI 配置'; aiProfileSelect.append(o); return; }
+        const def = window.AIMEAI.getDefaultProfileId();
+        profiles.forEach(p => { const o = document.createElement('option'); o.value = p.id; o.textContent = p.name + (p.id === def ? '（默认）' : '') + ' · ' + (p.model || '未填模型'); aiProfileSelect.append(o); });
+        aiProfileSelect.value = profiles.some(p => p.id === selectedId) ? selectedId : (def || profiles[0].id);
+      }
+      function renderAiUsage() {
+        const el = $('#apeAiUsage'); if (!el || !window.AIMEAI) return;
+        const s = window.AIMEAI.usageSummary();
+        el.textContent = s.calls ? ('累计调用 ' + s.calls + ' 次 · 输入 ' + s.input + ' tokens · 输出 ' + s.output + ' tokens · 缓存命中 ' + s.cached + ' tokens' + (s.cost ? ' · 估算 ¥' + s.cost.toFixed(2) : '')) : '还没有 AI 调用记录';
+      }
+      function loadAiFields(profileId) {
         if (!window.AIMEAI) return;
-        const cfg = window.AIMEAI.getConfig();
-        aiEndpointInput.value = cfg.endpoint;
-        aiKeyInput.value = cfg.apiKey;
-        aiModelInput.value = cfg.model;
-        aiKeyInput.type = 'password';
-        aiKeyToggle.textContent = '显示';
-        aiModelSelect.hidden = true;
-        aiModelSelect.textContent = '';
-        syncAiProviderFromInput();
+        const profiles = window.AIMEAI.listProfiles();
+        const p = profiles.find(x => x.id === (profileId || aiProfileId)) || profiles.find(x => x.id === window.AIMEAI.getDefaultProfileId()) || profiles[0] || null;
+        aiProfileId = p ? p.id : '';
+        renderAiProfileSelect(aiProfileId);
+        fillAiProfileFields(p);
+        aiModelSelect.hidden = true; aiModelSelect.textContent = '';
+        if (p) syncAiProviderFromInput(); else { aiProvider.value = 'custom'; setAiModelDatalist([]); }
         aiDirty = false;
-        if (window.AIMEAI.isConfigured(cfg)) setAiStatus('已配置 · 聊天里切到「按设定」或「直聊 AI」才会使用', 'ok');
+        if (p && window.AIMEAI.isConfigured(p)) setAiStatus('正在使用「' + p.name + '」' + (p.id === window.AIMEAI.getDefaultProfileId() ? ' · 默认配置' : ''), 'ok');
         else setAiStatus('还没有配置');
+        renderAiUsage();
       }
       function readAiFields() {
         return { endpoint: aiEndpointInput.value.trim(), apiKey: aiKeyInput.value.trim(), model: aiModelInput.value.trim() };
@@ -414,19 +443,18 @@
       }
       function saveAiFromUi() {
         if (!window.AIMEAI) return false;
-        const cfg = readAiFields();
-        const bad = aiValidationMessage(cfg);
+        const cfg = readAiFields(); const bad = aiValidationMessage(cfg);
         if (bad) { setAiStatus(bad, 'error'); showToast(bad); return false; }
         try {
-          window.AIMEAI.saveConfig(cfg);
-          aiDirty = false;
+          const existing = aiProfileId ? window.AIMEAI.getProfile(aiProfileId) : null;
+          const saved = window.AIMEAI.saveProfile({ id: existing ? existing.id : undefined, name: aiProfileName.value.trim() || cfg.model, ...cfg, priceIn: Number(aiPriceIn.value) || 0, priceOut: Number(aiPriceOut.value) || 0 });
+          aiProfileId = saved.id; aiDirty = false;
+          renderAiProfileSelect(aiProfileId);
           updateStatus();
-          setAiStatus('已保存在这个浏览器 · 去聊天里切到「按设定」或「直聊 AI」就可以用', 'ok');
+          setAiStatus('已保存 AI 配置「' + saved.name + '」', 'ok');
           return true;
         } catch (err) {
-          console.error(err);
-          setAiStatus('没有保存下来：浏览器存储空间可能满了。', 'error');
-          return false;
+          console.error(err); setAiStatus('没有保存下来：浏览器存储空间可能满了。', 'error'); return false;
         }
       }
 
@@ -729,6 +757,26 @@
         const show = aiKeyInput.type === 'password';
         aiKeyInput.type = show ? 'text' : 'password';
         aiKeyToggle.textContent = show ? '隐藏' : '显示';
+      });
+      aiProfileSelect.addEventListener('change', () => {
+        if (!aiProfileSelect.value) return;
+        if (aiDirty && !window.confirm('当前配置还有没保存的修改，切换会丢掉，继续吗？')) { renderAiProfileSelect(aiProfileId); return; }
+        loadAiFields(aiProfileSelect.value);
+      });
+      aiProfileNew.addEventListener('click', () => {
+        if (aiDirty && !window.confirm('当前配置还有没保存的修改，新建会丢掉，继续吗？')) return;
+        aiProfileId = ''; aiProfileName.value = ''; fillAiProfileFields(null); aiKeyInput.type = 'password'; aiKeyToggle.textContent = '显示'; aiProvider.value = 'custom'; setAiModelDatalist([]); aiModelSelect.hidden = true; aiDirty = false;
+        aiProfileSelect.value = ''; setAiStatus('新配置：填好名称、地址、Key 和模型后点「保存 AI 通道」。');
+      });
+      aiProfileDefault.addEventListener('click', () => {
+        if (!aiProfileId) { showToast('先保存这条 AI 配置'); return; }
+        try { window.AIMEAI.setDefaultProfile(aiProfileId); renderAiProfileSelect(aiProfileId); loadAiFields(aiProfileId); showToast('已设为默认 AI'); }
+        catch (err) { console.error(err); showToast('没设成功'); }
+      });
+      aiProfileDelete.addEventListener('click', () => {
+        if (!aiProfileId || !window.confirm('删除当前这条 AI 配置？')) return;
+        try { window.AIMEAI.deleteProfile(aiProfileId); aiProfileId = ''; loadAiFields(); showToast('配置已删除'); }
+        catch (err) { showToast('至少要保留一条 AI 配置'); }
       });
       aiSaveBtn.addEventListener('click', () => {
         if (!saveAiFromUi()) return;

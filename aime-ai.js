@@ -7,6 +7,8 @@
   'use strict';
 
   const KEY = 'aime.ai.v1';
+  const PROFILES_KEY = 'aime.ai.profiles.v1';
+  const USAGE_KEY = 'aime.ai.usage.v1';
   const PROVIDERS = {
     custom: { name: '自定义', endpoint: '', models: [] },
     deepseek: { name: 'DeepSeek', endpoint: 'https://api.deepseek.com/chat/completions', models: ['deepseek-flash', 'deepseek-v4-pro'] },
@@ -26,6 +28,7 @@
   }
 
   function getConfig() {
+    try { const store = readProfileStore(); const profile = store.profiles.find(p => p.id === store.defaultId) || store.profiles[0]; if (profile) return normalize(profile); } catch (_) {}
     try { return normalize(JSON.parse(localStorage.getItem(KEY) || 'null')); }
     catch (_) { return normalize(null); }
   }
@@ -33,12 +36,77 @@
   function saveConfig(config) {
     const clean = normalize(config);
     localStorage.setItem(KEY, JSON.stringify(clean));
+    try {
+      const store = readProfileStore();
+      let profile = store.profiles.find(p => p.id === store.defaultId);
+      if (!profile) { profile = { id: 'ai_default', name: '默认 AI', ...clean }; store.profiles.push(profile); store.defaultId = profile.id; }
+      else Object.assign(profile, clean);
+      writeProfileStore(store);
+    } catch (_) {}
     return clean;
   }
+
+  function normalizeProfile(raw, index = 0) {
+    const c = normalize(raw);
+    const p = raw && typeof raw === 'object' ? raw : {};
+    return { ...c, id: typeof p.id === 'string' && p.id ? p.id : 'ai_' + Date.now().toString(36) + '_' + index, name: typeof p.name === 'string' && p.name.trim() ? p.name.trim().slice(0, 30) : ('AI 配置 ' + (index + 1)), priceIn: Math.max(0, Number(p.priceIn) || 0), priceOut: Math.max(0, Number(p.priceOut) || 0) };
+  }
+  function readProfileStore() {
+    let store = null;
+    try { store = JSON.parse(localStorage.getItem(PROFILES_KEY) || 'null'); } catch (_) {}
+    if (!store || !Array.isArray(store.profiles)) {
+      const legacy = normalize(JSON.parse(localStorage.getItem(KEY) || 'null'));
+      store = { profiles: [], defaultId: '' };
+      if (legacy.endpoint || legacy.model) { const p = normalizeProfile({ ...legacy, id: 'ai_default', name: '默认 AI' }); store.profiles.push(p); store.defaultId = p.id; }
+      store = { profiles: store.profiles.map(normalizeProfile), defaultId: store.defaultId };
+      writeProfileStore(store);
+    } else {
+      store = { profiles: store.profiles.map(normalizeProfile).filter(p => p.id), defaultId: typeof store.defaultId === 'string' ? store.defaultId : '' };
+      if (!store.profiles.length || !store.profiles.some(p => p.id === store.defaultId)) store.defaultId = store.profiles[0] ? store.profiles[0].id : '';
+    }
+    return store;
+  }
+  function writeProfileStore(store) { localStorage.setItem(PROFILES_KEY, JSON.stringify(store)); }
 
   function isConfigured(config) {
     const c = normalize(config === undefined ? getConfig() : config);
     return !!(c.endpoint && c.model);
+  }
+  function listProfiles() { return readProfileStore().profiles.map(p => ({ ...p })); }
+  function getDefaultProfileId() { return readProfileStore().defaultId; }
+  function getProfile(id) { const p = readProfileStore().profiles.find(x => x.id === id); return p ? { ...p } : null; }
+  function saveProfile(input) {
+    const store = readProfileStore(); const idx = store.profiles.findIndex(p => p.id === input.id);
+    const p = normalizeProfile(input, store.profiles.length);
+    if (!p.name || !p.endpoint || !p.model) throw new Error('profile-incomplete');
+    if (idx >= 0) store.profiles[idx] = p; else store.profiles.push(p);
+    if (!store.defaultId || store.profiles.length === 1) store.defaultId = p.id;
+    writeProfileStore(store); const current = store.profiles.find(x => x.id === store.defaultId);
+    if (current) localStorage.setItem(KEY, JSON.stringify(normalize(current)));
+    return p;
+  }
+  function deleteProfile(id) { const store = readProfileStore(); if (store.profiles.length <= 1) throw new Error('last-profile'); store.profiles = store.profiles.filter(p => p.id !== id); if (store.defaultId === id) store.defaultId = store.profiles[0].id; writeProfileStore(store); const cur = store.profiles.find(x => x.id === store.defaultId); if (cur) localStorage.setItem(KEY, JSON.stringify(normalize(cur))); }
+  function setDefaultProfile(id) { const store = readProfileStore(); if (!store.profiles.some(p => p.id === id)) throw new Error('profile-missing'); store.defaultId = id; writeProfileStore(store); const cur = store.profiles.find(p => p.id === id); localStorage.setItem(KEY, JSON.stringify(normalize(cur))); }
+  function readUsage() { try { const raw = JSON.parse(localStorage.getItem(USAGE_KEY) || '[]'); return Array.isArray(raw) ? raw : []; } catch (_) { return []; } }
+  function recordUsage(entry) {
+    try {
+      const list = readUsage(); const profile = entry.profileId ? getProfile(entry.profileId) : null;
+      const inputTokens = Math.max(0, Math.round(Number(entry.inputTokens) || 0)), outputTokens = Math.max(0, Math.round(Number(entry.outputTokens) || 0)), cacheTokens = Math.max(0, Math.round(Number(entry.cacheTokens) || 0));
+      list.push({ id: 'use_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), ts: Date.now(), scene: entry.scene || 'other', profileId: entry.profileId || '', profileName: entry.profileName || (profile ? profile.name : ''), model: entry.model || (profile ? profile.model : ''), inputTokens, outputTokens, cacheTokens, ok: entry.ok !== false, error: entry.error || '' });
+      while (list.length > 1000) list.shift();
+      localStorage.setItem(USAGE_KEY, JSON.stringify(list));
+    } catch (_) {}
+  }
+  function getUsage() { return readUsage(); }
+  function clearUsage() { try { localStorage.removeItem(USAGE_KEY); } catch (_) {} }
+  function usageSummary() {
+    const list = readUsage(); const profiles = new Map(listProfiles().map(p => [p.id, p]));
+    let calls = 0, ok = 0, input = 0, output = 0, cached = 0, cost = 0;
+    list.forEach(e => {
+      calls++; if (e.ok !== false) ok++; input += Number(e.inputTokens) || 0; output += Number(e.outputTokens) || 0; cached += Number(e.cacheTokens) || 0;
+      const p = profiles.get(e.profileId); if (p) cost += ((Number(e.inputTokens) || 0) - (Number(e.cacheTokens) || 0)) / 1e6 * (Number(p.priceIn) || 0) + (Number(e.outputTokens) || 0) / 1e6 * (Number(p.priceOut) || 0);
+    });
+    return { calls, ok, input, output, cached, cost };
   }
 
   function makeError(code, userMessage) {
@@ -53,8 +121,9 @@
     return 'API 没有成功回复，检查地址、Key、模型名，或换一个支持浏览器直连的服务。';
   }
 
-  async function requestReply({ messages, config, temperature = 0.88, maxTokens = 900 } = {}) {
-    const cfg = normalize(config || getConfig());
+  async function requestReply({ messages, config, profileId, scene = 'other', temperature = 0.88, maxTokens = 900 } = {}) {
+    const profile = profileId ? getProfile(profileId) : null;
+    const cfg = normalize(config || profile || getConfig());
     if (!cfg.endpoint) throw makeError('missing-endpoint', '还没有填写 API 地址（设置 → AI 通道）。');
     if (!cfg.model) throw makeError('missing-model', '还没有填写模型名（设置 → AI 通道）。');
     if (!/^https?:\/\//i.test(cfg.endpoint)) throw makeError('bad-endpoint', 'API 地址需要以 http:// 或 https:// 开头。');
@@ -97,6 +166,8 @@
     let content = choice && choice.message ? choice.message.content : (choice ? choice.text : '');
     if (Array.isArray(content)) content = content.map(part => (typeof part === 'string' ? part : (part && part.text) || '')).join('');
     if (typeof content !== 'string' || !content.trim()) throw makeError('empty-reply', 'AI 返回了空内容，换个模型或稍后再试。');
+    const usage = data && data.usage ? data.usage : {};
+    recordUsage({ scene, profileId: profile ? profile.id : '', profileName: profile ? profile.name : '', model: cfg.model, inputTokens: usage.prompt_tokens || usage.input_tokens || 0, outputTokens: usage.completion_tokens || usage.output_tokens || 0, cacheTokens: usage.prompt_cache_hit_tokens || (usage.prompt_tokens_details && usage.prompt_tokens_details.cached_tokens) || 0, ok: true });
     return content.trim();
   }
 
@@ -155,5 +226,5 @@
     return unique;
   }
 
-  window.AIMEAI = { PROVIDERS, getConfig, saveConfig, isConfigured, requestReply, describeError, testConnection, listModels, modelsUrl };
+  window.AIMEAI = { PROVIDERS, getConfig, saveConfig, isConfigured, requestReply, describeError, testConnection, listModels, modelsUrl, listProfiles, getProfile, saveProfile, deleteProfile, setDefaultProfile, getDefaultProfileId, getUsage, clearUsage, usageSummary };
 })();

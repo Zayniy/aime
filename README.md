@@ -4,7 +4,7 @@
 
 根据 2026-12-21 指定的 5 个初稿合并成的一个小站。纯静态，无构建步骤、无外部库、无外部图片、无登录、无云同步。
 
-> 静态资源都带 `?v=20261225u` 缓存版本号（见 `index.html`）。以后上传新的 JS/CSS 时同步改这个版本号，避免浏览器拿着旧的脚本和新的页面混用。
+> 静态资源都带 `?v=20261225v` 缓存版本号（见 `index.html`）。以后上传新的 JS/CSS 时同步改这个版本号，避免浏览器拿着旧的脚本和新的页面混用。
 
 ## 主流程
 
@@ -73,6 +73,7 @@
 - **单一来源实时线路记忆（缓存 s）**：删除 conversation.linkedMemory 复制字段（normalizeConversation 不再读取，handoff 不再写、aiSetting 不再存记忆快照，syncLinkedMemory 已删除）。聊天 AI 请求与「AI 会看到什么」预览通过 `readLinkedStoryRecord` 每次实时读取链接剧情存储里的 memory（并且读取该线 world），因此只改剧情记忆、不写聊天副本，聊天下一次请求即可用最新同一份。剧情 summarizer 还会读取绑定聊天的未覆盖消息（`memory.chatCoveredCount`），与剧情新增内容一起归并到同一个 memory；`summary` 成功后同时写 coveredCount 和 chatCoveredCount。QA 通过：聊天无 linkedMemory 副本、只改剧情记忆后聊天 AI 预览立即读取到新摘要/条目；线上新消息会在同一线路整理时进入同一个 memory。
 - **纯微信线上回复＋线上触发记忆（缓存 t）**：promptForRole 重写聊天方式——微信日常聊天，只输出本人消息正文；禁止动作/神态/心理/环境描写、括号、星号、斜体、第三人称叙述、角色名前缀、整句引号；一次1～3条，换行分条。generateAiReply 新增 wechatBubbles：按换行拆成多条气泡（最多5条），去掉 *动作* 与括号动作、角色名前缀与整句引号。aime.js 在聊天路由也创建 storyAPI 并挂 window.AIMEStoryBridge，生成回复后调用 notifyChatUpdated(convId)（如果已绑定）→ 读取剧情并 maybeUpdateMemory（现在会把未覆盖的线上聊天与剧情 pending 都计数），达到阈值就自动整理同一线路 memory。
 - **跨模式即时上下文（缓存 u）**：修复线上聊天看不到尚未被自动整理进 memory 的最近线下剧情。聊天 `linkedMemoryBlock` 在实时读取的同一份剧情记录里额外包含【最近线下剧情原文】：取绑定的 story.messages 最后4条，按「你（故事主角）／角色名：原文」带上（每条最多1200字），并告诉 AI 只当作背景、不要续写旁白。此前 memory 自动整理需新增约8条或1500字才触发，现在即使未达阈值，线上 AI 下一次请求也能看到最近剧情原文；已整理部分仍用同一份实时 memory。剧情侧原本已在每轮请求读取最近6条线上聊天。
+- **AI 配置库第一版与用量记录（缓存 v）**：aime-ai.js 新增 aime.ai.profiles.v1 多配置存储、默认配置、get/list/save/delete/setDefault API；aime.ai.usage.v1 记录每次成功请求的 scene/profile/model/inputTokens/outputTokens/cacheTokens，并提供 usageSummary()（需给配置填 priceIn/priceOut 才估算费用）。requestReply 支持 profileId 与 scene；chat/story/memory 调用已标 scene。设置→AI 新增配置下拉、配置名、新建/设默认/删除、输入/输出价格（元/百万tokens）；保存按钮改为保存当前配置；底部显示累计调用/tokens/缓存/估算费用摘要。单配置旧数据自动迁移为“默认 AI”。尚未把每条线路的模型选择、自动整理开关、完整用量明细页和价格统计页接上；这部分继续。
 - **未做**：普通聊天/剧情独立模型配置、长线多套摘要——留到下一轮。
 - **爱宇宙**（四张各自满屏的页面，低饱和留白；底部四页签 / 顶栏各页操作；进入默认第一页）：`小星球 / 同频 / 痛板墙 / 手账本`。**四页顶栏都有「背景」**：每页各自可选 6 种淡色背景、换自己的图片、恢复默认，互不影响（`pageBackgrounds`，小星球沿用顶层 `background/bgPreset`）。
   - **小星球**：用户球固定存在，角色球来自共用角色库（最多 6 位；旧版已邀请成员保留，首次会加入现有角色）。背景铺满整屏，点顶栏「背景」或「布置」都能换背景。拖动用户球时它跟着手指/鼠标走，松手滑一小段后停下、不弹回原位；角色球会追着用户球靠过来轻轻贴贴，也会自己慢慢晃动。轻点任意球随机冒出它的一句语录；没写时显示「还没有写一句话」。旧版「一起听」按钮不再放这里。

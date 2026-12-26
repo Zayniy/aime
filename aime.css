@@ -3990,3 +3990,10 @@ html.invite-locked #app { display: none !important; }
   #zayniyPanelMask .zayniy-panel { padding: 32px 34px 30px; }
   #zayniyPanelMask .notice-item { font-size: 15.5px; }
 }
+
+/* AI profiles and usage settings */
+.ape-ai-profile-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
+.ape-ai-price-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ape-ai-price-row .ape-ai-field { margin-top: 0; }
+@media (max-width: 520px) { .ape-ai-price-row { grid-template-columns: 1fr; } }
+.ape-ai-usage { margin: 8px 0 0; color: var(--ink-soft); font-size: 12px; line-height: 1.7; }
