@@ -149,7 +149,7 @@
       text = await resp.text();
     } catch (err) {
       if (err && err.name === 'AbortError') throw makeError('timeout', 'AI 等太久没有回话，稍后再试一次。');
-      throw makeError('network', '连不上这个 API。地址可能不对，或者该服务不允许浏览器直接调用（CORS）。');
+      throw makeError('network', '连不上这个 API。地址可能不对，或者该服务不允许浏览器直接调用（CORS）。第三方中转站可以改用 Cloudflare Worker 中转地址（设置 → AI 通道里有说明）。');
     } finally {
       clearTimeout(timer);
     }
