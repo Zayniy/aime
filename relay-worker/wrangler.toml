@@ -1,0 +1,9 @@
+name = "aime-relay"
+main = "worker.js"
+compatibility_date = "2026-12-27"
+
+# Optional: allow more upstream relay hostnames.
+# ALLOWED_HOSTS = "api.aisj.ai,api.another-relay.example"
+
+# Optional: allow origins other than https://zayniy.github.io.
+# ALLOWED_ORIGINS = "https://your-custom-domain.example"
