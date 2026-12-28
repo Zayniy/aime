@@ -3355,7 +3355,7 @@ a { color: inherit; }
 .chat-composer.api-mode .chat-mode-note { color: var(--accent-deep); }
 .chat-composer.api-mode #chatInput { border-color: var(--accent-line); }
 .chat-ai-pending { align-self: flex-start; margin: 1px 0 4px 44px; padding: 9px 14px; border: 1px solid color-mix(in srgb, var(--glass-base) 64%, transparent); border-radius: 18px 18px 18px 6px; background: color-mix(in srgb, var(--glass-base) 44%, transparent); color: var(--ink-soft); font-size: 11px; line-height: 1.6; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
-.chat-ai-pending::after { content: " ···"; letter-spacing: .16em; }
+.chat-ai-pending::after { content: "…"; letter-spacing: .08em; }
 
 /* ───────────── 邀请码门 ───────────── */
 html.invite-locked, html.invite-locked body { overflow: hidden; }

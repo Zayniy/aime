@@ -177,6 +177,115 @@
     return content.trim();
   }
 
+  function replyTextFromChoice(choice) {
+    let content = choice && choice.message ? choice.message.content : (choice ? choice.text : '');
+    if (Array.isArray(content)) content = content.map(part => (typeof part === 'string' ? part : (part && part.text) || '')).join('');
+    return typeof content === 'string' ? content : '';
+  }
+
+  /*
+   * SSE streaming for single chats. If the provider does not support stream,
+   * or the stream fails before producing any text, fall back to the ordinary
+   * request. A stream that already produced text is never retried silently,
+   * otherwise the user would see the same reply twice.
+   */
+  async function requestReplyStream({ messages, config, profileId, scene = 'other', temperature = 0.88, maxTokens = 900, onText = null } = {}) {
+    const assigned = ['chat', 'story', 'memory'].includes(scene) ? getAssignedProfileId(scene) : '';
+    const profile = profileId ? getProfile(profileId) : (assigned ? getProfile(assigned) : null);
+    const cfg = normalize(config || profile || getConfig());
+    if (!cfg.endpoint) throw makeError('missing-endpoint', '还没有填写 API 地址（设置 → AI 通道）。');
+    if (!cfg.model) throw makeError('missing-model', '还没有填写模型名（设置 → AI 通道）。');
+    if (!/^https?:\/\//i.test(cfg.endpoint)) throw makeError('bad-endpoint', 'API 地址需要以 http:// 或 https:// 开头。');
+    if (!Array.isArray(messages) || !messages.length) throw makeError('empty-request', '没有可以发给 AI 的内容。');
+
+    const headers = { 'Content-Type': 'application/json' };
+    if (cfg.apiKey) headers.Authorization = 'Bearer ' + cfg.apiKey;
+    const body = { model: cfg.model, messages, stream: true };
+    if (typeof temperature === 'number') body.temperature = temperature;
+    if (Number.isFinite(maxTokens) && maxTokens > 0) body.max_tokens = Math.trunc(maxTokens);
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 90000);
+    let sawText = false, content = '', usage = {};
+    try {
+      const resp = await fetch(cfg.endpoint, { method: 'POST', headers, body: JSON.stringify(body), signal: controller.signal });
+      if (!resp.ok) {
+        const text = await resp.text(); let data = null; try { data = JSON.parse(text); } catch (_) {}
+        const detail = data && data.error && typeof data.error.message === 'string' ? data.error.message : (data && typeof data.message === 'string' ? data.message : '');
+        let hint = 'API 返回了 ' + resp.status + '。';
+        if (resp.status === 401 || resp.status === 403) hint = 'API Key 不对，或者这个 Key 没有权限。';
+        else if (resp.status === 404) hint = 'API 地址不对，检查是不是完整的 /chat/completions 地址。';
+        else if (resp.status === 429) hint = 'API 额度用完或请求太快，稍后再试。';
+        else if (resp.status >= 500) hint = 'API 服务暂时出错，稍后再试。';
+        throw makeError('http-' + resp.status, hint + (detail ? ' ' + detail.slice(0, 120) : ''));
+      }
+
+      const contentType = String(resp.headers.get('content-type') || '').toLowerCase();
+      if (!contentType.includes('text/event-stream')) {
+        // Some relays ignore stream:true and return a normal JSON response.
+        const text = await resp.text(); let data = null; try { data = JSON.parse(text); } catch (_) {}
+        if (!data) throw makeError('stream-unsupported', '这个接口没有返回流式内容，改用普通请求。');
+        const full = replyTextFromChoice(data && Array.isArray(data.choices) ? data.choices[0] : null);
+        if (!full.trim()) throw makeError('empty-reply', 'AI 返回了空内容，换个模型或稍后再试。');
+        content = full; usage = data.usage || {}; sawText = true;
+        if (onText) await onText(content, content);
+      } else {
+        if (!resp.body) throw makeError('stream-unsupported', '这个接口没有可读取的流式内容，改用普通请求。');
+        const reader = resp.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        const handleBlock = async block => {
+          const dataLines = block.split(/\r?\n/).filter(line => line.startsWith('data:')).map(line => line.slice(5).trimStart());
+          if (!dataLines.length) return;
+          const payload = dataLines.join('\n').trim();
+          if (!payload || payload === '[DONE]') return;
+          let obj = null;
+          try { obj = JSON.parse(payload); } catch (_) { return; }
+          if (obj && obj.error) {
+            const msg = typeof obj.error === 'string' ? obj.error : String(obj.error.message || 'API stream error');
+            throw makeError('stream-upstream', 'AI 流式回复出错：' + msg.slice(0, 120));
+          }
+          const choice = obj && Array.isArray(obj.choices) ? obj.choices[0] : null;
+          const delta = choice && choice.delta;
+          let piece = '';
+          if (delta) {
+            if (typeof delta.content === 'string') piece = delta.content;
+            else if (Array.isArray(delta.content)) piece = delta.content.map(part => typeof part === 'string' ? part : (part && part.text) || '').join('');
+          } else if (choice && choice.message) piece = replyTextFromChoice(choice);
+          if (piece) {
+            content += piece; sawText = true;
+            if (onText) await onText(content, piece);
+          }
+          if (obj && obj.usage) usage = obj.usage;
+        };
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          let match;
+          while ((match = /\r?\n\r?\n/.exec(buffer))) {
+            const block = buffer.slice(0, match.index);
+            buffer = buffer.slice(match.index + match[0].length);
+            await handleBlock(block);
+          }
+        }
+        buffer += decoder.decode();
+        if (buffer.trim()) await handleBlock(buffer);
+      }
+      if (!sawText || !content.trim()) throw makeError('empty-reply', 'AI 返回了空内容，换个模型或稍后再试。');
+      recordUsage({ scene, profileId: profile ? profile.id : '', profileName: profile ? profile.name : '', model: cfg.model, inputTokens: usage.prompt_tokens || usage.input_tokens || 0, outputTokens: usage.completion_tokens || usage.output_tokens || 0, cacheTokens: usage.prompt_cache_hit_tokens || (usage.prompt_tokens_details && usage.prompt_tokens_details.cached_tokens) || 0, ok: true });
+      return content.trim();
+    } catch (err) {
+      if (err && err.name === 'AbortError') throw makeError('timeout', 'AI 等太久没有回话，稍后再试一次。');
+      if (!sawText && !(err && /^http-(401|402|403|429)$/.test(String(err.code || '')))) {
+        return await requestReply({ messages, config: cfg, profileId: profile ? profile.id : undefined, scene, temperature, maxTokens });
+      }
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   async function testConnection(config) {
     return await requestReply({
       config,
@@ -232,5 +341,5 @@
     return unique;
   }
 
-  window.AIMEAI = { PROVIDERS, getConfig, saveConfig, isConfigured, requestReply, describeError, testConnection, listModels, modelsUrl, listProfiles, getProfile, saveProfile, deleteProfile, setDefaultProfile, getDefaultProfileId, getAssignments, setAssignment, getAssignedProfileId, getUsage, clearUsage, usageSummary };
+  window.AIMEAI = { PROVIDERS, getConfig, saveConfig, isConfigured, requestReply, requestReplyStream, describeError, testConnection, listModels, modelsUrl, listProfiles, getProfile, saveProfile, deleteProfile, setDefaultProfile, getDefaultProfileId, getAssignments, setAssignment, getAssignedProfileId, getUsage, clearUsage, usageSummary };
 })();

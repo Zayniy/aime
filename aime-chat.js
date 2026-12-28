@@ -854,7 +854,7 @@
           const pending = document.createElement('div');
           pending.className = 'chat-ai-pending';
           pending.setAttribute('role', 'status');
-          pending.textContent = `正在请 ${aiPending.name || charName(aiPending.charId, '角色')} 用 API 回复`;
+          pending.textContent = `${aiPending.name || charName(aiPending.charId, '角色')} 正在输入`;
           messagesEl.append(pending);
         }
         scrollToBottom();
@@ -1155,7 +1155,7 @@
           line = line.replace(/^[-*•]\s+/, '').trim();
           if (line) out.push(line);
         });
-        return out.length ? [out.join('\n')] : [String(raw || '').trim()].filter(Boolean);
+        return out.length ? out : [String(raw || '').trim()].filter(Boolean);
       }
 
       async function generateAiReply(triggerId = '') {
@@ -1179,20 +1179,54 @@
           const payload = messages.map(m => ({ role: m.role, content: m.content }));
           let lineProfileId = '';
           if (currentConv.linkedStoryId) { const rec = await readLinkedStoryRecord(currentConv.linkedStoryId); lineProfileId = rec && rec.aiChatProfileId || ''; }
-          const raw = await window.AIMEAI.requestReply({ messages: payload, scene: 'chat', profileId: lineProfileId || undefined, temperature: 0.88, maxTokens: 900 });
+          const replyName = replyRole ? replyRole.name : 'AI';
+          let streamedCount = 0;
+          const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+          const appendReplyBubble = async (text, index) => {
+            await appendMessage({
+              id: newId('msg'), conversationId: convId, sender: replyRole ? 'char' : 'ai', charId: replyRole ? replyRole.id : '',
+              senderName: replyName, senderAvatar: replyRole ? replyRole.avatar : '',
+              type: 'text', text, replyTo: null, createdAt: Date.now() + index, via: 'ai',
+            });
+          };
+          let raw;
+          if (currentConv.kind === 'dm' && typeof window.AIMEAI.requestReplyStream === 'function') {
+            raw = await window.AIMEAI.requestReplyStream({
+              messages: payload, scene: 'chat', profileId: lineProfileId || undefined, temperature: 0.88, maxTokens: 900,
+              onText: async fullText => {
+                if (seq !== aiRequestSeq || !active || mode !== 'room' || !currentConv || currentConv.id !== convId) return;
+                const live = String(fullText || '');
+                if (!/[\r\n]/.test(live)) return;
+                const completeRaw = /\r?\n\s*$/.test(live) ? live : live.replace(/\r?\n[^\r\n]*$/, '');
+                const complete = wechatBubbles(completeRaw, replyName);
+                let added = 0;
+                for (let i = streamedCount; i < complete.length; i++) {
+                  if (added > 0) await wait(260);
+                  await appendReplyBubble(complete[i], i);
+                  streamedCount = i + 1; added++;
+                }
+              },
+            });
+          } else {
+            raw = await window.AIMEAI.requestReply({ messages: payload, scene: 'chat', profileId: lineProfileId || undefined, temperature: 0.88, maxTokens: 900 });
+          }
           if (seq !== aiRequestSeq || !active || mode !== 'room' || !currentConv || currentConv.id !== convId) return;
           const text = String(raw || '').trim();
           if (!text) throw new Error('empty-reply');
           const groupBubbles = groupRoles.length ? groupReplyBubbles(text, groupRoles) : [];
           const bubbles = groupRoles.length ? groupBubbles : wechatBubbles(text, replyRole ? replyRole.name : '');
           if (!bubbles.length) throw new Error('empty-group-reply');
-          for (let i = 0; i < bubbles.length; i++) {
+          const replyStart = groupRoles.length ? 0 : streamedCount;
+          let addedLate = 0;
+          for (let i = replyStart; i < bubbles.length; i++) {
+            if (!groupRoles.length && addedLate > 0) await wait(260);
             const b = groupRoles.length ? bubbles[i] : null;
             await appendMessage({
               id: newId('msg'), conversationId: convId, sender: groupRoles.length ? 'char' : (replyRole ? 'char' : 'ai'), charId: b ? b.charId : (replyRole ? replyRole.id : ''),
               senderName: b ? b.name : (replyRole ? replyRole.name : 'AI'), senderAvatar: b ? b.avatar : (replyRole ? replyRole.avatar : ''),
               type: 'text', text: b ? b.text : bubbles[i], replyTo: null, createdAt: Date.now() + i, via: 'ai',
             });
+            addedLate++;
           }
           try { if (currentConv && currentConv.linkedStoryId && window.AIMEStoryBridge && window.AIMEStoryBridge.notifyChatUpdated) window.AIMEStoryBridge.notifyChatUpdated(convId).catch(err => console.error('AIME chat memory notify failed', err)); } catch (err) { console.error(err); }
         } catch (err) {
@@ -1290,6 +1324,24 @@
           if (changed) currentMessages = out.sort((a, b) => (a.createdAt - b.createdAt) || String(a.id).localeCompare(String(b.id)));
         } catch (err) { console.error('AIME group message repair failed', err); }
       }
+      async function repairLegacyDirectMessages() {
+        try {
+          if (!currentConv || currentConv.kind !== 'dm') return;
+          const out = []; let changed = false;
+          for (const msg of currentMessages) {
+            if (!msg || msg.via !== 'ai' || msg.sender !== 'char' || typeof msg.text !== 'string' || !/\r?\n/.test(msg.text)) { out.push(msg); continue; }
+            const parts = wechatBubbles(msg.text, msg.senderName || '');
+            if (parts.length > 1) {
+              const base = Number(msg.createdAt) || Date.now();
+              for (let i = 0; i < parts.length; i++) {
+                const m = { ...msg, id: i === 0 ? msg.id : newId('msg'), text: parts[i], createdAt: base + i };
+                out.push(m); await dbPut('messages', m); changed = true;
+              }
+            } else out.push(msg);
+          }
+          if (changed) currentMessages = out.sort((a, b) => (a.createdAt - b.createdAt) || String(a.id).localeCompare(String(b.id)));
+        } catch (err) { console.error('AIME single chat message repair failed', err); }
+      }
       async function enterRoom(id) {
         active = true; api.active = true; mode = 'room';
         aiRequestSeq++; aiBusy = false; aiPending = null;
@@ -1312,6 +1364,7 @@
               }
               if (currentConv.lastSender === 'ai') { currentConv.lastSender = replyRole.id; await dbPut('conversations', currentConv); }
             }
+            await repairLegacyDirectMessages();
           }
           replyMode = currentConv.replyMode === 'api' ? 'api' : 'manual';
           aiMode = replyMode === 'api';
