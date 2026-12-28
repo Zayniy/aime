@@ -686,6 +686,8 @@
           else text = '记忆已整理到最新' + (state.memoryAuto === false ? ' · 自动整理已关闭' : '');
         }
         lineMemoryStatus.textContent = text;
+        lineMemoryNowBtn.textContent = state ? (state.memoryBusy ? '正在整理…' : (state.pendingCount > 0 ? '整理记忆 · ' + state.pendingCount : '记忆已整理')) : '记忆状态…';
+        lineMemoryNowBtn.title = text + (state && state.pendingCount > 0 ? ' · 点击立即整理' : '');
         lineMemoryNowBtn.disabled = !state || !!state.memoryBusy || lineMemorySwitchBusy;
       }
       async function refreshChatMemoryBar() {
@@ -1022,12 +1024,33 @@
           const basics = [['名字', role.name], ['英文名', role.englishName], ['年龄', role.age], ['身份 / 关系', role.identity], ['性格', role.personality], ['身高', role.height], ['星座', role.zodiac], ['生日', role.birthday]].map(([label, value]) => [label, String(value || '').trim()]).filter(([, value]) => value).map(([label, value]) => label + '：' + value);
           blocks.push('【群成员 ' + (i + 1) + ' · ' + role.name + '】\n' + (basics.length ? basics.join('\n') : '名字：' + role.name) + '\n原设定：' + (String(role.original || '').trim() || '（留空，按名字与资料自然演绎）'));
         });
-        blocks.push('【群聊回复方式】\n- 只让此刻最自然会接话的 1～3 位成员发言，不必每轮所有人出场。\n- 每条消息单独一行，必须用「角色名：内容」开头（不要用【】括住角色名），角色名必须是：' + roles.map(r => r.name).join('、') + '。\n- 一条只写一个气泡、一个短句，建议不超过 35 个字。同一个角色要连说几句，就拆成多条，每一行都重新写「角色名：」；不要在同一个角色名后面换行续写，也不要把两个角色的话写在同一行。\n- 保持每个角色自己的口吻、关系和信息边界；角色之间可以接彼此的话。不要替用户说话或行动，不要旁白、动作括号、心理描写。');
+        blocks.push('【群聊回复方式】\n- 只让此刻最自然会接话的 1～3 位成员发言，不必每轮所有人出场。\n- 每条消息单独一行，必须用「角色名：内容」开头（不要用【】括住角色名），角色名必须是：' + roles.map(r => r.name).join('、') + '。\n- 一条只写一个气泡、一句话，建议不超过 35 个字；一行里不要出现第二个句号、问号或感叹号。同一个角色要连说几句，就拆成多条，每一行都重新写「角色名：」；不要在同一个角色名后面换行续写，也不要把两个角色的话写在同一行。\n- 保持每个角色自己的口吻、关系和信息边界；角色之间可以接彼此的话。不要替用户说话或行动，不要旁白、动作括号、心理描写。');
         return blocks.join('\n\n');
       }
       function groupReplyBubbles(raw, roles) {
         const out = []; if (!roles.length) return out; const byName = new Map(roles.map(r => [r.name, r]));
-        const push = (role, text) => { const clean = String(text || '').trim(); if (role && clean) out.push({ charId: role.id, name: role.name, avatar: role.avatar || '', text: clean }); };
+        const sentenceParts = text => {
+          const s = String(text || '').trim(); if (!s) return [];
+          const parts = []; let start = 0, depth = 0;
+          const open = '“「『（(', close = '”」』）)';
+          for (let i = 0; i < s.length; i++) {
+            const ch = s[i];
+            if (open.includes(ch)) depth++;
+            else if (close.includes(ch) && depth > 0) depth--;
+            if (depth === 0 && '。！？!?…'.includes(ch)) {
+              let end = i + 1;
+              while (end < s.length && ('。！？!?…'.includes(s[end]) || close.includes(s[end]))) end++;
+              const part = s.slice(start, end).trim(); if (part) parts.push(part);
+              start = end; i = end - 1;
+            }
+          }
+          const tail = s.slice(start).trim(); if (tail) parts.push(tail);
+          return parts.length ? parts : [s];
+        };
+        const push = (role, text) => {
+          const clean = String(text || '').trim(); if (!role || !clean) return;
+          sentenceParts(clean).forEach(part => out.push({ charId: role.id, name: role.name, avatar: role.avatar || '', text: part }));
+        };
         let clean = String(raw || '').trim(); if (!clean) return out;
         const names = roles.map(r => String(r.name || '').trim()).filter(Boolean).sort((a, b) => b.length - a.length).map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
         if (names.length) {
@@ -1528,11 +1551,11 @@
       lineMemoryNowBtn.addEventListener('click', async () => {
         const conv = currentConv; if (!conv || !conv.linkedStoryId || lineMemorySwitchBusy) return;
         if (!window.AIMEStoryBridge || !window.AIMEStoryBridge.summarizeLineNow) return;
-        lineMemoryNowBtn.disabled = true; lineMemoryBar.classList.add('is-busy'); lineMemoryStatus.textContent = '正在整理记忆…';
+        lineMemoryNowBtn.disabled = true; lineMemoryBar.classList.add('is-busy'); lineMemoryStatus.textContent = '正在整理记忆…'; lineMemoryNowBtn.textContent = '正在整理…';
         const result = await window.AIMEStoryBridge.summarizeLineNow(conv.linkedStoryId);
         if (!active || !currentConv || currentConv.id !== conv.id) return;
         await refreshChatMemoryBar();
-        if (result.status === 'error' || result.status === 'missing') { lineMemoryStatus.textContent = '整理失败，再点一次'; lineMemoryNowBtn.disabled = false; }
+        if (result.status === 'error' || result.status === 'missing') { lineMemoryStatus.textContent = '整理失败，再点一次'; lineMemoryNowBtn.textContent = '整理失败，再点'; lineMemoryNowBtn.disabled = false; }
       });
       roomModeSwitch.addEventListener('click', async e => {
         const btn = e.target.closest('[data-mode]'); if (!btn || btn.dataset.mode !== 'story') return;
@@ -1540,7 +1563,7 @@
         if (aiBusy) { showToast('等这条回复写完再切换，记忆会更完整'); return; }
         const convId = currentConv.id, storyId = currentConv.linkedStoryId;
         lineMemorySwitchBusy = true; btn.disabled = true;
-        lineMemoryStatus.textContent = '正在整理记忆…'; lineMemoryNowBtn.disabled = true; lineMemoryBar.classList.add('is-busy');
+        lineMemoryStatus.textContent = '正在整理记忆…'; lineMemoryNowBtn.textContent = '正在整理…'; lineMemoryNowBtn.disabled = true; lineMemoryBar.classList.add('is-busy');
         try {
           if (window.AIMEStoryBridge && window.AIMEStoryBridge.prepareMemoryForSwitch) await window.AIMEStoryBridge.prepareMemoryForSwitch(storyId);
         } catch (err) { console.error('AIME chat memory before switch failed', err); }

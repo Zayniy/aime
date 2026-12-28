@@ -880,8 +880,8 @@
         const prompt = [
           '你是互动小说的线路记忆整理员。请把旧记忆、新增线下剧情和同一条线路的线上聊天合并成一份新的长期记忆。',
           '只输出一个 JSON 对象，不要 Markdown 代码块，不要解释：',
-          '{"summary":"前情摘要，按时间顺序用简洁文字写已经发生的主要情节，300 字以内","currentState":"现在仍然有效的状态，一到两句话；没有变化就保留旧状态","items":[{"category":"' + allowedCats.join('|') + '","text":"一条长期有用的记忆"}]}',
-          '规则：只记录以后还会用到的事实——人物关系变化、重要事件、约定、尚未解决的伏笔；不要写一次性的气氛、修辞和普通对白；不要编造；不要把角色原设定当成剧情新发生的事。items 最多 8 条，每条 45 字以内，分类只能从 ' + allowedCats.join(' / ') + ' 中选。' + (customTags.length ? ('用户自定义的标签（如' + customTags.join('、') + '）与内置标签同级；相关内容必须继续使用原自定义标签 custom:标签名，不要改成其他。') : '') + '请确保 JSON 完整闭合，不要省略引号或括号。',
+          '{"summary":"前情摘要，按事件合并重复，按时间顺序用简洁文字写已经发生的主要情节，300 字以内","currentState":"现在仍然有效的状态，一到两句话；没有变化就保留旧状态","items":[{"category":"' + allowedCats.join('|') + '","text":"一条长期有用的记忆"}]}',
+          '规则：只记录以后还会用到的事实——人物关系变化、重要事件、约定、尚未解决的伏笔；不要写一次性的气氛、修辞和普通对白；不要编造；不要把角色原设定当成剧情新发生的事。同一件事只记一次：如果同一件事出现在朋友圈、心情、信件、手账、收件箱或多段剧情里，必须合并成一条最准确、最凝练的事实，只写发生了什么和改变了什么；不要按渠道重复记流水账，不要保留【朋友圈】/【心情】这类来源标签，也不要原样照抄重复的句子。每条写成干净的长期事实，不要写成“用户发了……角色回了……”的互动记录。items 最多 8 条，每条 45 字以内，分类只能从 ' + allowedCats.join(' / ') + ' 中选。' + (customTags.length ? ('用户自定义的标签（如' + customTags.join('、') + '）与内置标签同级；相关内容必须继续使用原自定义标签 custom:标签名，不要改成其他。') : '') + '请确保 JSON 完整闭合，不要省略引号或括号。',
           '已有的前情摘要：\n' + oldSummary,
           '已有的关于你：\n' + (memory.about || '（无）'),
           '已有的当前状态：\n' + (memory.current || '（无）'),
@@ -1250,6 +1250,8 @@
           else text = '记忆已整理到最新' + (state.memoryAuto === false ? ' · 自动整理已关闭' : '');
         }
         storyMemoryStatus.textContent = text;
+        storyMemoryNowBtn.textContent = state ? (state.memoryBusy ? '正在整理…' : (state.pendingCount > 0 ? '整理记忆 · ' + state.pendingCount : '记忆已整理')) : '记忆状态…';
+        storyMemoryNowBtn.title = text + (state && state.pendingCount > 0 ? ' · 点击立即整理' : '');
         storyMemoryNowBtn.disabled = !state || !!state.memoryBusy || lineMemorySwitchBusy;
       }
       async function refreshStoryMemoryBar() {
@@ -1347,7 +1349,7 @@
         if (busy) { showToast('等这段剧情写完再切换，记忆会更完整'); return; }
         const storyId = currentStory.id, chatId = currentStory.linkedChatId;
         lineMemorySwitchBusy = true; btn.disabled = true;
-        storyMemoryStatus.textContent = '正在整理记忆…'; storyMemoryNowBtn.disabled = true; storyLineMemoryBar.classList.add('is-busy');
+        storyMemoryStatus.textContent = '正在整理记忆…'; storyMemoryNowBtn.textContent = '正在整理…'; storyMemoryNowBtn.disabled = true; storyLineMemoryBar.classList.add('is-busy');
         try { await prepareMemoryForSwitch(storyId); }
         catch (err) { console.error('AIME story memory before switch failed', err); }
         finally { lineMemorySwitchBusy = false; btn.disabled = false; }
@@ -1356,11 +1358,11 @@
       memoryBtn.addEventListener('click', openMemoryPanel);
       storyMemoryNowBtn.addEventListener('click', async () => {
         const story = currentStory; if (!story || lineMemorySwitchBusy) return;
-        storyMemoryNowBtn.disabled = true; storyLineMemoryBar.classList.add('is-busy'); storyMemoryStatus.textContent = '正在整理记忆…';
+        storyMemoryNowBtn.disabled = true; storyLineMemoryBar.classList.add('is-busy'); storyMemoryStatus.textContent = '正在整理记忆…'; storyMemoryNowBtn.textContent = '正在整理…';
         const result = await summarizeLineNow(story.id);
         if (!active || !currentStory || currentStory.id !== story.id) return;
         await refreshStoryMemoryBar();
-        if (result.status === 'error' || result.status === 'missing') { storyMemoryStatus.textContent = '整理失败，再点一次'; storyMemoryNowBtn.disabled = false; }
+        if (result.status === 'error' || result.status === 'missing') { storyMemoryStatus.textContent = '整理失败，再点一次'; storyMemoryNowBtn.textContent = '整理失败，再点'; storyMemoryNowBtn.disabled = false; }
       });
       memoryBack.addEventListener('click', closeMemoryPanel);
       memoryAddBtn.addEventListener('click', () => openMemoryEditor());

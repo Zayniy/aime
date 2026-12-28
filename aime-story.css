@@ -645,11 +645,13 @@
 .story-memory-profile-sheet textarea { min-height: 58px; }
 @media (max-width: 360px) { .story-memory-profile-grid { grid-template-columns: 1fr; } }
 
-/* 线上聊天 / 线下剧情：待整理记忆状态与即时总结 */
-.line-memory-bar { display: flex; align-items: center; justify-content: center; gap: 9px; flex: none; width: fit-content; max-width: calc(100% - 30px); box-sizing: border-box; margin: 2px auto 7px; padding: 4px 4px 4px 13px; border: 1px solid color-mix(in srgb, var(--glass-base) 66%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--glass-base) 42%, transparent); color: var(--ink-soft); font-size: 11px; line-height: 1.5; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
-.line-memory-bar[hidden] { display: none !important; }
-.line-memory-status { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.line-memory-btn { flex: none; min-height: 28px; padding: 4px 10px; border: 1px solid var(--accent-line); border-radius: 999px; background: var(--accent-wash); color: var(--accent-deep); font: inherit; font-size: 10.5px; line-height: 1.4; white-space: nowrap; cursor: pointer; }
-.line-memory-btn:hover { background: var(--accent-wash-strong); }
-.line-memory-btn:disabled { opacity: .45; cursor: default; }
-.line-memory-bar.is-busy .line-memory-status { color: var(--accent-deep); }
+
+/* 线上聊天 / 线下剧情：和模式切换同行的紧凑记忆按钮 */
+.room-top-row { display: flex; align-items: center; gap: 7px; flex: none; width: calc(100% - 28px); max-width: 630px; margin: 8px auto 4px; }
+.room-top-row[hidden] { display: none !important; }
+.room-top-row .aime-mode-switch.room-line-switch { flex: 1 1 auto; min-width: 0; width: auto; max-width: none; margin: 0; box-sizing: border-box; }
+.room-memory-now { flex: none; min-height: 34px; max-width: 44vw; padding: 5px 10px; border: 1px solid color-mix(in srgb, var(--glass-base) 66%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--glass-base) 44%, transparent); color: var(--ink-soft); font: inherit; font-size: 10.5px; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.room-memory-now:hover { border-color: var(--accent-line); background: var(--accent-wash); color: var(--accent-deep); }
+.room-memory-now:disabled { opacity: .55; cursor: default; }
+.room-top-row.is-busy .room-memory-now { border-color: var(--accent-line); background: var(--accent-wash); color: var(--accent-deep); }
+.line-memory-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
