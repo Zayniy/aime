@@ -319,7 +319,7 @@
     if (el.pickFile) el.pickFile.disabled = busy;
   }
   function roomHistory(room) {
-    return room.messages.slice(-16).map(m => {
+    return room.messages.filter(m => !(m.role === 'assistant' && (m.rawFallback || m.error))).slice(-16).map(m => {
       let content = m.content || '';
       if (m.role === 'assistant' && m.createPlan && !m.applied) content += '\n\n上一版方案：' + JSON.stringify(m.createPlan);
       return { role: m.role === 'assistant' ? 'assistant' : 'user', content };
@@ -452,12 +452,12 @@
     const lines = [
       '你是 AIME 设定工坊的创作向导。当前房间：新建设定。',
       SITE_KNOWLEDGE,
-      '你的工作是把用户的一句话、贴出的角色设定或导入的文件，整理成一个可以直接开始聊的完整设定。不要只给建议 —— 信息够时就输出 create 方案。',
+      '你的工作是把用户的一句话、贴出的角色设定或导入的文件，整理成一个可以直接开始聊的完整设定。不要只给建议 —— 信息够时就输出 create 方案。尤其是用户已经导入文件、贴了设定或讲了自己的身份时，不要只回一段文字，必须直接给出 create 方案；缺失的细节可以留空或保守处理。',
       '如果用户想要用已有角色，把那些角色的 id 放进 existingRoleIds，不要为同一个人重复新建角色。用户在对话里说用哪个已有角色时，从下方的已有角色表里找 id。',
       '如果信息不够，可以只返回一句简短的问题，不要输出 create。不要一口气问很多问题。能合理补全的细节可以补，但不要把用户没说过的重要事实当成真的。',
       '只输出一个合法 JSON 对象，不要 Markdown 代码块，不要解释：',
       '{"reply":"给用户看的中文说明，1~3句","create":{"title":"故事标题","world":"世界和玩法背景","existingRoleIds":[],"roles":[{"name":"角色名","identity":"身份和与用户的关系","personality":"性格和说话方式","original":"角色原设定","age":"","englishName":""}],"memory":{"about":"关于你：用户是谁、喜好、称呼","current":"现在有效的状态和关系阶段","past":"过去背景，不代表现在","summary":"前情摘要"},"memories":[{"category":"relation|event|promise|foreshadow|other","text":"要固定的初始记忆","pinned":true}],"chat":"dm|group|none","aiSetting":"聊天补充设定：口吻、长度、称呼、节奏","minChars":500,"maxChars":1200}}',
-      '规则：roles 至少有一个角色，除非 existingRoleIds 已经有角色。用已有角色填 existingRoleIds；新建角色才写在 roles。单角色用 dm，多角色通常用 group，用户只想要故事不要聊天才用 none。memory.about/current/past 要分清关于用户、现在、过去。不要把过去背景当成现在。一个角色也可以创建，不要为了凑人数多加角色。',
+      '规则：roles 至少有一个角色，除非 existingRoleIds 已经有角色。用已有角色填 existingRoleIds；新建角色才写在 roles。单角色用 dm，多角色通常用 group，用户只想要故事不要聊天才用 none。memory.about/current/past 要分清关于用户、现在、过去。不要把过去背景当成现在。一个角色也可以创建，不要为了凑人数多加角色。输出必须完整而精简：整份 JSON 控制在约 4500 个汉字以内；reply 不超过 100 字；每个角色 identity 不超过 100 字、personality 不超过 400 字、original 不超过 1500 字；world 不超过 900 字；memory 的 about/current/past/summary 各不超过 300 字；memories 最多 5 条、每条不超过 40 字；aiSetting 不超过 400 字。不要照抄文档全文，要提炼要点；宁可少写细节，也不要让 JSON 被截断。导入文档里若有很多内容，只保留最关键的人物、关系和世界规则，其余在创建后继续补。',
       '已有角色（如需沿用，把 id 填进 existingRoleIds）：' + JSON.stringify(existing),
     ];
     if (room.seedRoleIds && room.seedRoleIds.length) lines.push('这个房间从已有角色开始，existingRoleIds 必须至少包含：' + JSON.stringify(room.seedRoleIds) + '。用户的补充想法是给这些角色开一段新故事。');
@@ -623,6 +623,32 @@
   }
 
   /* ───────────── 发消息 ───────────── */
+  const STUDIO_FALLBACK_REPLY = '刚才的方案没有完整生成出来，已经自动重试过一次。多半是设定内容太长被截断了，请把文档精简一些再发一次。';
+  function studioRetryText(room) {
+    return room.kind === 'new'
+      ? '上一条回复没有形成完整、合法的可应用 JSON（通常是输出太长被截断）。请重新只输出一个完整闭合的 JSON 对象，不要 Markdown 代码块，不要解释，也不要复述上一条。不要照抄文档全文，只保留最关键的人物身份、关系、性格、世界观和规则：reply 不超过 80 字；roles 不超过 3 个，每个 identity 不超过 80 字、personality 不超过 300 字、original 不超过 1200 字；world 不超过 700 字；memory 的每个字段不超过 260 字；memories 最多 4 条、每条不超过 40 字；aiSetting 不超过 300 字；整份 JSON 控制在 3200 个汉字以内。'
+      : '上一条回复没有形成完整、合法的 JSON。请重新只输出一个完整闭合的 JSON 对象，不要 Markdown 代码块，不要解释，也不要复述上一条。只保留必要的修改，最多 5 项，每个字段的新内容不超过 1200 字；没变的内容不要输出。';
+  }
+  async function requestStudioPlan(messages, room) {
+    const isNew = room.kind === 'new';
+    let raw = await window.AIMEAI.requestReply({ messages, scene: 'studio', temperature: isNew ? 0.4 : 0.3, maxTokens: isNew ? 4096 : 2600 });
+    let plan = isNew ? parseNewPlan(raw, room) : parseEditPlan(raw, room);
+    if (plan && !plan.rawFallback) return plan;
+    console.warn('AIME studio JSON incomplete, retrying', String(raw || '').slice(0, 240));
+    const retryMessages = [...messages, { role: 'assistant', content: String(raw || '').slice(0, 5000) }, { role: 'user', content: studioRetryText(room) }];
+    raw = await window.AIMEAI.requestReply({ messages: retryMessages, scene: 'studio', temperature: 0.18, maxTokens: isNew ? 4600 : 3200 });
+    plan = isNew ? parseNewPlan(raw, room) : parseEditPlan(raw, room);
+    if (plan && plan.rawFallback) console.warn('AIME studio JSON retry still incomplete', String(raw || '').slice(0, 240));
+    return plan;
+  }
+  function repairLegacyStudioFallbacks() {
+    let changed = false;
+    Object.values(state.rooms || {}).forEach(room => {
+      if (!room || !Array.isArray(room.messages)) return;
+      room.messages.forEach(m => { if (m && m.role === 'assistant' && m.rawFallback) { m.content = STUDIO_FALLBACK_REPLY; m.error = true; m.createPlan = null; m.changes = []; m.memories = []; changed = true; } });
+    });
+    if (changed) saveState();
+  }
   async function send() {
     if (busy) return; const room = currentRoom(); if (!room) return;
     let text = el.input.value.trim();
@@ -634,18 +660,19 @@
     try {
       const system = room.kind === 'new' ? newSystemPrompt(room) : editSystemPrompt(room);
       const messages = [{ role: 'system', content: system }, ...roomHistory(room)];
-      const raw = await window.AIMEAI.requestReply({ messages, scene: 'studio', temperature: room.kind === 'new' ? 0.45 : 0.35, maxTokens: room.kind === 'new' ? 2200 : 1800 });
+      const plan = await requestStudioPlan(messages, room);
       if (!active || state.currentRoomId !== key) return;
       const current = state.rooms[key]; if (!current) return;
       const now = Date.now();
-      if (current.kind === 'new') {
-        const plan = parseNewPlan(raw, current); if (!plan) throw new Error('empty-studio-plan');
-        current.messages.push({ role: 'assistant', content: plan.reply, createPlan: plan.createPlan || null, createdAt: now, rawFallback: !!plan.rawFallback, error: !plan.createPlan && !!plan.rawFallback });
+      if (!plan) throw new Error('empty-studio-plan');
+      if (plan.rawFallback) {
+        current.messages.push({ role: 'assistant', content: STUDIO_FALLBACK_REPLY, createdAt: now, rawFallback: true, error: true });
+      } else if (current.kind === 'new') {
+        current.messages.push({ role: 'assistant', content: plan.reply, createPlan: plan.createPlan || null, createdAt: now, rawFallback: false });
       } else {
         if (current.kind === 'role' && !roleById(current.targetId)) return;
         if (current.kind === 'story' && !storyById(current.targetId)) return;
-        const plan = parseEditPlan(raw, current); if (!plan) throw new Error('empty-studio-plan');
-        current.messages.push({ role: 'assistant', content: plan.reply, changes: plan.changes, memories: plan.memories, createdAt: now, rawFallback: !!plan.rawFallback });
+        current.messages.push({ role: 'assistant', content: plan.reply, changes: plan.changes, memories: plan.memories, createdAt: now, rawFallback: false });
       }
       current.updatedAt = now; saveState(); renderRoom();
     } catch (err) {
@@ -711,7 +738,7 @@
 
   window.AIMEStudio = {
     create(context) {
-      ctx = context; initDom(); state = readState(); data = { roles: [], stories: [], chats: [], chatMessages: [] }; saveState();
+      ctx = context; initDom(); state = readState(); data = { roles: [], stories: [], chats: [], chatMessages: [] }; repairLegacyStudioFallbacks(); saveState();
       const api = {
         active: false,
         async enter() {
