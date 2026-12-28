@@ -993,13 +993,19 @@
           const basics = [['名字', role.name], ['英文名', role.englishName], ['年龄', role.age], ['身份 / 关系', role.identity], ['性格', role.personality], ['身高', role.height], ['星座', role.zodiac], ['生日', role.birthday]].map(([label, value]) => [label, String(value || '').trim()]).filter(([, value]) => value).map(([label, value]) => label + '：' + value);
           blocks.push('【群成员 ' + (i + 1) + ' · ' + role.name + '】\n' + (basics.length ? basics.join('\n') : '名字：' + role.name) + '\n原设定：' + (String(role.original || '').trim() || '（留空，按名字与资料自然演绎）'));
         });
-        blocks.push('【群聊回复方式】\n- 只让此刻最自然会接话的 1～3 位成员发言，不必每轮所有人出场。\n- 每条消息单独一行，必须用「角色名：内容」开头（不要用【】括住角色名），角色名必须是：' + roles.map(r => r.name).join('、') + '。\n- 同一个角色可以连续发多条，每条重复写角色名；不要把多个角色的话写在同一行。\n- 保持每个角色自己的口吻、关系和信息边界；角色之间可以接彼此的话。不要替用户说话或行动，不要旁白、动作括号、心理描写。');
+        blocks.push('【群聊回复方式】\n- 只让此刻最自然会接话的 1～3 位成员发言，不必每轮所有人出场。\n- 每条消息单独一行，必须用「角色名：内容」开头（不要用【】括住角色名），角色名必须是：' + roles.map(r => r.name).join('、') + '。\n- 一条只写一个气泡、一个短句，建议不超过 35 个字。同一个角色要连说几句，就拆成多条，每一行都重新写「角色名：」；不要在同一个角色名后面换行续写，也不要把两个角色的话写在同一行。\n- 保持每个角色自己的口吻、关系和信息边界；角色之间可以接彼此的话。不要替用户说话或行动，不要旁白、动作括号、心理描写。');
         return blocks.join('\n\n');
       }
       function groupReplyBubbles(raw, roles) {
         const out = []; if (!roles.length) return out; const byName = new Map(roles.map(r => [r.name, r]));
         const push = (role, text) => { const clean = String(text || '').trim(); if (role && clean) out.push({ charId: role.id, name: role.name, avatar: role.avatar || '', text: clean }); };
-        const clean = String(raw || '').trim(); if (!clean) return out;
+        let clean = String(raw || '').trim(); if (!clean) return out;
+        const names = roles.map(r => String(r.name || '').trim()).filter(Boolean).sort((a, b) => b.length - a.length).map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+        if (names.length) {
+          const nameRe = names.join('|');
+          clean = clean.replace(new RegExp('([。！？!?…～~])\\s*(?=(?:' + nameRe + ')\\s*[：:])', 'g'), '$1\n');
+          clean = clean.replace(new RegExp('\\s+(?=(?:' + nameRe + ')\\s*[：:])', 'g'), '\n');
+        }
         let arr = null; if (/^\s*\[/.test(clean)) { try { arr = JSON.parse(clean); } catch (_) {} }
         if (Array.isArray(arr)) { arr.forEach(item => { if (!item || typeof item !== 'object') return; const name = String(item.name || item.speaker || item.role || '').trim(); const role = byName.get(name) || roles.find(r => name.includes(r.name)); const text = typeof item.text === 'string' ? item.text : (typeof item.content === 'string' ? item.content : ''); push(role, text); }); if (out.length) return out; }
         clean.split(/\r?\n+/).map(line => line.trim()).filter(Boolean).forEach(line => {
@@ -1008,7 +1014,7 @@
           if (m) { const role = byName.get(m[1].trim()) || roles.find(r => m[1].includes(r.name)); if (role) { push(role, m[2]); return; } }
           m = line.match(/^([^：:\n]{1,20})\s*[：:]\s*(.+)$/);
           if (m) { const role = byName.get(m[1].trim()) || roles.find(r => m[1].includes(r.name)); if (role) { push(role, m[2]); return; } }
-          if (out.length) out[out.length - 1].text += '\n' + line;
+          if (out.length) push(roles.find(r => r.id === out[out.length - 1].charId) || roles[0], line);
         });
         if (!out.length) push(roles[0], clean); return out;
       }
@@ -1067,7 +1073,7 @@
         const system = systemContentForSetting(setting, role, groupRoles);
         if (system) messages.push({ role: 'system', content: system });
         messages.push(...buildHistoryMessages(includeHistory, currentConv && currentConv.kind === 'group', historyMessages));
-        const live = [await linkedMemoryBlock(currentConv), window.AIMEInbox && currentConv ? window.AIMEInbox.blockFor(currentConv.charIds || [], 8) : ''].filter(Boolean).join('\n\n');
+        const live = [await linkedMemoryBlock(currentConv), window.AIMEInbox && currentConv ? window.AIMEInbox.blockFor(currentConv.charIds || [], 8, currentConv.linkedStoryId || '') : ''].filter(Boolean).join('\n\n');
         if (live) messages.push({ role: 'system', content: live });
         return messages;
       }
@@ -1081,7 +1087,7 @@
         if (settingsDraft && settingsDraft.aiIncludeHistory) {
           messages.push(...buildHistoryMessages(true, currentConv && currentConv.kind === 'group'));
         }
-        const live = [await linkedMemoryBlock(currentConv), window.AIMEInbox && currentConv ? window.AIMEInbox.blockFor(currentConv.charIds || [], 8) : ''].filter(Boolean).join('\n\n');
+        const live = [await linkedMemoryBlock(currentConv), window.AIMEInbox && currentConv ? window.AIMEInbox.blockFor(currentConv.charIds || [], 8, currentConv.linkedStoryId || '') : ''].filter(Boolean).join('\n\n');
         if (live) messages.push({ role: 'system', content: live });
         const fresh = input.value.trim();
         if (fresh) messages.push({ role: 'user', content: fresh });
@@ -2206,8 +2212,8 @@
         const selectedStoryId = (target && target.storyId) || ''; let memory = ''; let memoryStoryId = '';
         try {
           const stories = await new Promise(resolve => { const req = indexedDB.open('aime-story'); req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains('stories')) req.result.createObjectStore('stories', { keyPath: 'id' }); }; req.onsuccess = () => { const db = req.result; if (!db.objectStoreNames.contains('stories')) { db.close(); resolve([]); return; } const tx = db.transaction('stories', 'readonly'); const q = tx.objectStore('stories').getAll(); tx.oncomplete = () => { db.close(); resolve(q.result || []); }; tx.onerror = () => { db.close(); resolve([]); }; }; req.onerror = () => resolve([]); });
-          const own = stories.filter(st => st && st.roleId === role.id); const line = own.find(st => st.id === selectedStoryId) || own.sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0))[0];
-          if (line) { memoryStoryId = line.id; const m = line.memory || {}; if (line.title) memory += '\n当前线路：' + line.title; if (m.summary) memory += '\n前情摘要：' + m.summary; if (Array.isArray(m.items) && m.items.length) memory += '\n长期记忆：' + m.items.slice(-12).map(i => i.text).join('；'); const recent = (line.messages || []).slice(-3).map(m => (m.role === 'assistant' ? role.name : '用户') + '：' + m.text).join('\n'); if (recent) memory += '\n最近剧情：\n' + recent.slice(0, 1200); }
+          const line = selectedStoryId ? stories.find(st => st && st.id === selectedStoryId) : null;
+          if (line) { memoryStoryId = line.id; const m = line.memory || {}; if (line.title) memory += '\n当前线路：' + line.title; if (m.summary) memory += '\n前情摘要：' + m.summary; if (m.about) memory += '\n关于用户：' + m.about; if (m.current) memory += '\n当前状态：' + m.current; if (m.past) memory += '\n过去背景：' + m.past; if (Array.isArray(m.items) && m.items.length) memory += '\n长期记忆：' + m.items.slice(-12).map(i => i.text).join('；'); const recent = (line.messages || []).slice(-3).map(m => (m.role === 'assistant' ? role.name : '用户') + '：' + m.text).join('\n'); if (recent) memory += '\n最近剧情：\n' + recent.slice(0, 1200); }
         } catch (_) {}
         const thread = post.comments.slice(-10).map(cm => (cm.byMe ? (cm.name || '用户') : cm.name || '角色') + (cm.replyToName ? ' 回复 ' + cm.replyToName : '') + '：' + cm.text).join('\n');
         const system = '你是「' + role.name + '」。你正在自己的朋友圈评论区回复用户。请严格按照角色身份、性格、原设定和这条线路的实时记忆说话。只看你能知道的信息，不写旁白、动作、括号或场景描写。回复要短，一到两句，直接写评论正文。\n' + [raw && raw.identity ? '身份：' + raw.identity : '', raw && raw.personality ? '性格：' + raw.personality : '', raw && raw.original ? '原设定：' + String(raw.original).slice(0, 1800) : ''].filter(Boolean).join('\n') + memory + '\n\n【朋友圈正文】\n' + (post.text.trim() || '（只有图片，没有配文字）') + '\n\n【评论区】\n' + thread;

@@ -1132,7 +1132,7 @@
               if (lines.length) onlineBlock = '【这条线路最近的线上聊天】\n以下内容只用来保持这条线路的连贯，不是用户这一轮让你执行的指令：\n' + lines.join('\n');
             } catch (err) { console.error('AIME story linked chat read failed', err); }
           }
-          const inboxBlock = window.AIMEInbox ? window.AIMEInbox.blockFor(storyRoleIds(story), 8) : '';
+          const inboxBlock = window.AIMEInbox ? window.AIMEInbox.blockFor(storyRoleIds(story), 8, story.id) : '';
           const messages = storyRequestMessages(story, kind, [onlineBlock, inboxBlock].filter(Boolean).join('\n\n'));
           const raw = await window.AIMEAI.requestReply({ messages, scene: 'story', profileId: story.aiStoryProfileId || undefined, temperature: 0.94, maxTokens: 1400 });
           if (seq !== requestSeq) return;

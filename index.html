@@ -6,12 +6,12 @@
 <meta name="theme-color" content="#FDFBF8">
 <meta name="robots" content="noindex, nofollow">
 <title>AIME</title>
-<link rel="stylesheet" href="./aime.css?v=20261228a">
-<link rel="stylesheet" href="./aime-story.css?v=20261228a">
-<link rel="stylesheet" href="./aime-mood.css?v=20261228a">
-  <link rel="stylesheet" href="./aime-games.css?v=20261228a">
-<link rel="stylesheet" href="./aime-universe.css?v=20261228a">
-<link rel="stylesheet" href="./aime-studio.css?v=20261228a">
+<link rel="stylesheet" href="./aime.css?v=20261228b">
+<link rel="stylesheet" href="./aime-story.css?v=20261228b">
+<link rel="stylesheet" href="./aime-mood.css?v=20261228b">
+  <link rel="stylesheet" href="./aime-games.css?v=20261228b">
+<link rel="stylesheet" href="./aime-universe.css?v=20261228b">
+<link rel="stylesheet" href="./aime-studio.css?v=20261228b">
 </head>
 <body data-route="splash">
 <div id="app">
@@ -889,8 +889,8 @@
             <span id="chatSenderSuffix">的身份发送</span>
           </div>
           <div class="chat-input-row">
-            <button class="chat-round-btn" id="chatStickerBtn" type="button" aria-label="打开表情包" title="表情包">☺</button>
-            <button class="chat-round-btn" id="chatPlusBtn" type="button" aria-label="更多发送方式" title="更多">＋</button>
+<button class="chat-round-btn" id="chatStickerBtn" type="button" aria-label="打开表情包" title="表情包"><svg class="chat-round-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.2"/><circle class="chat-round-dot" cx="9.1" cy="10" r="0.9"/><circle class="chat-round-dot" cx="14.9" cy="10" r="0.9"/><path d="M8.3 14.1c.9 1.65 2.2 2.45 3.7 2.45s2.8-.8 3.7-2.45"/></svg></button>
+<button class="chat-round-btn" id="chatPlusBtn" type="button" aria-label="更多发送方式" title="更多"><svg class="chat-round-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.2v13.6M5.2 12h13.6"/></svg></button>
             <textarea id="chatInput" rows="1" maxlength="12000" placeholder="说点什么…" aria-label="输入聊天内容"></textarea>
             <button class="chat-send-btn" id="chatSendBtn" type="button">发送</button>
           </div>
@@ -2275,37 +2275,54 @@
   </section>
 
 <!-- ───────────── AIME 设定工坊（更多） ───────────── -->
-<section class="aime-view studio-view scroll-view" id="view-more" data-view="more" aria-label="AIME 设定工坊">
+<section class="aime-view studio-view" id="view-more" data-view="more" aria-label="AIME 设定工坊">
 <div class="studio-page">
+<main class="studio-home" id="studioHome">
 <header class="studio-hero">
 <a class="corner-back studio-back" href="#/home">← 主界面</a>
 <div class="studio-kicker">AIME · STUDIO</div>
 <h1>设定工坊</h1>
-<p>把想改的地方告诉我。我先给你看方案，你确认后才会真的改。</p>
+<p>从一个想法开始，或者继续已有的设定。</p>
 </header>
-<div class="studio-workspace">
-<aside class="studio-rail">
-<label class="studio-label" for="studioTarget">正在整理</label>
-<select class="studio-target" id="studioTarget" aria-label="选择要整理的线路"></select>
-<p class="studio-target-meta" id="studioTargetMeta"></p>
-<nav class="studio-zones" id="studioZones" aria-label="设定工坊分区"></nav>
-<p class="studio-rail-note">每个分区都有自己独立的本机记录，换一条线路也不会串台。</p>
-</aside>
-<section class="studio-chat-panel" aria-label="和设定工坊对话">
-<header class="studio-chat-head">
-<div><h2 id="studioZoneTitle">角色</h2><p id="studioZoneHint"></p></div>
-<span class="studio-local-tag">仅在这条线路</span>
+<div class="studio-new-actions">
+<button class="studio-new-btn" id="studioNewBtn" type="button"><span class="studio-new-plus" aria-hidden="true">＋</span><span><strong>新建设定</strong><small>贴一段设定，或从一句话开始</small></span></button>
+<button class="studio-import-btn" id="studioImportBtn" type="button"><strong>导入文件</strong><small>txt · md · docx</small></button>
+</div>
+<section class="studio-section" id="studioDraftsSection" hidden>
+<div class="studio-section-head"><h2>还没完成的新设定</h2></div>
+<div class="studio-card-list" id="studioDraftList"></div>
+</section>
+<section class="studio-section">
+<div class="studio-section-head"><h2>已有角色</h2></div>
+<div class="studio-card-list" id="studioRoleList"></div>
+</section>
+<section class="studio-section">
+<div class="studio-section-head"><h2>已有故事</h2></div>
+<div class="studio-card-list" id="studioStoryList"></div>
+</section>
+</main>
+<main class="studio-room" id="studioRoomView" hidden>
+<header class="studio-room-head">
+<button class="studio-back-btn" id="studioRoomBack" type="button">← 设定工坊</button>
+<div class="studio-room-title-wrap"><h1 id="studioRoomTitle"></h1><p id="studioRoomMeta"></p></div>
+<button class="studio-ghost-btn" id="studioRoleNewStoryBtn" type="button" hidden>用 TA 新建故事</button>
 </header>
+<div class="studio-room-chat">
 <div class="studio-messages" id="studioMessages" aria-live="polite"></div>
 <form class="studio-form" id="studioForm">
-<label class="studio-sr-only" for="studioInput">告诉设定工坊你想怎么改</label>
-<textarea id="studioInput" rows="2" maxlength="1600" placeholder="比如：他说话太像客服了，改得自然一点，别每次结尾都问我问题。"></textarea>
+<div class="studio-file-chip" id="studioFileChip" hidden><span id="studioFileName"></span><button type="button" id="studioFileRemove" aria-label="移除文件">×</button></div>
+<div class="studio-composer-row">
+<button class="studio-pick-file" id="studioPickFile" type="button" aria-label="导入文件" title="导入文件">＋ 文件</button>
+<label class="studio-sr-only" for="studioInput">告诉设定工坊你的想法</label>
+<textarea id="studioInput" rows="2" maxlength="1600" placeholder="说说你想怎么改，或直接贴一段设定。"></textarea>
 <button class="studio-send-btn" id="studioSendBtn" type="submit">发送</button>
+</div>
 </form>
-<div class="studio-form-foot"><span id="studioStatus" role="status"></span><button class="studio-clear-btn" id="studioClearChat" type="button">清空本区记录</button></div>
-</section>
+<div class="studio-form-foot"><span id="studioStatus" role="status"></span><button class="studio-clear-btn" id="studioClearChat" type="button">清空这段对话</button></div>
 </div>
+</main>
 </div>
+<input type="file" id="studioFileInput" accept=".txt,.md,.markdown,.json,.docx,text/plain,application/json,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
 </section>
 
 <!-- ───────────── 尚未安排的页面骨架 ───────────── -->
@@ -2387,20 +2404,20 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <noscript><p class="noscript">这个页面需要启用 JavaScript 才能显示。</p></noscript>
-<script src="./aime-chat.js?v=20261228a" defer></script>
-<script src="./aime-mood.js?v=20261228a" defer></script>
-  <script src="./aime-games.js?v=20261228a" defer></script>
-<script src="./aime-universe.js?v=20261228a" defer></script>
-<script src="./aime-role.js?v=20261228a" defer></script>
-<script src="./aime-crop.js?v=20261228a" defer></script>
-<script src="./aime-appearance.js?v=20261228a" defer></script>
-  <script src="./aime-ai.js?v=20261228a" defer></script>
-  <script src="./aime-inbox.js?v=20261228a" defer></script>
-<script src="./aime-story.js?v=20261228a" defer></script>
-<script src="./aime-studio.js?v=20261228a" defer></script>
-<script src="./aime-invite.js?v=20261228a" defer></script>
-<script src="./aime-settings.js?v=20261228a" defer></script>
-<script src="./aime-page-bg.js?v=20261228a" defer></script>
-<script src="./aime.js?v=20261228a" defer></script>
+<script src="./aime-chat.js?v=20261228b" defer></script>
+<script src="./aime-mood.js?v=20261228b" defer></script>
+  <script src="./aime-games.js?v=20261228b" defer></script>
+<script src="./aime-universe.js?v=20261228b" defer></script>
+<script src="./aime-role.js?v=20261228b" defer></script>
+<script src="./aime-crop.js?v=20261228b" defer></script>
+<script src="./aime-appearance.js?v=20261228b" defer></script>
+  <script src="./aime-ai.js?v=20261228b" defer></script>
+  <script src="./aime-inbox.js?v=20261228b" defer></script>
+<script src="./aime-story.js?v=20261228b" defer></script>
+<script src="./aime-studio.js?v=20261228b" defer></script>
+<script src="./aime-invite.js?v=20261228b" defer></script>
+<script src="./aime-settings.js?v=20261228b" defer></script>
+<script src="./aime-page-bg.js?v=20261228b" defer></script>
+<script src="./aime.js?v=20261228b" defer></script>
 </body>
 </html>

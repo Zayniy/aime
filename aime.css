@@ -1274,9 +1274,10 @@ a { color: inherit; }
 }
 .moment-action:active { background: #F2EEE8; }
 .moment-action.is-copied { background: #EEF7F1; border-color: #D3E7DA; color: var(--ink-soft); }
-.moment-comments { margin-top: 11px; padding: 1px 11px; border-radius: 13px; background: var(--glass-base); }
-.moment-comment { display: flex; gap: 8px; padding: 10px 0; border-bottom: 1px dashed #EBE3D9; }
+.moment-comments { margin-top: 11px; padding: 2px 13px; border: 1px solid color-mix(in srgb, var(--glass-base) 72%, transparent); border-radius: 16px; background: color-mix(in srgb, var(--glass-base) 46%, transparent); box-shadow: 0 6px 20px rgba(88, 67, 48, .05); backdrop-filter: blur(18px) saturate(1.08); -webkit-backdrop-filter: blur(18px) saturate(1.08); }
+.moment-comment { padding: 8px 0; border-bottom: 1px solid color-mix(in srgb, var(--ink) 9%, transparent); }
 .moment-comment:last-child { border-bottom: 0; }
+.moment-comment-line { display: block; color: var(--ink); font-size: 13px; line-height: 1.7; }
 .moment-comment-avatar {
   display: grid;
   place-items: center;
@@ -1293,8 +1294,8 @@ a { color: inherit; }
   font-size: 12px;
 }
 .moment-comment-main { min-width: 0; flex: 1; }
-.moment-comment-name { color: var(--ink-soft); font-size: 11.5px; font-weight: 500; letter-spacing: .03em; line-height: 1.35; }
-.moment-comment-text { margin: 3px 0 0; color: var(--ink); white-space: pre-wrap; word-break: break-word; font-size: 13px; line-height: 1.67; -webkit-user-select: text; user-select: text; }
+.moment-comment-name { display: inline; color: var(--accent-deep); font-size: inherit; font-weight: 600; letter-spacing: 0; line-height: inherit; white-space: pre-wrap; }
+.moment-comment-text { display: inline; margin: 0; color: var(--ink); white-space: pre-wrap; word-break: break-word; font-size: inherit; line-height: inherit; -webkit-user-select: text; user-select: text; }
 .moments-empty { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 66px 0 30px; color: var(--ink-soft); font-size: 12px; letter-spacing: .08em; text-align: center; }
 .moments-empty.is-hidden { display: none; }
 .moments-empty p { margin: 0; }
@@ -1792,15 +1793,16 @@ a { color: inherit; }
   flex: none;
   width: 37px;
   height: 37px;
-  padding: 0 0 2px;
+  padding: 0;
   border: 1px solid #E8DED1;
   border-radius: 50%;
   background: var(--glass-base);
   color: var(--ink-soft);
-  font-size: 20px;
-  line-height: 1;
+  line-height: 0;
   cursor: pointer;
 }
+.chat-round-icon { display: block; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.chat-round-dot { fill: currentColor; stroke: none; }
 .chat-round-btn.is-on { border-color: #A9C3B3; background: #EDF6F0; color: var(--ink-soft); }
 #chatInput {
   flex: 1;
@@ -4056,12 +4058,9 @@ html.invite-locked #app { display: none !important; }
 .inbox-journal-reply { left: auto; right: 5%; bottom: 2.6%; max-width: 52%; padding: 4px 9px; border-radius: 999px; box-shadow: 0 1px 6px rgba(70,55,40,.08); font-size: 10px; line-height: 1.4; }
 .inbox-journal-reply p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .inbox-journal-reply strong { display: inline; }
-.moment-inbox-comments { margin-top: 7px; padding: 8px 10px; border-radius: 10px; background: rgba(230, 234, 228, .56); }
-.moment-inbox-reply { display: block; margin: 0; padding: 3px 0; font-size: 12px; line-height: 1.75; color: var(--ink, #3d342c); }
-.moment-inbox-reply strong { font-weight: 600; }
 .moment-comment-row { display: flex; align-items: flex-start; gap: 8px; }
 .moment-comment-body { flex: 1; min-width: 0; }
-.moment-reply-btn { flex: none; padding: 0; border: 0; background: transparent; color: var(--ink-soft, #75695c); font: inherit; font-size: 11px; cursor: pointer; }
+.moment-reply-btn { display: inline-block; flex: none; margin-left: 8px; padding: 0; border: 0; background: transparent; color: var(--accent-deep, #586a5e); font: inherit; font-size: 11px; line-height: inherit; cursor: pointer; white-space: nowrap; }
 .moment-comment.is-reply { margin-left: 28px; padding-left: 9px; border-left: 2px solid rgba(126, 148, 132, .28); }
 .moment-comment.is-me .moment-comment-name { color: var(--accent-deep, #586a5e); }
 .moment-actions { flex-wrap: wrap; gap: 4px 14px; margin-top: 10px; padding-top: 7px; border-top-color: rgba(120, 105, 90, .08); }
@@ -4083,7 +4082,7 @@ html.invite-locked #app { display: none !important; }
 #uvJournalDeck .uv-journal-slide.is-layout-edit .inbox-journal-reply { cursor: grab; touch-action: none; }
 #uvJournalDeck .inbox-journal-reply.is-dragging { cursor: grabbing; opacity: .9; }
 
-/* 朋友圈回复按微信评论：不要左侧竖线 */
+/* 朋友圈回复按微信评论：不要左侧竖线，和普通评论共用同一种磨砂行 */
 .moment-comment.is-reply { margin-left: 0; padding-left: 0; border-left: 0; }
 
 /* 同频 / 手账本等页面标题居中，同时避免被操作按钮遮住 */

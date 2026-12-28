@@ -1531,39 +1531,31 @@
       replyBtn.addEventListener('click', () => openComment(post.id));
       actions.append(...(isCharPost ? [] : [taBtn]), commentBtn); article.append(actions);
 
-      if (post.comments.length) {
+      const inboxReplies = window.AIMEInbox ? window.AIMEInbox.listRecent(200).filter(i => i.sourceKind === 'moments' && i.sourceId === post.id).flatMap(i => (i.replies || []).map(r => ({ ...r, charId: i.roleId || '', storyId: i.storyId || '', roleName: r.roleName || i.roleName || '' }))) : [];
+      const momentComments = (post.comments || []).map((c, i) => ({ ...c, _inboxReply: false, _order: i }));
+      inboxReplies.forEach((reply, i) => momentComments.push({
+        id: reply.id || ('ib_r_' + Date.now()), charId: reply.charId || '', name: reply.roleName || '角色', avatar: '',
+        text: reply.text || '', createdAt: Number(reply.createdAt) || 0, byMe: false, replyToName: '', storyId: reply.storyId || '',
+        _inboxReply: true, _order: 100000 + i,
+      }));
+      momentComments.sort((a, b) => (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0) || (Number(a._order) || 0) - (Number(b._order) || 0));
+      if (momentComments.length) {
         const comments = document.createElement('div'); comments.className = 'moment-comments';
-        post.comments.forEach(c => {
+        momentComments.forEach(c => {
           const live = characters.find(ch => ch.id === c.charId);
           const cname = c.byMe ? (state.profile.name.trim() || '我') : ((live ? live.name : c.name) || '角色');
-          const cavatar = c.byMe ? state.profile.avatar : (live ? live.avatar : c.avatar);
-          const row = document.createElement('div'); row.className = 'moment-comment' + (c.replyToName ? ' is-reply' : '') + (c.byMe ? ' is-me' : '');
-          const avEl = document.createElement('span'); avEl.className = 'moment-comment-avatar';
-          setAvatar(avEl, cavatar, cname, c.byMe ? 'me' : (c.charId || cname));
-          const main = document.createElement('div'); main.className = 'moment-comment-main';
-          const nameEl = document.createElement('div'); nameEl.className = 'moment-comment-name';
-          nameEl.textContent = c.replyToName ? (cname + ' 回复 ' + c.replyToName) : cname;
-          const textEl = document.createElement('p'); textEl.className = 'moment-comment-text'; textEl.textContent = c.text;
-          const rowTail = document.createElement('div'); rowTail.className = 'moment-comment-row';
-          const body = document.createElement('div'); body.className = 'moment-comment-body'; body.append(textEl);
-          const replyBtn = document.createElement('button'); replyBtn.type = 'button'; replyBtn.className = 'moment-reply-btn'; replyBtn.textContent = '回复';
-          replyBtn.addEventListener('click', () => openComment(post.id, c));
-          main.append(nameEl, textEl);
-          if (!c.byMe) rowTail.append(body, replyBtn); else rowTail.append(body);
-          main.append(rowTail); row.append(avEl, main); comments.append(row);
-        });
-        article.append(comments);
-      }
-      const inboxReplies = window.AIMEInbox ? window.AIMEInbox.listRecent(200).filter(i => i.sourceKind === 'moments' && i.sourceId === post.id).flatMap(i => (i.replies || []).map(r => ({ ...r, charId: i.roleId || '', storyId: i.storyId || '', roleName: r.roleName || i.roleName || '' }))) : [];
-      if (inboxReplies.length) {
-        const comments = document.createElement('div'); comments.className = 'moment-comments moment-inbox-comments';
-        inboxReplies.forEach(reply => {
-          const row = document.createElement('div'); row.className = 'moment-comment moment-inbox-reply';
-          const name = document.createElement('strong'); name.textContent = (reply.roleName || '角色') + '：';
-          const text = document.createElement('span'); text.textContent = reply.text || '';
-          const rb = document.createElement('button'); rb.type = 'button'; rb.className = 'moment-reply-btn'; rb.textContent = '回复';
-          rb.addEventListener('click', () => openComment(post.id, { id: reply.id || ('ib_r_' + Date.now()), name: reply.roleName || '角色', charId: reply.charId || '', storyId: reply.storyId || '', text: reply.text || '' }));
-          row.append(name, text, rb); comments.append(row);
+          const row = document.createElement('div'); row.className = 'moment-comment' + (c.replyToName ? ' is-reply' : '') + (c.byMe ? ' is-me' : '') + (c._inboxReply ? ' moment-inbox-reply' : '');
+          const line = document.createElement('div'); line.className = 'moment-comment-line';
+          const nameEl = document.createElement('span'); nameEl.className = 'moment-comment-name';
+          nameEl.textContent = (cname + (c.replyToName ? ' 回复 ' + c.replyToName : '')) + '：';
+          const textEl = document.createElement('span'); textEl.className = 'moment-comment-text'; textEl.textContent = c.text;
+          line.append(nameEl, textEl);
+          if (!c.byMe) {
+            const replyBtn = document.createElement('button'); replyBtn.type = 'button'; replyBtn.className = 'moment-reply-btn'; replyBtn.textContent = '回复';
+            replyBtn.addEventListener('click', () => openComment(post.id, c));
+            line.append(replyBtn);
+          }
+          row.append(line); comments.append(row);
         });
         article.append(comments);
       }
@@ -1877,8 +1869,8 @@
       let memory = ''; let memoryStoryId = '';
       try {
         const stories = await new Promise(resolve => { const req = indexedDB.open('aime-story'); req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains('stories')) req.result.createObjectStore('stories', { keyPath: 'id' }); }; req.onsuccess = () => { const db = req.result; if (!db.objectStoreNames.contains('stories')) { db.close(); resolve([]); return; } const tx = db.transaction('stories', 'readonly'); const q = tx.objectStore('stories').getAll(); tx.oncomplete = () => { db.close(); resolve(q.result || []); }; tx.onerror = () => { db.close(); resolve([]); }; }; req.onerror = () => resolve([]); });
-        const own = stories.filter(st => st && st.roleId === role.id); const line = own.find(st => st.id === selectedStoryId) || own.sort((a,b) => (Number(b.updatedAt)||0) - (Number(a.updatedAt)||0))[0];
-        if (line) { memoryStoryId = line.id; const m = line.memory || {}; if (line.title) memory += '\n当前线路：' + line.title; if (m.summary) memory += '\n前情摘要：' + m.summary; if (Array.isArray(m.items) && m.items.length) memory += '\n长期记忆：' + m.items.slice(-12).map(i => i.text).join('；'); const recent = (line.messages || []).slice(-3).map(m => (m.role === 'assistant' ? role.name : '用户') + '：' + m.text).join('\n'); if (recent) memory += '\n最近剧情：\n' + recent.slice(0, 1200); }
+        const line = selectedStoryId ? stories.find(st => st && st.id === selectedStoryId) : null;
+        if (line) { memoryStoryId = line.id; const m = line.memory || {}; if (line.title) memory += '\n当前线路：' + line.title; if (m.summary) memory += '\n前情摘要：' + m.summary; if (m.about) memory += '\n关于用户：' + m.about; if (m.current) memory += '\n当前状态：' + m.current; if (m.past) memory += '\n过去背景：' + m.past; if (Array.isArray(m.items) && m.items.length) memory += '\n长期记忆：' + m.items.slice(-12).map(i => i.text).join('；'); const recent = (line.messages || []).slice(-3).map(m => (m.role === 'assistant' ? role.name : '用户') + '：' + m.text).join('\n'); if (recent) memory += '\n最近剧情：\n' + recent.slice(0, 1200); }
       } catch (_) {}
       const thread = post.comments.slice(-10).map(c => (c.byMe ? (state.profile.name.trim() || '我') : c.name || '角色') + (c.replyToName ? ' 回复 ' + c.replyToName : '') + '：' + c.text).join('\n');
       const system = '你是「' + role.name + '」。你正在朋友圈评论区回复用户。请严格按照角色身份、性格、原设定和这条线路的实时记忆说话。只看你能知道的信息，不写旁白、动作、括号或场景描写。回复要短，一到两句，直接写评论正文。\n' + [raw && raw.identity ? '身份：' + raw.identity : '', raw && raw.personality ? '性格：' + raw.personality : '', raw && raw.original ? '原设定：' + String(raw.original).slice(0, 1800) : ''].filter(Boolean).join('\n') + memory + '\n\n【朋友圈正文】\n' + (post.text.trim() || '（只有图片，没有配文字）') + '\n\n【评论区】\n' + thread;
