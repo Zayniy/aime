@@ -6,11 +6,12 @@
 <meta name="theme-color" content="#FDFBF8">
 <meta name="robots" content="noindex, nofollow">
 <title>AIME</title>
-<link rel="stylesheet" href="./aime.css?v=20261227p">
-<link rel="stylesheet" href="./aime-story.css?v=20261227p">
-<link rel="stylesheet" href="./aime-mood.css?v=20261227p">
-  <link rel="stylesheet" href="./aime-games.css?v=20261227p">
-  <link rel="stylesheet" href="./aime-universe.css?v=20261227p">
+<link rel="stylesheet" href="./aime.css?v=20261228a">
+<link rel="stylesheet" href="./aime-story.css?v=20261228a">
+<link rel="stylesheet" href="./aime-mood.css?v=20261228a">
+  <link rel="stylesheet" href="./aime-games.css?v=20261228a">
+<link rel="stylesheet" href="./aime-universe.css?v=20261228a">
+<link rel="stylesheet" href="./aime-studio.css?v=20261228a">
 </head>
 <body data-route="splash">
 <div id="app">
@@ -1280,9 +1281,21 @@
               <h3>前情摘要</h3>
               <button class="story-memory-text-btn" id="storyMemorySummarizeBtn" type="button">整理记忆</button>
             </div>
-            <div class="story-memory-summary" id="storyMemorySummary"></div>
-          </section>
-          <div class="story-memory-tabs" id="storyMemoryTabs" role="group" aria-label="记忆分类">
+<div class="story-memory-summary" id="storyMemorySummary"></div>
+</section>
+<section class="story-memory-profile-card">
+<div class="story-memory-summary-head">
+<h3>记忆档案</h3>
+<button class="story-memory-text-btn" id="storyMemoryProfileEdit" type="button">编辑档案</button>
+</div>
+<div class="story-memory-profile-grid">
+<div class="story-memory-profile-item"><span>关于你</span><p id="storyMemoryAbout"></p></div>
+<div class="story-memory-profile-item"><span>当前状态</span><p id="storyMemoryCurrent"></p></div>
+<div class="story-memory-profile-item"><span>过去背景</span><p id="storyMemoryPast"></p></div>
+<div class="story-memory-profile-item"><span>世界设定</span><p id="storyMemoryWorld"></p></div>
+</div>
+</section>
+<div class="story-memory-tabs" id="storyMemoryTabs" role="group" aria-label="记忆分类">
             <button type="button" data-memory-filter="all" aria-pressed="true">全部</button>
             <button type="button" data-memory-filter="relation" aria-pressed="false">人物关系</button>
             <button type="button" data-memory-filter="event" aria-pressed="false">事件</button>
@@ -1323,9 +1336,25 @@
           <button class="story-primary-btn" id="storyMemoryEditorSave" type="submit">保存</button>
         </div>
       </form>
-    </section>
+</section>
 
-    <section class="story-sheet-mask" id="storyChatPickerMask" aria-hidden="true">
+<section class="story-sheet-mask" id="storyMemoryProfileMask" aria-hidden="true">
+<form class="story-sheet story-memory-profile-sheet" id="storyMemoryProfileForm" role="dialog" aria-modal="true" aria-labelledby="storyMemoryProfileTitle">
+<button class="story-sheet-close" id="storyMemoryProfileClose" type="button" aria-label="收起记忆档案">×</button>
+<h2 id="storyMemoryProfileTitle">记忆档案</h2>
+<p class="story-memory-profile-note">关于你、现在、过去分开记。过去背景只当回忆，不再当成现在。</p>
+<label class="story-field"><span>关于你</span><textarea id="storyMemoryAboutInput" rows="2" maxlength="1200" placeholder="名字、身份、喜好、习惯、称呼……"></textarea></label>
+<label class="story-field"><span>当前状态</span><textarea id="storyMemoryCurrentInput" rows="3" maxlength="1600" placeholder="现在的关系阶段、所在的地方、最近发生的改变……"></textarea></label>
+<label class="story-field"><span>过去背景</span><textarea id="storyMemoryPastInput" rows="3" maxlength="2400" placeholder="已经过去的事、旧身份、旧关系、已经结束的阶段……"></textarea></label>
+<label class="story-field"><span>世界设定</span><textarea id="storyMemoryWorldInput" rows="2" maxlength="3000" placeholder="时间、地点、世界观或已经过时的世界背景……"></textarea></label>
+<div class="story-editor-actions">
+<button class="story-secondary-btn" id="storyMemoryProfileCancel" type="button">取消</button>
+<button class="story-primary-btn" id="storyMemoryProfileSave" type="submit">保存档案</button>
+</div>
+</form>
+</section>
+
+<section class="story-sheet-mask" id="storyChatPickerMask" aria-hidden="true">
       <div class="story-sheet story-chat-picker" role="dialog" aria-modal="true" aria-labelledby="storyChatPickerTitle">
         <button class="story-sheet-close" id="storyChatPickerClose" type="button" aria-label="收起接续列表">×</button>
         <h2 id="storyChatPickerTitle">从线上聊天接续</h2>
@@ -2245,8 +2274,42 @@
     </div>
   </section>
 
-  <!-- ───────────── 尚未安排的页面骨架 ───────────── -->
-  <section class="aime-view skeleton-view" id="view-skeleton" data-view="skeleton" aria-label="空白页面">
+<!-- ───────────── AIME 设定工坊（更多） ───────────── -->
+<section class="aime-view studio-view scroll-view" id="view-more" data-view="more" aria-label="AIME 设定工坊">
+<div class="studio-page">
+<header class="studio-hero">
+<a class="corner-back studio-back" href="#/home">← 主界面</a>
+<div class="studio-kicker">AIME · STUDIO</div>
+<h1>设定工坊</h1>
+<p>把想改的地方告诉我。我先给你看方案，你确认后才会真的改。</p>
+</header>
+<div class="studio-workspace">
+<aside class="studio-rail">
+<label class="studio-label" for="studioTarget">正在整理</label>
+<select class="studio-target" id="studioTarget" aria-label="选择要整理的线路"></select>
+<p class="studio-target-meta" id="studioTargetMeta"></p>
+<nav class="studio-zones" id="studioZones" aria-label="设定工坊分区"></nav>
+<p class="studio-rail-note">每个分区都有自己独立的本机记录，换一条线路也不会串台。</p>
+</aside>
+<section class="studio-chat-panel" aria-label="和设定工坊对话">
+<header class="studio-chat-head">
+<div><h2 id="studioZoneTitle">角色</h2><p id="studioZoneHint"></p></div>
+<span class="studio-local-tag">仅在这条线路</span>
+</header>
+<div class="studio-messages" id="studioMessages" aria-live="polite"></div>
+<form class="studio-form" id="studioForm">
+<label class="studio-sr-only" for="studioInput">告诉设定工坊你想怎么改</label>
+<textarea id="studioInput" rows="2" maxlength="1600" placeholder="比如：他说话太像客服了，改得自然一点，别每次结尾都问我问题。"></textarea>
+<button class="studio-send-btn" id="studioSendBtn" type="submit">发送</button>
+</form>
+<div class="studio-form-foot"><span id="studioStatus" role="status"></span><button class="studio-clear-btn" id="studioClearChat" type="button">清空本区记录</button></div>
+</section>
+</div>
+</div>
+</section>
+
+<!-- ───────────── 尚未安排的页面骨架 ───────────── -->
+<section class="aime-view skeleton-view" id="view-skeleton" data-view="skeleton" aria-label="空白页面">
     <div class="skeleton-page">
       <div class="top-label">AIME</div>
       <a class="corner-back" id="skeletonBack" href="#/home">← 返回</a>
@@ -2324,19 +2387,20 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <noscript><p class="noscript">这个页面需要启用 JavaScript 才能显示。</p></noscript>
-<script src="./aime-chat.js?v=20261227p" defer></script>
-<script src="./aime-mood.js?v=20261227p" defer></script>
-  <script src="./aime-games.js?v=20261227p" defer></script>
-<script src="./aime-universe.js?v=20261227p" defer></script>
-<script src="./aime-role.js?v=20261227p" defer></script>
-<script src="./aime-crop.js?v=20261227p" defer></script>
-<script src="./aime-appearance.js?v=20261227p" defer></script>
-  <script src="./aime-ai.js?v=20261227p" defer></script>
-  <script src="./aime-inbox.js?v=20261227p" defer></script>
-  <script src="./aime-story.js?v=20261227p" defer></script>
-<script src="./aime-invite.js?v=20261227p" defer></script>
-<script src="./aime-settings.js?v=20261227p" defer></script>
-<script src="./aime-page-bg.js?v=20261227p" defer></script>
-<script src="./aime.js?v=20261227p" defer></script>
+<script src="./aime-chat.js?v=20261228a" defer></script>
+<script src="./aime-mood.js?v=20261228a" defer></script>
+  <script src="./aime-games.js?v=20261228a" defer></script>
+<script src="./aime-universe.js?v=20261228a" defer></script>
+<script src="./aime-role.js?v=20261228a" defer></script>
+<script src="./aime-crop.js?v=20261228a" defer></script>
+<script src="./aime-appearance.js?v=20261228a" defer></script>
+  <script src="./aime-ai.js?v=20261228a" defer></script>
+  <script src="./aime-inbox.js?v=20261228a" defer></script>
+<script src="./aime-story.js?v=20261228a" defer></script>
+<script src="./aime-studio.js?v=20261228a" defer></script>
+<script src="./aime-invite.js?v=20261228a" defer></script>
+<script src="./aime-settings.js?v=20261228a" defer></script>
+<script src="./aime-page-bg.js?v=20261228a" defer></script>
+<script src="./aime.js?v=20261228a" defer></script>
 </body>
 </html>

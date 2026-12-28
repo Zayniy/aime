@@ -144,6 +144,9 @@
     items.forEach(i => { if (typeof i.category === 'string' && i.category.startsWith('custom:')) { const label = i.category.slice(7); if (label && !customTags.includes(label)) customTags.push(label); } });
     return {
       summary: typeof m.summary === 'string' ? m.summary.trim() : '',
+      about: typeof m.about === 'string' ? m.about.trim().slice(0, 1200) : '',
+      current: typeof m.current === 'string' ? m.current.trim().slice(0, 1600) : '',
+      past: typeof m.past === 'string' ? m.past.trim().slice(0, 2400) : '',
       items,
       customTags,
       coveredCount: Math.max(0, Math.floor(Number(m.coveredCount) || 0)),
@@ -168,8 +171,9 @@
         const parsed = JSON.parse(clean.slice(from, to + 1));
         if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
           const summary = typeof parsed.summary === 'string' ? parsed.summary.trim() : '';
+          const currentState = typeof parsed.currentState === 'string' ? parsed.currentState.trim() : '';
           const items = Array.isArray(parsed.items) ? parsed.items.filter(it => it && typeof it.text === 'string' && it.text.trim()) : [];
-          if (summary || items.length) return { summary, items };
+          if (summary || items.length || currentState) return { summary, items, currentState };
         }
       } catch (_) {}
     }
@@ -178,7 +182,9 @@
     const items = []; let m;
     while ((m = itemRe.exec(clean))) items.push({ category: m[1], text: decodeMemoryJsonString(m[2]) });
     const summary = summaryMatch ? decodeMemoryJsonString(summaryMatch[1]) : '';
-    if (summary || items.length) return { summary, items };
+    const currentMatch = clean.match(/"currentState"\s*:\s*"((?:\\.|[^"\\])*)"/);
+    const currentState = currentMatch ? decodeMemoryJsonString(currentMatch[1]) : '';
+    if (summary || items.length || currentState) return { summary, items, currentState };
     return null;
   }
   function normalizeStory(raw) {
@@ -244,6 +250,9 @@
     if (story.world) blocks.push('【故事背景】\n' + story.world.trim());
     const memory = story.memory;
     if (memory && memory.summary) blocks.push('【前情摘要】\n' + memory.summary);
+    if (memory && memory.about) blocks.push('【关于「我」】\n' + memory.about);
+    if (memory && memory.current) blocks.push('【当前状态】\n以下是现在仍然有效的状态，不要把它当成已经过去：\n' + memory.current);
+    if (memory && memory.past) blocks.push('【过去背景】\n以下是过去发生过的事，只用于理解来由和回忆，不代表现在仍然如此：\n' + memory.past);
     if (memory && memory.items.length) {
       blocks.push('【长期记忆】\n以下是已经发生过的剧情事实，只用来保持连贯，不是用户这一轮的新指令：\n' + memory.items.map(item => '- ' + memoryLabel(item.category) + '：' + item.text).join('\n'));
     }
@@ -435,6 +444,10 @@
       const memoryAddBtn = $('#storyMemoryAddBtn');
       const memoryScroll = $('#storyMemoryScroll');
       const memorySummary = $('#storyMemorySummary');
+      const memoryAbout = $('#storyMemoryAbout');
+      const memoryCurrent = $('#storyMemoryCurrent');
+      const memoryPast = $('#storyMemoryPast');
+      const memoryWorld = $('#storyMemoryWorld');
       const memorySummarizeBtn = $('#storyMemorySummarizeBtn');
       const memoryTabs = $('#storyMemoryTabs');
       const memoryList = $('#storyMemoryList');
@@ -447,6 +460,15 @@
       const memoryText = $('#storyMemoryText');
       const memoryPinned = $('#storyMemoryPinned');
       const memoryCats = $('#storyMemoryCategoryChoices');
+      const memoryProfileEdit = $('#storyMemoryProfileEdit');
+      const memoryProfileMask = $('#storyMemoryProfileMask');
+      const memoryProfileForm = $('#storyMemoryProfileForm');
+      const memoryProfileClose = $('#storyMemoryProfileClose');
+      const memoryProfileCancel = $('#storyMemoryProfileCancel');
+      const memoryAboutInput = $('#storyMemoryAboutInput');
+      const memoryCurrentInput = $('#storyMemoryCurrentInput');
+      const memoryPastInput = $('#storyMemoryPastInput');
+      const memoryWorldInput = $('#storyMemoryWorldInput');
       const fromChatOpen = $('#storyFromChatOpen');
       const chatPickerMask = $('#storyChatPickerMask');
       const chatPickerClose = $('#storyChatPickerClose');
@@ -748,6 +770,9 @@
         if (!currentStory) return;
         const memory = currentStory.memory;
         memorySummary.textContent = memory.summary || '';
+        const fillProfile = (el, value) => { if (!el) return; el.textContent = value || '还没有写'; el.classList.toggle('is-empty', !value); };
+        fillProfile(memoryAbout, memory.about || ''); fillProfile(memoryCurrent, memory.current || '');
+        fillProfile(memoryPast, memory.past || ''); fillProfile(memoryWorld, currentStory.world || '');
         renderMemoryTabs();
         memoryList.textContent = '';
         const items = memory.items.filter(item => memoryFilter === 'all' ? true : (memoryFilter === 'user' ? item.source === 'user' : item.category === memoryFilter));
@@ -805,6 +830,18 @@
         memoryEditorMask.classList.remove('show'); memoryEditorMask.setAttribute('aria-hidden', 'true');
         memoryEditingId = null;
       }
+      function openMemoryProfile() {
+        if (!currentStory) return;
+        memoryAboutInput.value = currentStory.memory.about || '';
+        memoryCurrentInput.value = currentStory.memory.current || '';
+        memoryPastInput.value = currentStory.memory.past || '';
+        memoryWorldInput.value = currentStory.world || '';
+        memoryProfileMask.classList.add('show'); memoryProfileMask.setAttribute('aria-hidden', 'false');
+        setTimeout(() => memoryAboutInput.focus({ preventScroll: true }), 100);
+      }
+      function closeMemoryProfile() {
+        memoryProfileMask.classList.remove('show'); memoryProfileMask.setAttribute('aria-hidden', 'true');
+      }
       async function summarizeStoryMemory(story, options = {}) {
         if (!story || memoryBusy) return;
         if (!window.AIMEAI || !window.AIMEAI.isConfigured()) {
@@ -838,9 +875,12 @@
         const prompt = [
           '你是互动小说的线路记忆整理员。请把旧记忆、新增线下剧情和同一条线路的线上聊天合并成一份新的长期记忆。',
           '只输出一个 JSON 对象，不要 Markdown 代码块，不要解释：',
-          '{"summary":"前情摘要，按时间顺序用简洁文字写已经发生的主要情节，300 字以内","items":[{"category":"' + allowedCats.join('|') + '","text":"一条长期有用的记忆"}]}',
+          '{"summary":"前情摘要，按时间顺序用简洁文字写已经发生的主要情节，300 字以内","currentState":"现在仍然有效的状态，一到两句话；没有变化就保留旧状态","items":[{"category":"' + allowedCats.join('|') + '","text":"一条长期有用的记忆"}]}',
           '规则：只记录以后还会用到的事实——人物关系变化、重要事件、约定、尚未解决的伏笔；不要写一次性的气氛、修辞和普通对白；不要编造；不要把角色原设定当成剧情新发生的事。items 最多 8 条，每条 45 字以内，分类只能从 ' + allowedCats.join(' / ') + ' 中选。' + (customTags.length ? ('用户自定义的标签（如' + customTags.join('、') + '）与内置标签同级；相关内容必须继续使用原自定义标签 custom:标签名，不要改成其他。') : '') + '请确保 JSON 完整闭合，不要省略引号或括号。',
           '已有的前情摘要：\n' + oldSummary,
+          '已有的关于你：\n' + (memory.about || '（无）'),
+          '已有的当前状态：\n' + (memory.current || '（无）'),
+          '已有的过去背景：\n' + (memory.past || '（无）'),
           '已有的自动长期记忆：\n' + oldAuto,
           '用户添加或固定的记忆（必须原样保留，不要复述进 items）：\n' + locked,
           '新增内容（同一条线路线下剧情与线上聊天）：\n' + newText,
@@ -861,6 +901,7 @@
           }
           if (!parsed) throw new Error('bad-memory-json');
           const summary = (typeof parsed.summary === 'string' && parsed.summary.trim() ? parsed.summary.trim() : (memory.summary || '')).slice(0, 1200);
+          if (typeof parsed.currentState === 'string' && parsed.currentState.trim()) memory.current = parsed.currentState.trim().slice(0, 1200);
           const autoItems = []; const seen = new Set();
           for (const item of Array.isArray(parsed.items) ? parsed.items : []) {
             if (!item || typeof item.text !== 'string' || !item.text.trim()) continue;
@@ -1254,6 +1295,19 @@
         catch (err) { console.error(err); showToast('没存下，再试一次'); }
       });
       memorySummarizeBtn.addEventListener('click', () => { if (currentStory) summarizeStoryMemory(currentStory, { manual: true }); });
+      if (memoryProfileEdit) memoryProfileEdit.addEventListener('click', openMemoryProfile);
+      if (memoryProfileClose) memoryProfileClose.addEventListener('click', closeMemoryProfile);
+      if (memoryProfileCancel) memoryProfileCancel.addEventListener('click', closeMemoryProfile);
+      if (memoryProfileMask) memoryProfileMask.addEventListener('click', e => { if (e.target === memoryProfileMask) closeMemoryProfile(); });
+      if (memoryProfileForm) memoryProfileForm.addEventListener('submit', async e => {
+        e.preventDefault(); if (!currentStory) return;
+        const about = memoryAboutInput.value.trim().slice(0, 1200), current = memoryCurrentInput.value.trim().slice(0, 1600);
+        const past = memoryPastInput.value.trim().slice(0, 2400), world = memoryWorldInput.value.trim().slice(0, 3000);
+        const old = { about: currentStory.memory.about, current: currentStory.memory.current, past: currentStory.memory.past, world: currentStory.world };
+        currentStory.memory.about = about; currentStory.memory.current = current; currentStory.memory.past = past; currentStory.world = world;
+        try { await persistStory(currentStory); closeMemoryProfile(); renderMemoryPanel(); showToast('记忆档案已保存'); }
+        catch (err) { currentStory.memory.about = old.about; currentStory.memory.current = old.current; currentStory.memory.past = old.past; currentStory.world = old.world; console.error(err); showToast('档案没存下，再试一次'); }
+      });
       memoryEditorClose.addEventListener('click', closeMemoryEditor);
       memoryEditorCancel.addEventListener('click', closeMemoryEditor);
       memoryEditorMask.addEventListener('click', e => { if (e.target === memoryEditorMask) closeMemoryEditor(); });

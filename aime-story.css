@@ -633,3 +633,14 @@
 .story-memory-custom-tag > span[hidden] { display: none !important; }
 .story-memory-custom-tag input { width: 112px; box-sizing: border-box; padding: 7px 9px; border: 1px solid #e6dbcd; border-radius: 11px; background: #fffdf8; color: var(--ink, #4b413a); font: inherit; font-size: 12px; }
 .story-memory-custom-tag .story-btn-soft { margin: 0; }
+
+/* 分层记忆档案 */
+.story-memory-profile-card { margin: 12px 0 14px; padding: 14px 15px 13px; border: 1px solid rgba(162, 139, 119, .16); border-radius: 18px; background: rgba(255, 253, 248, .67); box-shadow: 0 8px 22px rgba(112, 86, 64, .06); }
+.story-memory-profile-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 10px; }
+.story-memory-profile-item { min-width: 0; padding: 9px 10px; border-radius: 12px; background: rgba(255, 255, 255, .56); }
+.story-memory-profile-item span { display: block; margin-bottom: 4px; color: #927e6f; font-size: 10px; letter-spacing: .08em; }
+.story-memory-profile-item p { margin: 0; color: #4f463e; font-size: 11.5px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+.story-memory-profile-item p.is-empty { color: #b2a69b; }
+.story-memory-profile-note { margin: 2px 0 12px; color: #948577; font-size: 10.5px; line-height: 1.7; }
+.story-memory-profile-sheet textarea { min-height: 58px; }
+@media (max-width: 360px) { .story-memory-profile-grid { grid-template-columns: 1fr; } }

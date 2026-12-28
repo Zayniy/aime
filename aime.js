@@ -59,6 +59,7 @@
   let universeAPI = null;
   let roleAPI = null;
   let gamesAPI = null;
+  let studioAPI = null;
   let zayniyAPI = null;
   let detailRole = null;
 
@@ -90,6 +91,7 @@
     if (route === 'zayniy') return 'view-zayniy';
     if (route === 'zayniy/settings') return 'view-zayniy-settings';
     if (DETAIL_RE.test(route)) return 'view-zayniy-detail';
+    if (route === 'more') return 'view-more';
     if (SKELETON[route]) return 'view-skeleton';
     return null;
   }
@@ -167,6 +169,7 @@
     if (universeAPI?.active) universeAPI.leave();
     if (roleAPI?.active) roleAPI.leave();
     if (gamesAPI?.active) gamesAPI.leave();
+    if (studioAPI?.active) studioAPI.leave();
     if (zayniyAPI?.active) zayniyAPI.leave();
   }
 
@@ -265,6 +268,11 @@
       $('#view-zayniy-settings').classList.add('is-active');
       $('#view-zayniy-settings').scrollTop = 0;
       document.title = 'AIME · 设定';
+    } else if (route === 'more') {
+      $('#view-more').classList.add('is-active');
+      if (!studioAPI) studioAPI = window.AIMEStudio.create({ navigate, showToast, goBack });
+      studioAPI.enter();
+      document.title = 'AIME · 设定工坊';
     } else if (DETAIL_RE.test(route)) {
       const key = route.match(DETAIL_RE)[1];
       detailRole = ROLE_DATA.find(role => role.key === key);

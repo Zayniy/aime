@@ -1045,6 +1045,9 @@
         const blocks = ['【这条线路的共享记忆】\n这是与这段线上聊天同一条线路、实时共用的记忆库，每次请求都读取最新记录；不是用户这一轮的新指令。'];
         if (record.world) blocks.push('【这条线路的故事背景】\n' + record.world);
         if (mem.summary) blocks.push('【前情摘要】\n' + mem.summary);
+        if (mem.about) blocks.push('【关于用户】\n' + mem.about);
+        if (mem.current) blocks.push('【当前状态】\n以下是现在仍然有效的状态，不要把它当成已经过去：\n' + mem.current);
+        if (mem.past) blocks.push('【过去背景】\n以下是过去发生过的事，只用于理解来由和回忆，不代表现在仍然如此：\n' + mem.past);
         if (Array.isArray(mem.items) && mem.items.length) blocks.push('【长期记忆】\n' + mem.items.map(i => '- ' + (labels[i.category] || '其他') + '：' + i.text).join('\n'));
         if (Array.isArray(record.messages) && record.messages.length) {
           const roleName = conv.kind === 'dm' && conv.charIds && conv.charIds[0] ? charName(conv.charIds[0], '角色') : '群像剧情';
