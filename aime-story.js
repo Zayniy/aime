@@ -475,6 +475,9 @@
       const chatPickerList = $('#storyChatPickerList');
       const toChatBtn = $('#storyToChatBtn');
       const storyRoomModeSwitch = $('#storyRoomModeSwitch');
+      const storyLineMemoryBar = $('#storyLineMemoryBar');
+      const storyMemoryStatus = $('#storyMemoryStatus');
+      const storyMemoryNowBtn = $('#storyMemoryNowBtn');
 
       let active = false;
       let mode = 'list';
@@ -495,6 +498,8 @@
       let memoryEditingCat = 'other';
       let memoryBusy = false;
       let memoryRequestSeq = 0;
+      let memoryBarSeq = 0;
+      let lineMemorySwitchBusy = false;
       let chatLinkBusy = false;
 
       function stopClock() { if (clockTimer) { clearInterval(clockTimer); clockTimer = null; } }
@@ -843,10 +848,10 @@
         memoryProfileMask.classList.remove('show'); memoryProfileMask.setAttribute('aria-hidden', 'true');
       }
       async function summarizeStoryMemory(story, options = {}) {
-        if (!story || memoryBusy) return;
+        if (!story || memoryBusy) return false;
         if (!window.AIMEAI || !window.AIMEAI.isConfigured()) {
           if (options.manual) showToast('先到 设置 → AI 配好模型');
-          return;
+          return false;
         }
         const memory = story.memory;
         const start = Math.min(memory.coveredCount || 0, story.messages.length);
@@ -860,7 +865,7 @@
         const chatStart = Math.min(memory.chatCoveredCount || 0, chatMessages.length);
         if (start >= story.messages.length && chatStart >= chatMessages.length) {
           if (options.manual) showToast('没有新的内容需要整理');
-          return;
+          return false;
         }
         const upto = story.messages.length;
         const roleNameById = new Map(storyRolesOf(story).map(r => [r.id, r.name]));
@@ -929,9 +934,11 @@
             if (memoryMask.classList.contains('show')) renderMemoryPanel();
             if (options.manual) showToast('记忆已整理');
           }
+          return true;
         } catch (err) {
           console.error('AIME story memory summarize failed', err);
           if (options.manual) { const msg = String(err && err.message || ''); const why = msg === 'bad-memory-json' ? 'AI 返回的内容不完整，已重试一次' : (window.AIMEAI && typeof window.AIMEAI.describeError === 'function' ? window.AIMEAI.describeError(err) : '接口调用失败'); showToast('整理失败：' + String(why).slice(0, 72)); }
+          return false;
         } finally {
           if (seq === memoryRequestSeq) {
             memoryBusy = false;
@@ -961,6 +968,49 @@
           const story = raw.map(normalizeStory).find(s => s.linkedChatId === chatId);
           if (story) await maybeUpdateMemory(story);
         } catch (err) { console.error('AIME story chat memory update failed', err); }
+      }
+      function pendingMemoryTotals(story, chatArchive) {
+        const memory = story.memory || {};
+        const allStory = Array.isArray(story.messages) ? story.messages : [];
+        const start = Math.min(Number(memory.coveredCount) || 0, allStory.length);
+        const pendingStory = allStory.slice(start);
+        let pendingChat = [];
+        if (story.linkedChatId) {
+          const conv = (chatArchive || []).find(c => c.id === story.linkedChatId);
+          const allChat = (conv && conv.messages || []).filter(m => m && m.sender !== 'system' && typeof m.text === 'string' && m.text.trim());
+          pendingChat = allChat.slice(Math.min(Number(memory.chatCoveredCount) || 0, allChat.length));
+        }
+        return { count: pendingStory.length + pendingChat.length, chars: pendingStory.reduce((n, m) => n + String(m.text || '').length, 0) + pendingChat.reduce((n, m) => n + String(m.text || '').length, 0) };
+      }
+      async function getLineMemoryState(storyId) {
+        let raw = null; try { raw = await dbGet(storyId); } catch (err) { console.error('AIME story memory state read failed', err); return null; }
+        if (!raw) return null;
+        const story = normalizeStory(raw); let archive = [];
+        try { archive = await readChatArchive(); } catch (err) { console.error('AIME story memory state chat read failed', err); }
+        const pending = pendingMemoryTotals(story, archive);
+        return { pendingCount: pending.count, pendingChars: pending.chars, memoryAuto: story.memoryAuto !== false, memoryBusy };
+      }
+      async function summarizeLineNow(storyId) {
+        if (memoryBusy) return { status: 'busy' };
+        let raw = null; try { raw = await dbGet(storyId); } catch (err) { console.error('AIME story memory read failed', err); return { status: 'missing' }; }
+        if (!raw) return { status: 'missing' };
+        const story = normalizeStory(raw); let archive = [];
+        try { archive = await readChatArchive(); } catch (err) { console.error('AIME story memory chat read failed', err); }
+        if (!pendingMemoryTotals(story, archive).count) return { status: 'clean' };
+        const ok = await summarizeStoryMemory(story, { manual: false });
+        if (ok === true && currentStory && currentStory.id === storyId) {
+          try { const fresh = normalizeStory(await dbGet(storyId)); if (currentStory && currentStory.id === storyId) currentStory = fresh; }
+          catch (err) { console.error('AIME story memory refresh failed', err); }
+        }
+        return { status: ok === true ? 'summarized' : 'error' };
+      }
+      async function prepareMemoryForSwitch(storyId) {
+        if (!window.AIMEAI || !window.AIMEAI.isConfigured()) return { status: 'no-ai' };
+        const state = await getLineMemoryState(storyId); if (!state) return { status: 'missing' };
+        if (!state.memoryAuto) return { status: 'auto-off' };
+        if (!state.pendingCount) return { status: 'clean' };
+        if (state.memoryBusy) return { status: 'busy' };
+        return await summarizeLineNow(storyId);
       }
 
       /* AI preview */
@@ -1117,6 +1167,7 @@
           if (seq !== requestSeq) return;
         }
         renderStoryMessages();
+        refreshStoryMemoryBar();
         try {
           let onlineBlock = '';
           const turnRoleNameById = new Map(storyRolesOf(story).map(r => [r.id, r.name]));
@@ -1144,7 +1195,7 @@
           await persistStory(story);
           if (seq !== requestSeq) return;
           busy = false; setBusy(false); updateClockDisplay();
-          maybeUpdateMemory(story).catch(err => console.error('AIME story memory auto update failed', err));
+          maybeUpdateMemory(story).then(() => { if (active && currentStory && currentStory.id === story.id) refreshStoryMemoryBar(); }).catch(err => console.error('AIME story memory auto update failed', err));
         } catch (err) {
           console.error('AIME story turn failed', err);
           if (seq !== requestSeq) return;
@@ -1184,8 +1235,28 @@
         currentStory = normalizeStory(raw);
         listPane.hidden = true; room.hidden = false;
         renderRoom();
+        refreshStoryMemoryBar();
         document.title = 'AIME · ' + currentStory.title;
         clockTimer = setInterval(updateClockDisplay, 30000);
+      }
+      function paintStoryMemoryBar(state) {
+        if (!storyLineMemoryBar) return;
+        storyLineMemoryBar.hidden = false;
+        storyLineMemoryBar.classList.toggle('is-busy', !!(state && state.memoryBusy));
+        let text = '记忆状态读取失败';
+        if (state) {
+          if (state.memoryBusy) text = '正在整理记忆…';
+          else if (state.pendingCount > 0) text = '有 ' + state.pendingCount + ' 条新内容待整理' + (state.memoryAuto === false ? ' · 自动整理已关闭' : '');
+          else text = '记忆已整理到最新' + (state.memoryAuto === false ? ' · 自动整理已关闭' : '');
+        }
+        storyMemoryStatus.textContent = text;
+        storyMemoryNowBtn.disabled = !state || !!state.memoryBusy || lineMemorySwitchBusy;
+      }
+      async function refreshStoryMemoryBar() {
+        const story = currentStory; if (!story) return;
+        const seq = ++memoryBarSeq; const state = await getLineMemoryState(story.id);
+        if (seq !== memoryBarSeq || !currentStory || currentStory.id !== story.id) return;
+        paintStoryMemoryBar(state);
       }
       function refreshPeople() { characters = loadCharacters(); me = loadMe(); }
 
@@ -1270,11 +1341,35 @@
           showToast('这段剧情已删除');
         } catch (err) { console.error(err); showToast('没删掉，再试一次'); }
       });
-      storyRoomModeSwitch.addEventListener('click', e => {
+      storyRoomModeSwitch.addEventListener('click', async e => {
         const btn = e.target.closest('[data-mode]'); if (!btn || btn.dataset.mode !== 'online') return;
-        if (currentStory && currentStory.linkedChatId) navigate('chat/' + currentStory.linkedChatId);
+        if (!currentStory || !currentStory.linkedChatId || lineMemorySwitchBusy) return;
+        if (busy) { showToast('等这段剧情写完再切换，记忆会更完整'); return; }
+        const storyId = currentStory.id, chatId = currentStory.linkedChatId;
+        lineMemorySwitchBusy = true; btn.disabled = true;
+        storyMemoryStatus.textContent = '正在整理记忆…'; storyMemoryNowBtn.disabled = true; storyLineMemoryBar.classList.add('is-busy');
+        try {
+          const result = await prepareMemoryForSwitch(storyId);
+          if (active && currentStory && currentStory.id === storyId) {
+            if (result && result.status === 'summarized') showToast('已整理这段故事的记忆');
+            else if (result && result.status === 'error') showToast('这次记忆没整理成功，先带着最近内容过去');
+          }
+        } catch (err) { console.error('AIME story memory before switch failed', err); }
+        finally { lineMemorySwitchBusy = false; btn.disabled = false; }
+        if (active && currentStory && currentStory.id === storyId) navigate('chat/' + chatId);
       });
       memoryBtn.addEventListener('click', openMemoryPanel);
+      storyMemoryNowBtn.addEventListener('click', async () => {
+        const story = currentStory; if (!story || lineMemorySwitchBusy) return;
+        storyMemoryNowBtn.disabled = true; storyLineMemoryBar.classList.add('is-busy'); storyMemoryStatus.textContent = '正在整理记忆…';
+        const result = await summarizeLineNow(story.id);
+        if (!active || !currentStory || currentStory.id !== story.id) return;
+        if (result.status === 'summarized') showToast('记忆已整理');
+        else if (result.status === 'clean') showToast('记忆已经是最新的');
+        else if (result.status === 'busy') showToast('正在整理记忆，稍等');
+        else showToast('记忆没有整理成功，再试一次');
+        await refreshStoryMemoryBar();
+      });
       memoryBack.addEventListener('click', closeMemoryPanel);
       memoryAddBtn.addEventListener('click', () => openMemoryEditor());
       memoryTabs.addEventListener('click', e => {
@@ -1294,7 +1389,7 @@
         try { await persistStory(currentStory); renderMemoryPanel(); }
         catch (err) { console.error(err); showToast('没存下，再试一次'); }
       });
-      memorySummarizeBtn.addEventListener('click', () => { if (currentStory) summarizeStoryMemory(currentStory, { manual: true }); });
+      memorySummarizeBtn.addEventListener('click', () => { if (currentStory) summarizeStoryMemory(currentStory, { manual: true }).then(() => refreshStoryMemoryBar()); });
       if (memoryProfileEdit) memoryProfileEdit.addEventListener('click', openMemoryProfile);
       if (memoryProfileClose) memoryProfileClose.addEventListener('click', closeMemoryProfile);
       if (memoryProfileCancel) memoryProfileCancel.addEventListener('click', closeMemoryProfile);
@@ -1405,6 +1500,9 @@
         enterList,
         enterRoom,
         notifyChatUpdated,
+        getLineMemoryState,
+        summarizeLineNow,
+        prepareMemoryForSwitch,
         leave() { active = false; requestSeq++; memoryRequestSeq++; memoryBusy = false; busy = false; stopClock(); hideMasks(); setError(''); },
       };
     },

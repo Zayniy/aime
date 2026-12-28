@@ -359,6 +359,9 @@
       const roomSub = $('#chatRoomSubtitle');
       const roomMenu = $('#chatRoomMenu');
       const roomModeSwitch = $('#chatRoomModeSwitch');
+      const lineMemoryBar = $('#chatLineMemoryBar');
+      const lineMemoryStatus = $('#chatMemoryStatus');
+      const lineMemoryNowBtn = $('#chatMemoryNowBtn');
       const messagesEl = $('#chatMessages');
       const composer = $('#chatComposer');
       const quoteBar = $('#chatQuoteBar');
@@ -513,6 +516,8 @@
       let settingsDraft = null;
       let stickers = [];
       let queuedRender = false;
+      let memoryBarSeq = 0;
+      let lineMemorySwitchBusy = false;
 
       /* shared local data (same keys as the Moments module) */
       function loadMe() {
@@ -670,6 +675,28 @@
       function roomSubtitle() {
         return currentConv && typeof currentConv.subtitle === 'string' ? currentConv.subtitle : '';
       }
+      function paintChatMemoryBar(state) {
+        if (!lineMemoryBar) return;
+        lineMemoryBar.hidden = false;
+        lineMemoryBar.classList.toggle('is-busy', !!(state && state.memoryBusy));
+        let text = '记忆状态读取失败';
+        if (state) {
+          if (state.memoryBusy) text = '正在整理记忆…';
+          else if (state.pendingCount > 0) text = '有 ' + state.pendingCount + ' 条新内容待整理' + (state.memoryAuto === false ? ' · 自动整理已关闭' : '');
+          else text = '记忆已整理到最新' + (state.memoryAuto === false ? ' · 自动整理已关闭' : '');
+        }
+        lineMemoryStatus.textContent = text;
+        lineMemoryNowBtn.disabled = !state || !!state.memoryBusy || lineMemorySwitchBusy;
+      }
+      async function refreshChatMemoryBar() {
+        const conv = currentConv;
+        if (!conv || !conv.linkedStoryId || !window.AIMEStoryBridge) { if (lineMemoryBar) lineMemoryBar.hidden = true; return; }
+        const seq = ++memoryBarSeq;
+        let state = null;
+        try { state = await window.AIMEStoryBridge.getLineMemoryState(conv.linkedStoryId); } catch (err) { console.error('AIME chat memory state read failed', err); }
+        if (seq !== memoryBarSeq || !currentConv || currentConv.id !== conv.id) return;
+        paintChatMemoryBar(state);
+      }
       function renderRoomHeader() {
         if (!currentConv) return;
         paintConversationAvatar(roomAvatar, currentConv);
@@ -677,6 +704,7 @@
         roomSub.textContent = roomSubtitle();
         roomModeSwitch.hidden = !currentConv.linkedStoryId;
         roomModeSwitch.dataset.mode = 'online';
+        refreshChatMemoryBar();
       }
       function applyRoomAppearance() {
         if (!currentConv) return;
@@ -937,6 +965,7 @@
         currentConv.lastSender = msg.sender === 'me' ? 'me' : (msg.sender === 'char' ? (msg.charId || 'char') : (msg.sender === 'ai' ? 'ai' : 'system'));
         await dbPut('conversations', currentConv);
         renderMessages();
+        refreshChatMemoryBar();
       }
       function companionDays(c) {
         const m = c && typeof c.metDate === 'string' ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(c.metDate) : null;
@@ -1256,7 +1285,12 @@
             });
             addedLate++;
           }
-          try { if (currentConv && currentConv.linkedStoryId && window.AIMEStoryBridge && window.AIMEStoryBridge.notifyChatUpdated) window.AIMEStoryBridge.notifyChatUpdated(convId).catch(err => console.error('AIME chat memory notify failed', err)); } catch (err) { console.error(err); }
+          try {
+            if (currentConv && currentConv.linkedStoryId && window.AIMEStoryBridge && window.AIMEStoryBridge.notifyChatUpdated) {
+              window.AIMEStoryBridge.notifyChatUpdated(convId).catch(err => console.error('AIME chat memory notify failed', err)).finally(() => { if (active && currentConv && currentConv.id === convId) refreshChatMemoryBar(); });
+            }
+          } catch (err) { console.error(err); }
+          if (active && currentConv && currentConv.id === convId) refreshChatMemoryBar();
         } catch (err) {
           console.error('AIME AI reply failed', err);
           if (seq === aiRequestSeq) showToast(window.AIMEAI ? window.AIMEAI.describeError(err) : 'AI 没有成功回复');
@@ -1491,9 +1525,34 @@
       meProfileBtn.addEventListener('click', () => navigate('moments'));
       roomBack.addEventListener('click', () => goBack('chat'));
       roomMenu.addEventListener('click', () => openSettings());
-      roomModeSwitch.addEventListener('click', e => {
+      lineMemoryNowBtn.addEventListener('click', async () => {
+        const conv = currentConv; if (!conv || !conv.linkedStoryId || lineMemorySwitchBusy) return;
+        if (!window.AIMEStoryBridge || !window.AIMEStoryBridge.summarizeLineNow) return;
+        lineMemoryNowBtn.disabled = true; lineMemoryBar.classList.add('is-busy'); lineMemoryStatus.textContent = '正在整理记忆…';
+        const result = await window.AIMEStoryBridge.summarizeLineNow(conv.linkedStoryId);
+        if (!active || !currentConv || currentConv.id !== conv.id) return;
+        if (result.status === 'summarized') showToast('记忆已整理');
+        else if (result.status === 'clean') showToast('记忆已经是最新的');
+        else if (result.status === 'busy') showToast('正在整理记忆，稍等');
+        else showToast('记忆没有整理成功，再试一次');
+        await refreshChatMemoryBar();
+      });
+      roomModeSwitch.addEventListener('click', async e => {
         const btn = e.target.closest('[data-mode]'); if (!btn || btn.dataset.mode !== 'story') return;
-        if (currentConv && currentConv.linkedStoryId) navigate('story/' + currentConv.linkedStoryId);
+        if (!currentConv || !currentConv.linkedStoryId || lineMemorySwitchBusy) return;
+        if (aiBusy) { showToast('等这条回复写完再切换，记忆会更完整'); return; }
+        const convId = currentConv.id, storyId = currentConv.linkedStoryId;
+        lineMemorySwitchBusy = true; btn.disabled = true;
+        lineMemoryStatus.textContent = '正在整理记忆…'; lineMemoryNowBtn.disabled = true; lineMemoryBar.classList.add('is-busy');
+        try {
+          const result = window.AIMEStoryBridge && window.AIMEStoryBridge.prepareMemoryForSwitch ? await window.AIMEStoryBridge.prepareMemoryForSwitch(storyId) : null;
+          if (active && currentConv && currentConv.id === convId) {
+            if (result && result.status === 'summarized') showToast('已整理这段故事的记忆');
+            else if (result && result.status === 'error') showToast('这次记忆没整理成功，先带着最近内容过去');
+          }
+        } catch (err) { console.error('AIME chat memory before switch failed', err); }
+        finally { lineMemorySwitchBusy = false; btn.disabled = false; }
+        if (active && currentConv && currentConv.id === convId) navigate('story/' + storyId);
       });
       chatKindSwitch.addEventListener('click', e => {
         const btn = e.target.closest('[data-chat-kind]'); if (!btn) return;

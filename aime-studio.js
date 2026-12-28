@@ -214,7 +214,7 @@
     el.fileChip.hidden = !(room.file && room.file.name);
     if (room.file && room.file.name) el.fileName.textContent = room.file.name;
     el.input.placeholder = room.kind === 'new' ? '贴设定、说想法，或者点「＋ 文件」。' : (room.kind === 'role' ? '想改这个角色的哪里？直接说。' : '想改哪段体验？直接说，我先给方案。');
-    el.clear.hidden = !room.messages.length;
+    el.clear.hidden = !room.messages.length && !(room.kind === 'new' && room.file);
     renderMessages(room);
     markBusy(busy);
   }
@@ -655,11 +655,16 @@
   }
 
   function discardProposal(index) { const room = currentRoom(), m = room && room.messages[index]; if (!m) return; m.dismissed = true; m.applied = false; saveState(); renderRoom(); }
-  function clearThread() {
+  function deleteConversation() {
     const room = currentRoom(); if (!room) return;
-    if (!room.messages.length) { ctx.showToast('这里还没有对话'); return; }
-    if (!window.confirm('清空这个房间的对话记录？')) return;
-    room.messages = []; room.updatedAt = Date.now(); saveState(); renderRoom();
+    if (!room.messages.length && !room.file) { ctx.showToast('这里还没有对话'); return; }
+    if (room.kind === 'new') {
+      if (!window.confirm('删除这次新建设定的对话和导入文件？它还没有创建角色或故事。')) return;
+      delete state.rooms[room.id]; state.currentRoomId = ''; saveState(); render(); ctx.showToast('这段对话已删除');
+      return;
+    }
+    if (!window.confirm('只删除这段工坊对话，不会删除这个角色或故事。')) return;
+    room.messages = []; room.file = null; room.updatedAt = Date.now(); saveState(); renderRoom(); ctx.showToast('工坊对话已删除，角色或故事还在');
   }
 
   /* ───────────── 事件与初始化 ───────────── */
@@ -683,7 +688,7 @@
     el.fileRemove.addEventListener('click', () => { const room = currentRoom(); if (!room || !room.file) return; room.file = null; saveState(); renderRoom(); });
     el.form.addEventListener('submit', e => { e.preventDefault(); send(); });
     el.input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
-    el.clear.addEventListener('click', clearThread);
+    el.clear.addEventListener('click', deleteConversation);
     el.thread.addEventListener('click', e => {
       const btn = e.target.closest('[data-studio-action]'); if (!btn) return;
       const idx = Number(btn.dataset.index); if (!Number.isInteger(idx)) return;

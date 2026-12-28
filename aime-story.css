@@ -644,3 +644,12 @@
 .story-memory-profile-note { margin: 2px 0 12px; color: #948577; font-size: 10.5px; line-height: 1.7; }
 .story-memory-profile-sheet textarea { min-height: 58px; }
 @media (max-width: 360px) { .story-memory-profile-grid { grid-template-columns: 1fr; } }
+
+/* 线上聊天 / 线下剧情：待整理记忆状态与即时总结 */
+.line-memory-bar { display: flex; align-items: center; justify-content: center; gap: 9px; flex: none; width: fit-content; max-width: calc(100% - 30px); box-sizing: border-box; margin: 2px auto 7px; padding: 4px 4px 4px 13px; border: 1px solid color-mix(in srgb, var(--glass-base) 66%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--glass-base) 42%, transparent); color: var(--ink-soft); font-size: 11px; line-height: 1.5; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+.line-memory-bar[hidden] { display: none !important; }
+.line-memory-status { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.line-memory-btn { flex: none; min-height: 28px; padding: 4px 10px; border: 1px solid var(--accent-line); border-radius: 999px; background: var(--accent-wash); color: var(--accent-deep); font: inherit; font-size: 10.5px; line-height: 1.4; white-space: nowrap; cursor: pointer; }
+.line-memory-btn:hover { background: var(--accent-wash-strong); }
+.line-memory-btn:disabled { opacity: .45; cursor: default; }
+.line-memory-bar.is-busy .line-memory-status { color: var(--accent-deep); }
