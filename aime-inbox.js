@@ -2,6 +2,7 @@
 (() => {
   'use strict';
   const KEY = 'aime.inbox.v1';
+  const AUTO_MEMORY_LIMIT = 12;
   const KINDS = { letter: '信', mood: '心情', moments: '朋友圈', journal: '手账', note: '留言' };
   function readAll() { try { const raw = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(raw) ? raw : []; } catch (_) { return []; } }
   function writeAll(list) { localStorage.setItem(KEY, JSON.stringify(list.slice(-400))); }
@@ -37,7 +38,10 @@
         const store = tx.objectStore('stories'); const get = store.get(storyId); let result = false;
         get.onsuccess = () => { const story = get.result; if (!story) return; const now = Date.now(); story.memory = story.memory || {}; story.memory.items = Array.isArray(story.memory.items) ? story.memory.items : [];
           if (story.memory.items.some(i => i && i.text === clean)) return;
-          const allowed = ['relation', 'event', 'promise', 'foreshadow', 'other']; story.memory.items.push({ id: 'mem_' + now.toString(36) + '_' + Math.random().toString(36).slice(2, 6), category: allowed.includes(opts.category) ? opts.category : 'event', text: clean, source: opts.source === 'user' ? 'user' : 'ai', pinned: false, createdAt: now, updatedAt: now }); story.memory.updatedAt = now; story.updatedAt = now; store.put(story); result = true; };
+          const allowed = ['relation', 'event', 'promise', 'foreshadow', 'other']; story.memory.items.push({ id: 'mem_' + now.toString(36) + '_' + Math.random().toString(36).slice(2, 6), category: allowed.includes(opts.category) ? opts.category : 'event', text: clean, source: opts.source === 'user' ? 'user' : 'ai', pinned: false, createdAt: now, updatedAt: now });
+          const autoItems = story.memory.items.filter(i => i && i.source === 'ai' && !i.pinned);
+          if (autoItems.length > AUTO_MEMORY_LIMIT) { const drop = new Set(autoItems.slice(0, autoItems.length - AUTO_MEMORY_LIMIT).map(i => i.id)); story.memory.items = story.memory.items.filter(i => !i || !drop.has(i.id)); }
+          story.memory.updatedAt = now; story.updatedAt = now; store.put(story); result = true; };
         tx.oncomplete = () => { db.close(); resolve(result); }; tx.onerror = () => { db.close(); resolve(false); }; tx.onabort = () => { db.close(); resolve(false); };
       };
     });

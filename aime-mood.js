@@ -264,7 +264,10 @@ const S = '#4A4038';
           const stories = (await readRoleStories()).filter(s => s && s.roleId === roleId).sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
           const line = stories[0]; if (!line) return;
           line.memory = line.memory || { summary: '', items: [], coveredCount: 0, updatedAt: 0 }; line.memory.items = Array.isArray(line.memory.items) ? line.memory.items : [];
-          line.memory.items.push({ id: 'mem_' + Date.now().toString(36), category: 'other', text, source: 'ai', pinned: false, createdAt: Date.now(), updatedAt: Date.now() }); line.memory.updatedAt = Date.now(); line.updatedAt = Date.now();
+          line.memory.items.push({ id: 'mem_' + Date.now().toString(36), category: 'other', text, source: 'ai', pinned: false, createdAt: Date.now(), updatedAt: Date.now() });
+          const autoItems = line.memory.items.filter(i => i && i.source === 'ai' && !i.pinned);
+          if (autoItems.length > 12) { const drop = new Set(autoItems.slice(0, autoItems.length - 12).map(i => i.id)); line.memory.items = line.memory.items.filter(i => !i || !drop.has(i.id)); }
+          line.memory.updatedAt = Date.now(); line.updatedAt = Date.now();
           const db = await new Promise((resolve, reject) => { const r = indexedDB.open('aime-story'); r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
           await new Promise((resolve, reject) => { const tx = db.transaction('stories', 'readwrite'); tx.objectStore('stories').put(line); tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); }); db.close();
         } catch (err) { console.error('role mood memory write failed', err); }
