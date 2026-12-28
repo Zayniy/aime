@@ -624,6 +624,25 @@
 
   /* ───────────── 发消息 ───────────── */
   const STUDIO_FALLBACK_REPLY = '刚才的方案没有完整生成出来，已经自动重试过一次。多半是设定内容太长被截断了，请把文档精简一些再发一次。';
+  const STUDIO_NEW_MAX_TOKENS = 8192;
+  let studioSafeMaxTokens = STUDIO_NEW_MAX_TOKENS;
+  function isStudioTokenLimitError(err) {
+    if (!err || !/^http-(400|422)$/.test(String(err.code || ''))) return false;
+    const text = (String(err.userMessage || '') + ' ' + String(err.message || '')).toLowerCase();
+    return /(max_tokens|max tokens|max_completion_tokens|max_output_tokens|maxoutputtokens)/.test(text);
+  }
+  async function requestStudioReply(payload, wantedMax) {
+    let budget = Math.min(wantedMax, studioSafeMaxTokens);
+    while (true) {
+      try { return await window.AIMEAI.requestReply({ ...payload, maxTokens: budget }); }
+      catch (err) {
+        if (!isStudioTokenLimitError(err) || budget <= 2048) throw err;
+        studioSafeMaxTokens = Math.max(2048, Math.floor(budget / 2));
+        budget = studioSafeMaxTokens;
+        console.warn('AIME studio max_tokens rejected, lowering budget to', budget, String(err.userMessage || '').slice(0, 200));
+      }
+    }
+  }
   function studioRetryText(room) {
     return room.kind === 'new'
       ? '上一条回复没有形成完整、合法的可应用 JSON（通常是输出太长被截断）。请重新只输出一个完整闭合的 JSON 对象，不要 Markdown 代码块，不要解释，也不要复述上一条。不要照抄文档全文，只保留最关键的人物身份、关系、性格、世界观和规则：reply 不超过 80 字；roles 不超过 3 个，每个 identity 不超过 80 字、personality 不超过 300 字、original 不超过 1200 字；world 不超过 700 字；memory 的每个字段不超过 260 字；memories 最多 4 条、每条不超过 40 字；aiSetting 不超过 300 字；整份 JSON 控制在 3200 个汉字以内。'
@@ -631,12 +650,12 @@
   }
   async function requestStudioPlan(messages, room) {
     const isNew = room.kind === 'new';
-    let raw = await window.AIMEAI.requestReply({ messages, scene: 'studio', temperature: isNew ? 0.4 : 0.3, maxTokens: isNew ? 4096 : 2600 });
+    let raw = await requestStudioReply({ messages, scene: 'studio', temperature: isNew ? 0.4 : 0.3 }, isNew ? STUDIO_NEW_MAX_TOKENS : 2600);
     let plan = isNew ? parseNewPlan(raw, room) : parseEditPlan(raw, room);
     if (plan && !plan.rawFallback) return plan;
     console.warn('AIME studio JSON incomplete, retrying', String(raw || '').slice(0, 240));
     const retryMessages = [...messages, { role: 'assistant', content: String(raw || '').slice(0, 5000) }, { role: 'user', content: studioRetryText(room) }];
-    raw = await window.AIMEAI.requestReply({ messages: retryMessages, scene: 'studio', temperature: 0.18, maxTokens: isNew ? 4600 : 3200 });
+    raw = await requestStudioReply({ messages: retryMessages, scene: 'studio', temperature: 0.18 }, isNew ? STUDIO_NEW_MAX_TOKENS : 3200);
     plan = isNew ? parseNewPlan(raw, room) : parseEditPlan(raw, room);
     if (plan && plan.rawFallback) console.warn('AIME studio JSON retry still incomplete', String(raw || '').slice(0, 240));
     return plan;
