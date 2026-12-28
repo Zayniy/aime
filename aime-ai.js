@@ -88,7 +88,7 @@
   }
   function deleteProfile(id) { const store = readProfileStore(); if (store.profiles.length <= 1) throw new Error('last-profile'); store.profiles = store.profiles.filter(p => p.id !== id); if (store.defaultId === id) store.defaultId = store.profiles[0].id; writeProfileStore(store); const cur = store.profiles.find(x => x.id === store.defaultId); if (cur) localStorage.setItem(KEY, JSON.stringify(normalize(cur))); }
   function setDefaultProfile(id) { const store = readProfileStore(); if (!store.profiles.some(p => p.id === id)) throw new Error('profile-missing'); store.defaultId = id; writeProfileStore(store); const cur = store.profiles.find(p => p.id === id); localStorage.setItem(KEY, JSON.stringify(normalize(cur))); }
-  const ASSIGN_PURPOSES = ['chat', 'story', 'memory', 'letter', 'mood', 'moments', 'journal'];
+  const ASSIGN_PURPOSES = ['chat', 'story', 'memory', 'studio', 'letter', 'mood', 'moments', 'journal'];
   function getAssignments() { try { const raw = JSON.parse(localStorage.getItem(ASSIGN_KEY) || '{}'); const out = {}; ASSIGN_PURPOSES.forEach(k => out[k] = raw && raw[k] || ''); return out; } catch (_) { const out = {}; ASSIGN_PURPOSES.forEach(k => out[k] = ''); return out; } }
   function setAssignment(purpose, profileId) { if (!ASSIGN_PURPOSES.includes(purpose)) return; const a = getAssignments(); a[purpose] = profileId && getProfile(profileId) ? profileId : ''; try { localStorage.setItem(ASSIGN_KEY, JSON.stringify(a)); } catch (_) {} }
   function getAssignedProfileId(purpose) { const a = getAssignments(); return a[purpose] && getProfile(a[purpose]) ? a[purpose] : ''; }
@@ -127,7 +127,7 @@
   }
 
   async function requestReply({ messages, config, profileId, scene = 'other', temperature = 0.88, maxTokens = 900 } = {}) {
-    const assigned = ['chat', 'story', 'memory'].includes(scene) ? getAssignedProfileId(scene) : '';
+    const assigned = ['chat', 'story', 'memory', 'studio'].includes(scene) ? getAssignedProfileId(scene) : '';
     const profile = profileId ? getProfile(profileId) : (assigned ? getProfile(assigned) : null);
     const cfg = normalize(config || profile || getConfig());
     if (!cfg.endpoint) throw makeError('missing-endpoint', '还没有填写 API 地址（设置 → AI 通道）。');
@@ -190,7 +190,7 @@
    * otherwise the user would see the same reply twice.
    */
   async function requestReplyStream({ messages, config, profileId, scene = 'other', temperature = 0.88, maxTokens = 900, onText = null } = {}) {
-    const assigned = ['chat', 'story', 'memory'].includes(scene) ? getAssignedProfileId(scene) : '';
+    const assigned = ['chat', 'story', 'memory', 'studio'].includes(scene) ? getAssignedProfileId(scene) : '';
     const profile = profileId ? getProfile(profileId) : (assigned ? getProfile(assigned) : null);
     const cfg = normalize(config || profile || getConfig());
     if (!cfg.endpoint) throw makeError('missing-endpoint', '还没有填写 API 地址（设置 → AI 通道）。');

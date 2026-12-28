@@ -621,7 +621,7 @@
     try {
       const system = room.kind === 'new' ? newSystemPrompt(room) : editSystemPrompt(room);
       const messages = [{ role: 'system', content: system }, ...roomHistory(room)];
-      const raw = await window.AIMEAI.requestReply({ messages, scene: 'chat', temperature: room.kind === 'new' ? 0.45 : 0.35, maxTokens: room.kind === 'new' ? 2200 : 1800 });
+      const raw = await window.AIMEAI.requestReply({ messages, scene: 'studio', temperature: room.kind === 'new' ? 0.45 : 0.35, maxTokens: room.kind === 'new' ? 2200 : 1800 });
       if (!active || state.currentRoomId !== key) return;
       const current = state.rooms[key]; if (!current) return;
       const now = Date.now();
