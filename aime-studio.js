@@ -111,6 +111,18 @@
     state.currentRoomId = roomId; saveState(); el.input.value = ''; el.status.textContent = ''; render();
   }
   function showHome() { state.currentRoomId = ''; saveState(); render(); }
+  function openStoryMemory(storyId) {
+    if (!storyId) return;
+    location.hash = '#/story/' + encodeURIComponent(storyId);
+    const started = Date.now();
+    const timer = setInterval(() => {
+      const view = document.querySelector('#view-story');
+      const room = document.querySelector('#storyRoom');
+      const button = document.querySelector('#storyMemoryBtn');
+      if (button && view && view.classList.contains('is-active') && room && !room.hidden) { button.click(); clearInterval(timer); }
+      else if (Date.now() - started > 6000) clearInterval(timer);
+    }, 120);
+  }
   function render() {
     if (!state) return;
     const room = currentRoom();
@@ -192,11 +204,12 @@
     el.home.hidden = true; el.roomView.hidden = false; el.roomView.classList.add('is-active');
     const target = roomTarget(room);
     let title = '新建设定', meta = room.file ? '已读入：' + room.file.name : '从一句话开始';
-    if (room.kind === 'role') { title = target.name || '角色卡'; meta = '角色卡 · 会同步到所有使用 TA 的故事'; }
+    if (room.kind === 'role') { title = target.name || '角色卡'; meta = '角色卡 · 记忆分别在各条故事里'; }
     if (room.kind === 'story') { title = target.title || '未命名故事'; const names = rolesForStory(target).map(r => r.name).join('、'); meta = (names || '还没有角色') + (chatForStory(target) ? ' · 已绑定聊天' : ' · 未绑定聊天'); }
     if (room.kind === 'new' && room.seedRoleIds && room.seedRoleIds.length) title = '新建设定';
     el.roomTitle.textContent = title; el.roomMeta.textContent = meta;
     el.roleNewStoryBtn.hidden = room.kind !== 'role';
+    el.storyMemoryBtn.hidden = room.kind !== 'story';
     el.pickFile.hidden = room.kind !== 'new';
     el.fileChip.hidden = !(room.file && room.file.name);
     if (room.file && room.file.name) el.fileName.textContent = room.file.name;
@@ -664,6 +677,7 @@
     });
     el.roomBack.addEventListener('click', () => { if (busy) { ctx.showToast('等这一条整理完再回去'); return; } showHome(); });
     el.roleNewStoryBtn.addEventListener('click', () => { const room = currentRoom(); if (!room || room.kind !== 'role') return; openNewRoom([room.targetId]); });
+    el.storyMemoryBtn.addEventListener('click', () => { const room = currentRoom(); if (room && room.kind === 'story') openStoryMemory(room.targetId); });
     el.pickFile.addEventListener('click', () => { if (!busy) el.fileInput.click(); });
     el.fileInput.addEventListener('change', () => { const f = el.fileInput.files && el.fileInput.files[0]; el.fileInput.value = ''; handleFile(f); });
     el.fileRemove.addEventListener('click', () => { const room = currentRoom(); if (!room || !room.file) return; room.file = null; saveState(); renderRoom(); });
@@ -682,7 +696,7 @@
     el = {
       view: $('#view-more'), home: $('#studioHome'), roomView: $('#studioRoomView'), draftsSection: $('#studioDraftsSection'), draftList: $('#studioDraftList'),
       roleList: $('#studioRoleList'), storyList: $('#studioStoryList'), newBtn: $('#studioNewBtn'), importBtn: $('#studioImportBtn'),
-      roomBack: $('#studioRoomBack'), roomTitle: $('#studioRoomTitle'), roomMeta: $('#studioRoomMeta'), roleNewStoryBtn: $('#studioRoleNewStoryBtn'),
+      roomBack: $('#studioRoomBack'), roomTitle: $('#studioRoomTitle'), roomMeta: $('#studioRoomMeta'), roleNewStoryBtn: $('#studioRoleNewStoryBtn'), storyMemoryBtn: $('#studioStoryMemoryBtn'),
       thread: $('#studioMessages'), form: $('#studioForm'), input: $('#studioInput'), send: $('#studioSendBtn'), pickFile: $('#studioPickFile'),
       fileInput: $('#studioFileInput'), fileChip: $('#studioFileChip'), fileName: $('#studioFileName'), fileRemove: $('#studioFileRemove'),
       status: $('#studioStatus'), clear: $('#studioClearChat'),

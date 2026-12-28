@@ -2164,17 +2164,16 @@
         commentBtn.addEventListener('click', () => openCharacterCommentBox(post, null));
         actions.append(edit, del, commentBtn); article.append(actions);
         if (post.comments.length) {
-          const comments = document.createElement('div'); comments.className = 'moment-comments character-moment-comments';
+          const comments = document.createElement('div'); comments.className = 'moment-comments';
           post.comments.forEach(cm => {
             const live = cm.charId ? charById(cm.charId) : null; const cname = cm.byMe ? (cm.name || '我') : ((live ? live.name : cm.name) || '角色');
             const row = document.createElement('div'); row.className = 'moment-comment' + (cm.replyToName ? ' is-reply' : '') + (cm.byMe ? ' is-me' : '');
-            const avEl = document.createElement('span'); avEl.className = 'moment-comment-avatar'; paintAvatar(avEl, cname, cm.byMe ? (cm.avatar || '') : (live ? live.avatar : cm.avatar), cm.byMe ? 'me' : (cm.charId || cname));
-            const main = document.createElement('div'); main.className = 'moment-comment-main';
-            const nameEl = document.createElement('div'); nameEl.className = 'moment-comment-name'; nameEl.textContent = cm.replyToName ? (cname + ' 回复 ' + cm.replyToName) : cname;
-            const textEl = document.createElement('p'); textEl.className = 'moment-comment-text'; textEl.textContent = cm.text;
-            main.append(nameEl, textEl);
-            if (!cm.byMe) { const rb = document.createElement('button'); rb.type = 'button'; rb.className = 'moment-reply-btn'; rb.textContent = '回复'; rb.addEventListener('click', () => openCharacterCommentBox(post, cm)); main.append(rb); }
-            row.append(avEl, main); comments.append(row);
+            const line = document.createElement('div'); line.className = 'moment-comment-line';
+            const nameEl = document.createElement('span'); nameEl.className = 'moment-comment-name'; nameEl.textContent = (cname + (cm.replyToName ? ' 回复 ' + cm.replyToName : '')) + '：';
+            const textEl = document.createElement('span'); textEl.className = 'moment-comment-text'; textEl.textContent = cm.text;
+            line.append(nameEl, textEl);
+            if (!cm.byMe) { const rb = document.createElement('button'); rb.type = 'button'; rb.className = 'moment-reply-btn'; rb.textContent = '回复'; rb.addEventListener('click', () => openCharacterCommentBox(post, cm)); line.append(rb); }
+            row.append(line); comments.append(row);
           });
           article.append(comments);
         }
