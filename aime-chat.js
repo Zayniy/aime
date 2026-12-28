@@ -1167,7 +1167,7 @@
         const convId = currentConv.id;
         const seq = ++aiRequestSeq;
         const replyRole = autoAiRole(); const groupRoles = currentConv.kind === 'group' ? currentConv.charIds.map(charById).filter(Boolean) : [];
-        aiBusy = true; aiPending = { charId: replyRole ? replyRole.id : '', name: groupRoles.length ? groupRoles.map(r => r.name).join('、') : (replyRole ? replyRole.name : 'AI') };
+        aiBusy = true; aiPending = { charId: replyRole ? replyRole.id : '', name: groupRoles.length ? '群成员' : (replyRole ? replyRole.name : 'AI') };
         renderMessages(); updateSendBtn();
         try {
           const messages = await buildAiMessages(currentConv.aiIncludeHistory !== false);
@@ -1182,6 +1182,24 @@
           const replyName = replyRole ? replyRole.name : 'AI';
           let streamedCount = 0;
           const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+          const groupStreamRows = [];
+          const syncGroupReplyBubbles = async list => {
+            if (!Array.isArray(list) || !list.length) return;
+            for (let i = 0; i < list.length; i++) {
+              const b = list[i], prev = groupStreamRows[i];
+              if (prev) {
+                if (prev.text !== b.text) {
+                  const saved = currentMessages.find(m => m.id === prev.id);
+                  if (saved) { saved.text = b.text; await dbPut('messages', saved); prev.text = b.text; renderMessages(); }
+                }
+                continue;
+              }
+              if (groupStreamRows.length) await wait(260);
+              const msg = { id: newId('msg'), conversationId: convId, sender: 'char', charId: b.charId, senderName: b.name, senderAvatar: b.avatar, type: 'text', text: b.text, replyTo: null, createdAt: Date.now() + i, via: 'ai' };
+              await appendMessage(msg);
+              groupStreamRows.push({ id: msg.id, text: b.text });
+            }
+          };
           const appendReplyBubble = async (text, index) => {
             await appendMessage({
               id: newId('msg'), conversationId: convId, sender: replyRole ? 'char' : 'ai', charId: replyRole ? replyRole.id : '',
@@ -1190,7 +1208,7 @@
             });
           };
           let raw;
-          if (currentConv.kind === 'dm' && typeof window.AIMEAI.requestReplyStream === 'function') {
+          if (typeof window.AIMEAI.requestReplyStream === 'function') {
             raw = await window.AIMEAI.requestReplyStream({
               messages: payload, scene: 'chat', profileId: lineProfileId || undefined, temperature: 0.88, maxTokens: 900,
               onText: async fullText => {
@@ -1198,6 +1216,7 @@
                 const live = String(fullText || '');
                 if (!/[\r\n]/.test(live)) return;
                 const completeRaw = /\r?\n\s*$/.test(live) ? live : live.replace(/\r?\n[^\r\n]*$/, '');
+                if (groupRoles.length) { await syncGroupReplyBubbles(groupReplyBubbles(completeRaw, groupRoles)); return; }
                 const complete = wechatBubbles(completeRaw, replyName);
                 let added = 0;
                 for (let i = streamedCount; i < complete.length; i++) {
@@ -1216,15 +1235,15 @@
           const groupBubbles = groupRoles.length ? groupReplyBubbles(text, groupRoles) : [];
           const bubbles = groupRoles.length ? groupBubbles : wechatBubbles(text, replyRole ? replyRole.name : '');
           if (!bubbles.length) throw new Error('empty-group-reply');
+          if (groupRoles.length) await syncGroupReplyBubbles(bubbles);
           const replyStart = groupRoles.length ? 0 : streamedCount;
           let addedLate = 0;
-          for (let i = replyStart; i < bubbles.length; i++) {
+          for (let i = replyStart; i < bubbles.length && !groupRoles.length; i++) {
             if (!groupRoles.length && addedLate > 0) await wait(260);
-            const b = groupRoles.length ? bubbles[i] : null;
             await appendMessage({
-              id: newId('msg'), conversationId: convId, sender: groupRoles.length ? 'char' : (replyRole ? 'char' : 'ai'), charId: b ? b.charId : (replyRole ? replyRole.id : ''),
-              senderName: b ? b.name : (replyRole ? replyRole.name : 'AI'), senderAvatar: b ? b.avatar : (replyRole ? replyRole.avatar : ''),
-              type: 'text', text: b ? b.text : bubbles[i], replyTo: null, createdAt: Date.now() + i, via: 'ai',
+              id: newId('msg'), conversationId: convId, sender: replyRole ? 'char' : 'ai', charId: replyRole ? replyRole.id : '',
+              senderName: replyRole ? replyRole.name : 'AI', senderAvatar: replyRole ? replyRole.avatar : '',
+              type: 'text', text: bubbles[i], replyTo: null, createdAt: Date.now() + i, via: 'ai',
             });
             addedLate++;
           }
