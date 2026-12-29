@@ -6,12 +6,12 @@
 <meta name="theme-color" content="#FDFBF8">
 <meta name="robots" content="noindex, nofollow">
 <title>AIME</title>
-<link rel="stylesheet" href="./aime.css?v=20261228i">
-<link rel="stylesheet" href="./aime-story.css?v=20261228i">
-<link rel="stylesheet" href="./aime-mood.css?v=20261228i">
-  <link rel="stylesheet" href="./aime-games.css?v=20261228i">
-<link rel="stylesheet" href="./aime-universe.css?v=20261228i">
-<link rel="stylesheet" href="./aime-studio.css?v=20261228i">
+<link rel="stylesheet" href="./aime.css?v=20261228j">
+<link rel="stylesheet" href="./aime-story.css?v=20261228j">
+<link rel="stylesheet" href="./aime-mood.css?v=20261228j">
+  <link rel="stylesheet" href="./aime-games.css?v=20261228j">
+<link rel="stylesheet" href="./aime-universe.css?v=20261228j">
+<link rel="stylesheet" href="./aime-studio.css?v=20261228j">
 </head>
 <body data-route="splash">
 <div id="app">
@@ -347,19 +347,19 @@
             </div>
 </details>
 <details class="ape-ai-help" id="apeAiRelayHelp">
-<summary>用第三方中转站（如启明星）？点这里看 Worker 中转发法</summary>
+<summary>用第三方中转站？点这里看怎么填</summary>
 <div class="ape-ai-help-body">
 <ol>
-<li>第三方中转站常不允许网页直接调用。先在 Cloudflare 免费部署 <code>relay-worker/worker.js</code>（步骤见项目里的 relay-worker 说明）。</li>
-<li>部署后打开 <code>https://你的Worker地址/health</code>，看到 <code>ok: true</code> 就好了。</li>
-<li>新建一条 AI 配置，把下面的中转地址填进「API 地址」，再填中转站给你的 Key 和模型名。</li>
+<li>先在中转站注册，创建一个 API Key，把它粘到「API Key」一栏。</li>
+<li>「API 地址」要填完整的 OpenAI 兼容地址，通常形如 <code>https://域名/v1/chat/completions</code>。不要填网站首页，也不要把带「你的-worker」的占位示例当真实地址。</li>
+<li>填好 Key 后点「从接口获取模型」；如果没有模型列表，也可以在中转站后台复制模型名手动填。</li>
 </ol>
 <div class="ape-ai-example">
-<span>API 地址（启明星示例）</span><code>https://你的-worker.workers.dev/api.aisj.ai/v1/chat/completions</code>
+<span>API 地址（一个可用示例）</span><code>https://api.qimingx.net/v1/chat/completions</code>
 <span>API Key</span><code>填中转站后台给你的 Key</code>
 <span>模型名</span><code>填中转站模型列表里的模型 ID</code>
 </div>
-<p class="ape-ai-help-fine">换其他中转站时，把它的域名加进 Worker 的 ALLOWED_HOSTS，再把地址里的 api.aisj.ai 换成那家域名。它需要兼容 OpenAI 的 chat/completions 格式。第三方中转不是官方 API，请自行确认模型、价格和隐私条款。</p>
+<p class="ape-ai-help-fine">有些中转站不允许浏览器直连，会读不到模型列表或无法测试；这种情况请换一家支持直连的站，或另用你自己部署的 Worker 中转。第三方中转不是官方 API，请自行确认模型、价格和隐私条款。</p>
 </div>
 </details>
 <div class="ape-card ape-ai-card">
@@ -2414,20 +2414,20 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <noscript><p class="noscript">这个页面需要启用 JavaScript 才能显示。</p></noscript>
-<script src="./aime-chat.js?v=20261228i" defer></script>
-<script src="./aime-mood.js?v=20261228i" defer></script>
-  <script src="./aime-games.js?v=20261228i" defer></script>
-<script src="./aime-universe.js?v=20261228i" defer></script>
-<script src="./aime-role.js?v=20261228i" defer></script>
-<script src="./aime-crop.js?v=20261228i" defer></script>
-<script src="./aime-appearance.js?v=20261228i" defer></script>
-  <script src="./aime-ai.js?v=20261228i" defer></script>
-  <script src="./aime-inbox.js?v=20261228i" defer></script>
-<script src="./aime-story.js?v=20261228i" defer></script>
-<script src="./aime-studio.js?v=20261228i" defer></script>
-<script src="./aime-invite.js?v=20261228i" defer></script>
-<script src="./aime-settings.js?v=20261228i" defer></script>
-<script src="./aime-page-bg.js?v=20261228i" defer></script>
-<script src="./aime.js?v=20261228i" defer></script>
+<script src="./aime-chat.js?v=20261228j" defer></script>
+<script src="./aime-mood.js?v=20261228j" defer></script>
+  <script src="./aime-games.js?v=20261228j" defer></script>
+<script src="./aime-universe.js?v=20261228j" defer></script>
+<script src="./aime-role.js?v=20261228j" defer></script>
+<script src="./aime-crop.js?v=20261228j" defer></script>
+<script src="./aime-appearance.js?v=20261228j" defer></script>
+  <script src="./aime-ai.js?v=20261228j" defer></script>
+  <script src="./aime-inbox.js?v=20261228j" defer></script>
+<script src="./aime-story.js?v=20261228j" defer></script>
+<script src="./aime-studio.js?v=20261228j" defer></script>
+<script src="./aime-invite.js?v=20261228j" defer></script>
+<script src="./aime-settings.js?v=20261228j" defer></script>
+<script src="./aime-page-bg.js?v=20261228j" defer></script>
+<script src="./aime.js?v=20261228j" defer></script>
 </body>
 </html>

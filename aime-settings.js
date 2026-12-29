@@ -866,7 +866,7 @@
         const cfg = readAiFields();
         if (!cfg.endpoint) { setAiStatus('先填 API 地址。', 'error'); showToast('先填 API 地址'); return; }
         if (!/^https?:\/\//i.test(cfg.endpoint)) { setAiStatus('API 地址要以 http:// 或 https:// 开头。', 'error'); return; }
-        aiFetchModels.disabled = true; aiFetchModels.textContent = '读取中…';
+        aiFetchModels.disabled = true; aiFetchModels.textContent = '读取中…（最多25秒）';
         setAiStatus('正在从接口读取模型列表…');
         try {
           const models = await window.AIMEAI.listModels(cfg);
@@ -882,6 +882,7 @@
           console.error(err);
           const message = window.AIMEAI.describeError(err);
           setAiStatus(message, 'error');
+          showToast('没读到模型：' + message);
         } finally {
           aiFetchModels.disabled = false; aiFetchModels.textContent = '从接口获取模型';
         }
