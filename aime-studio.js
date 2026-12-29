@@ -272,6 +272,7 @@
       roleIds.forEach(id => { const role = roleById(id); const a = document.createElement('a'); a.href = '#/role/' + encodeURIComponent(id); a.textContent = '查看角色 · ' + (role ? role.name : '已移除'); links.append(a); });
       if (room.kind === 'story') { const a = document.createElement('a'); a.href = '#/story/' + encodeURIComponent(room.targetId); a.textContent = '打开故事查看'; links.append(a); }
       if (links.children.length) card.append(links);
+      appendStudioRevisitHint(card);
     } else if (!m.dismissed && !m.rawFallback && !m.error) {
       const actions = document.createElement('div'); actions.className = 'studio-proposal-actions';
       const ok = document.createElement('button'); ok.type = 'button'; ok.className = 'studio-apply-btn'; ok.dataset.studioAction = 'apply'; ok.dataset.index = String(idx); ok.textContent = '确认修改';
@@ -302,6 +303,7 @@
       if (m.createdChatId) { const a = document.createElement('a'); a.href = '#/chat/' + encodeURIComponent(m.createdChatId); a.textContent = '打开聊天'; links.append(a); }
       if (m.createdStoryId) { const a = document.createElement('a'); a.href = '#/story/' + encodeURIComponent(m.createdStoryId); a.textContent = '查看故事'; links.append(a); }
       if (links.children.length) card.append(links);
+      appendStudioRevisitHint(card);
     } else {
       const actions = document.createElement('div'); actions.className = 'studio-proposal-actions';
       const ok = document.createElement('button'); ok.type = 'button'; ok.className = 'studio-apply-btn'; ok.dataset.studioAction = 'create'; ok.dataset.index = String(idx); ok.textContent = '创建并开始';
@@ -309,6 +311,10 @@
       actions.append(ok, no); card.append(actions);
     }
     return card;
+  }
+  function appendStudioRevisitHint(card) {
+    const p = document.createElement('p'); p.className = 'studio-revisit-hint';
+    p.textContent = '以后想改：在聊天或剧情设置的 ⋯ 里点「去设定工坊改」，或回到工坊首页选已有角色 / 故事。'; card.append(p);
   }
   function makeMeta(text) { const s = document.createElement('span'); s.textContent = text; return s; }
 
@@ -407,11 +413,11 @@
       '你只能提出建议，不能声称已经修改。系统会在用户确认后写入。',
       '只输出一个合法 JSON 对象，不要 Markdown 代码块，不要解释：',
       '{"reply":"给用户看的中文说明，1~3句","changes":[{"field":"允许的字段名","value":"新内容"}],"memories":[{"category":"' + [...MEMORY_CATS, ...safeMemory(story).customTags.map(t => 'custom:' + t)].join('|') + '","text":"要新增的固定记忆，可选","pinned":true}]}',
-      '规则：没有需要改的地方就返回空的 changes。不要把过去的事写成现在；角色原设定里的旧身份/旧地点如果与当前状态冲突，要分清楚 memory.current 和 memory.past。chat.aiSetting 只写表达格式，不写剧情事实。不要编造用户没说过的重要事实；不确定就问一句。',
+      '规则：没有需要改的地方就返回空的 changes。不要把过去的事写成现在；角色原设定里的旧身份/旧地点如果与当前状态冲突，要分清楚 memory.current 和 memory.past。chat.aiSetting 只写表达格式，不写剧情事实。线上聊天固定是纯微信文字消息：不能出现动作、神态、表情、心理、环境、场景描写，不能有括号、星号动作或旁白。chat.aiSetting 只能写口吻、长度、称呼、节奏、是否提问，绝不能要求“带动作/神态/描写/旁白”。用户说线上聊天仍带描述时，检查并清掉 chat.aiSetting 里的这类要求，把它改成只发纯文字聊天消息的设定。不要编造用户没说过的重要事实；不确定就问一句。',
       room.kind === 'role' ? '这个房间不能改故事或记忆；用户要改故事请让他回工坊首页进入对应的故事房间。' : '角色卡改动影响所有使用它的故事，除非用户明确要求，尽量少改姓名和原设定。',
       '允许修改的字段（field 必须逐字使用这些完整字段名）：',
       ...allowed.map(f => '- ' + f),
-      '字段含义：role.name=名字；role.identity=身份与关系；role.personality=性格与说话方式；role.original=原设定；role.age=年龄；role.englishName=英文名；story.title=故事标题；story.world=世界设定/玩法/背景；story.minChars/maxChars=每段建议字数（100~3000）；memory.about=关于你；memory.current=当前状态；memory.past=过去背景；memory.summary=前情摘要；chat.aiSetting=聊天补充设定（口吻、长度、称呼、是否问句）。',
+      '字段含义：role.name=名字；role.identity=身份与关系；role.personality=性格与说话方式；role.original=原设定；role.age=年龄；role.englishName=英文名；story.title=故事标题；story.world=世界设定/玩法/背景；story.minChars/maxChars=每段建议字数（100~3000）；memory.about=关于你；memory.current=当前状态；memory.past=过去背景；memory.summary=前情摘要；chat.aiSetting=聊天补充设定（只写口吻、长度、称呼、节奏、是否问句；不写动作、神态或场景描写）。',
       '当前资料（必须以此为准）：', JSON.stringify(context),
       contextTime(),
     ].join('\n');
@@ -456,8 +462,9 @@
       '如果用户想要用已有角色，把那些角色的 id 放进 existingRoleIds，不要为同一个人重复新建角色。用户在对话里说用哪个已有角色时，从下方的已有角色表里找 id。',
       '如果信息不够，可以只返回一句简短的问题，不要输出 create。不要一口气问很多问题。能合理补全的细节可以补，但不要把用户没说过的重要事实当成真的。',
       '只输出一个合法 JSON 对象，不要 Markdown 代码块，不要解释：',
-      '{"reply":"给用户看的中文说明，1~3句","create":{"title":"故事标题","world":"世界和玩法背景","existingRoleIds":[],"roles":[{"name":"角色名","identity":"身份和与用户的关系","personality":"性格和说话方式","original":"角色原设定","age":"","englishName":""}],"memory":{"about":"关于你：用户是谁、喜好、称呼","current":"现在有效的状态和关系阶段","past":"过去背景，不代表现在","summary":"前情摘要"},"memories":[{"category":"relation|event|promise|foreshadow|other","text":"要固定的初始记忆","pinned":true}],"chat":"dm|group|none","aiSetting":"聊天补充设定：口吻、长度、称呼、节奏","minChars":500,"maxChars":1200}}',
+      '{"reply":"给用户看的中文说明，1~3句","create":{"title":"故事标题","world":"世界和玩法背景","existingRoleIds":[],"roles":[{"name":"角色名","identity":"身份和与用户的关系","personality":"性格和说话方式","original":"角色原设定","age":"","englishName":""}],"memory":{"about":"关于你：用户是谁、喜好、称呼","current":"现在有效的状态和关系阶段","past":"过去背景，不代表现在","summary":"前情摘要"},"memories":[{"category":"relation|event|promise|foreshadow|other","text":"要固定的初始记忆","pinned":true}],"chat":"dm|group|none","aiSetting":"聊天补充设定：只写口吻、长度、称呼、节奏、是否提问；不写动作/神态/场景描写","minChars":500,"maxChars":1200}}',
       '规则：roles 至少有一个角色，除非 existingRoleIds 已经有角色。用已有角色填 existingRoleIds；新建角色才写在 roles。单角色用 dm，多角色通常用 group，用户只想要故事不要聊天才用 none。memory.about/current/past 要分清关于用户、现在、过去。不要把过去背景当成现在。一个角色也可以创建，不要为了凑人数多加角色。输出必须完整而精简：整份 JSON 控制在约 4500 个汉字以内；reply 不超过 100 字；每个角色 identity 不超过 100 字、personality 不超过 400 字、original 不超过 1500 字；world 不超过 900 字；memory 的 about/current/past/summary 各不超过 300 字；memories 最多 5 条、每条不超过 40 字；aiSetting 不超过 400 字。不要照抄文档全文，要提炼要点；宁可少写细节，也不要让 JSON 被截断。导入文档里若有很多内容，只保留最关键的人物、关系和世界规则，其余在创建后继续补。',
+      '线上聊天固定是纯微信文字消息，不能出现动作、神态、表情、心理、环境、场景描写，不能有括号、星号动作或旁白。create.aiSetting 只写口吻、长度、称呼、节奏、是否提问；默认写成自然简短的微信文字聊天，不能要求任何描写或旁白。用户若明确想在聊天里看到描写，不要写进 aiSetting，在 reply 里说明那属于线下剧情。',
       '已有角色（如需沿用，把 id 填进 existingRoleIds）：' + JSON.stringify(existing),
     ];
     if (room.seedRoleIds && room.seedRoleIds.length) lines.push('这个房间从已有角色开始，existingRoleIds 必须至少包含：' + JSON.stringify(room.seedRoleIds) + '。用户的补充想法是给这些角色开一段新故事。');
@@ -763,6 +770,14 @@
         async enter() {
           active = true; api.active = true; state.currentRoomId = ''; saveState();
           await loadData(); if (!active) return;
+          let pendingOpen = null;
+          try { pendingOpen = JSON.parse(sessionStorage.getItem('aime.studio.open') || 'null'); sessionStorage.removeItem('aime.studio.open'); } catch (_) {}
+          if (pendingOpen && pendingOpen.id) {
+            let target = null;
+            if (pendingOpen.kind === 'story' && storyById(pendingOpen.id)) target = ensureStoryRoom(pendingOpen.id);
+            else if (pendingOpen.kind === 'role' && roleById(pendingOpen.id)) target = ensureRoleRoom(pendingOpen.id);
+            if (target) { state.currentRoomId = target.id; saveState(); }
+          }
           render();
         },
         leave() { active = false; api.active = false; },

@@ -480,6 +480,7 @@
 .story-bg-preview { width: 62px; height: 44px; flex: none; border: 1px solid #e4d8c9; border-radius: 12px; background: linear-gradient(145deg, #fcf8ef, #f5f8f4 56%, #fbf4f5); background-size: cover; background-position: center; }
 .story-ai-open { margin-right: 0; padding: 8px 2px; border: 0; background: transparent; color: var(--accent-deep); font: inherit; font-size: 11.5px; cursor: pointer; }
 .story-ai-open[hidden] { display: none !important; }
+.story-studio-link { display: block; margin: 12px 0 0 auto; }
 #storyMemoryEditorMask { z-index: 134; }
 .story-check-line { display: flex; align-items: center; gap: 8px; margin-top: 12px; color: var(--ink-soft); font-size: 11.5px; line-height: 1.6; cursor: pointer; }
 .story-check-line input { width: 15px; height: 15px; margin: 0; accent-color: var(--accent); }

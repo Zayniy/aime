@@ -81,6 +81,7 @@
 .studio-proposal-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .studio-proposal-links a { padding: 5px 10px; border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--glass-base) 48%, transparent); color: var(--accent-deep); font-size: 11px; text-decoration: none; }
 .studio-proposal-links a:hover { background: var(--accent-wash-strong); }
+.studio-revisit-hint { margin: 8px 0 0; color: var(--ink-soft, #8a7f75); font-size: 10.5px; line-height: 1.65; }
 .studio-busy { align-self: flex-start; padding: 8px 12px; border-radius: 14px; background: color-mix(in srgb, var(--glass-base) 52%, transparent); color: var(--ink-faint); font-size: 11px; }
 .studio-busy::after { content: "…"; letter-spacing: .1em; }
 .studio-form { flex: none; padding: 10px clamp(12px, 2vw, 19px) 5px; border-top: 1px solid color-mix(in srgb, var(--ink) 8%, transparent); background: color-mix(in srgb, var(--glass-base) 32%, transparent); }

@@ -435,6 +435,7 @@
       const bgPreview = $('#storyBgPreview');
       const bgClear = $('#storyBgClear');
       const aiSeeOpen = $('#storyAiSeeOpen');
+      const studioOpen = $('#storyStudioOpen');
       const aiSeeMask = $('#storyAiSeeMask');
       const aiSeeBack = $('#storyAiSeeBack');
       const aiSeeCaption = $('#storyAiSeeCaption');
@@ -626,6 +627,7 @@
         editorTitle.textContent = existing ? '剧情设置' : '新开剧情';
         $('#storyEditorSubmit').textContent = existing ? '保存设置' : '开始故事';
         aiSeeOpen.hidden = !existing;
+        studioOpen.hidden = !existing;
         toChatBtn.hidden = !existing || !!existing.linkedChatId;
         toChatBtn.textContent = existing && storyRoleIds(existing).length > 1 ? '新建群聊并绑定' : '新建线上聊天并绑定';
         deleteBtn.hidden = !existing;
@@ -1436,6 +1438,11 @@
         catch (err) { console.error(err); showToast('没存下，再试一次'); }
       });
       aiSeeOpen.addEventListener('click', previewNextRequest);
+      studioOpen.addEventListener('click', () => {
+        const storyId = editingId || (currentStory && currentStory.id); if (!storyId) return;
+        try { sessionStorage.setItem('aime.studio.open', JSON.stringify({ kind: 'story', id: storyId })); } catch (_) {}
+        closeEditor(); navigate('more');
+      });
       aiSeeBack.addEventListener('click', closeStoryAiPreview);
       AiSeeMaskClick();
       function AiSeeMaskClick() { aiSeeMask.addEventListener('click', e => { if (e.target === aiSeeMask) closeStoryAiPreview(); }); }

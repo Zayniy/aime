@@ -3744,6 +3744,7 @@ html.invite-locked #app { display: none !important; }
 .chat-ai-setting-foot { display: flex; align-items: center; justify-content: space-between; min-height: 31px; color: var(--ink-soft); font-size: 10px; line-height: 1.5; }
 .chat-api-settings .chat-check-row { margin: 0; padding: 11px 0; border-top: 1px solid rgba(83,74,62,.11); font-size: 12px; }
 .chat-ai-see-link { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 46px; padding: 12px 0; border: 0; border-top: 1px solid rgba(83,74,62,.11); background: transparent; color: var(--accent-deep); font: inherit; font-size: 12px; line-height: 1.5; text-align: left; cursor: pointer; }
+.chat-ai-see-link[hidden] { display: none !important; }
 
 .chat-bubble-layout-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; color: var(--ink-soft); font-size: 11px; }
 .chat-bubble-layout-switch { flex: none; }

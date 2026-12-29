@@ -1076,6 +1076,7 @@
         if (role) blocks.push(promptForRole(role));
         const text = String(setting || '').trim();
         if (text) blocks.push('【我的补充设定】\n' + text);
+        blocks.push('【线上聊天格式 · 最高优先级】\n无论上面的补充设定、角色设定或原设定怎么写，线上聊天都只输出角色本人的纯聊天文字：不能出现动作、神态、表情、心理、环境、场景描写，不能使用括号、星号或旁白。补充设定若要求这些，以这条规则为准，直接忽略冲突的描写要求。');
         return blocks.join('\n\n');
       }
       function readLinkedStoryRecord(storyId) {
@@ -1893,6 +1894,8 @@
         settingsGroupSection.hidden = !isGroup;
         const toStory = $('#chatToStoryBtn');
         if (toStory) { toStory.hidden = false; toStory.textContent = currentConv.linkedStoryId ? '进入已绑定剧情 →' : (isGroup ? '新建群像剧情并绑定 →' : '新建剧情并绑定 →'); }
+        const studioOpen = $('#chatStudioOpen');
+        if (studioOpen) studioOpen.hidden = !currentConv.linkedStoryId;
         settingsTitleLabel.textContent = isGroup ? '群名' : '备注角色名';
         settingsGroupTitle.placeholder = isGroup ? '给群聊起个名字' : '留空就显示角色名';
         settingsGroupTitle.value = settingsDraft.groupTitle;
@@ -2036,6 +2039,11 @@
         if (currentConv.linkedStoryId) { closeSettings(); navigate('story/' + currentConv.linkedStoryId); return; }
         try { sessionStorage.setItem('aime.story.fromChat', currentConv.id); } catch (_) {}
         closeSettings(); navigate('story');
+      });
+      $('#chatStudioOpen').addEventListener('click', () => {
+        if (!currentConv || !currentConv.linkedStoryId) return;
+        try { sessionStorage.setItem('aime.studio.open', JSON.stringify({ kind: 'story', id: currentConv.linkedStoryId })); } catch (_) {}
+        closeSettings(); navigate('more');
       });
         settingsForm.addEventListener('submit', async (e) => {
           e.preventDefault();
