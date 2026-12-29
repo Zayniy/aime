@@ -9,7 +9,18 @@
   const STORE_KEY = 'aime.studio.v2';
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
-  const ROLE_PROPS = { name: ['名字', 30], identity: ['身份 / 关系', 400], personality: ['性格与说话方式', 2000], original: ['原设定', 6000], age: ['年龄', 40], englishName: ['英文名', 60] };
+  const ROLE_PROPS = { name: ['名字', 30], identity: ['身份 / 关系', 400], personality: ['性格与说话方式', 2000], original: ['原设定', 6000], age: ['年龄', 40], birthday: ['生日', 30], zodiac: ['星座', 20], height: ['身高', 20], metDate: ['相识日', 10], englishName: ['英文名', 60] };
+  function normalizeStudioMetDate(value) {
+    const s = String(value == null ? '' : value).trim();
+    let m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(s);
+    if (!m) m = /^(\d{4})年(\d{1,2})月(\d{1,2})日?$/.exec(s);
+    if (!m) return '';
+    const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
+    const dt = new Date(y, mo - 1, d);
+    if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return '';
+    const pad = n => String(n).padStart(2, '0');
+    return y + '-' + pad(mo) + '-' + pad(d);
+  }
   const STORY_PROPS = { title: ['故事标题', 60], world: ['世界设定 / 故事背景', 3000], minChars: ['每段最少字数', 0], maxChars: ['每段最多字数', 0] };
   const MEMORY_PROPS = { about: ['关于你', 1200], current: ['当前状态', 1600], past: ['过去背景', 2400], summary: ['前情摘要', 1200] };
   const MEMORY_CATS = ['relation', 'event', 'promise', 'foreshadow', 'other'];
@@ -336,7 +347,7 @@
   /* ───────────── 修改已有设定 ───────────── */
   function fieldInfo(field) {
     const s = String(field || '').trim();
-    let m = /^role\.([^.]+)\.(name|identity|personality|original|age|englishName)$/.exec(s);
+    let m = /^role\.([^.]+)\.(name|identity|personality|original|age|birthday|zodiac|height|metDate|englishName)$/.exec(s);
     if (m) return { kind: 'role', roleId: m[1], prop: m[2] };
     m = /^story\.(title|world|minChars|maxChars)$/.exec(s); if (m) return { kind: 'story', prop: m[1] };
     m = /^memory\.(about|current|past|summary)$/.exec(s); if (m) return { kind: 'memory', prop: m[1] };
@@ -370,6 +381,7 @@
   function cleanFieldValue(field, value, room) {
     const f = fieldInfo(field); if (!f || !fieldAllowedForRoom(field, room)) return null;
     if (f.kind === 'role') {
+      if (f.prop === 'metDate') return normalizeStudioMetDate(value);
       const s = String(value == null ? '' : value).trim().slice(0, ROLE_PROPS[f.prop][1]);
       if (f.prop === 'name' && (!s || data.roles.some(r => r.id !== f.roleId && r.name === s))) return null;
       return s;
@@ -387,7 +399,7 @@
     const recentChat = chat ? data.chatMessages.filter(m => m && m.conversationId === chat.id && typeof m.text === 'string' && m.text.trim()).slice(-6).map(m => (m.sender === 'me' ? '用户' : (m.senderName || '角色')) + '：' + m.text.trim().slice(0, 300)) : [];
     return {
       story: { id: story.id, title: story.title || '', world: story.world || '', minChars: story.minChars || 500, maxChars: story.maxChars || 1200 },
-      roles: rolesForStory(story).map(r => ({ id: r.id, name: r.name || '', englishName: r.englishName || '', age: r.age || '', identity: r.identity || '', personality: r.personality || '', original: String(r.original || '').slice(0, 6000) })),
+      roles: rolesForStory(story).map(r => ({ id: r.id, name: r.name || '', englishName: r.englishName || '', age: r.age || '', birthday: r.birthday || '', zodiac: r.zodiac || '', height: r.height || '', metDate: r.metDate || '', identity: r.identity || '', personality: r.personality || '', original: String(r.original || '').slice(0, 6000) })),
       memory: { summary: mem.summary, about: mem.about, current: mem.current, past: mem.past, items: mem.items.map(i => ({ category: i.category || 'other', text: i.text, pinned: !!i.pinned, source: i.source || 'ai' })), customTags: mem.customTags },
       chat: chat ? { id: chat.id, title: chat.title || '', kind: chat.kind || 'dm', aiSetting: chat.aiSetting || '', includeHistory: chat.aiIncludeHistory !== false, useRole: chat.aiUseRole !== false } : null,
       recentChat,
@@ -396,7 +408,7 @@
   function editSystemPrompt(room) {
     const story = room.kind === 'story' ? storyById(room.targetId) : null;
     const role = room.kind === 'role' ? roleById(room.targetId) : null;
-    const context = story ? storyContext(story) : { role: { id: role.id, name: role.name || '', identity: role.identity || '', personality: role.personality || '', original: role.original || '', age: role.age || '', englishName: role.englishName || '' } };
+    const context = story ? storyContext(story) : { role: { id: role.id, name: role.name || '', identity: role.identity || '', personality: role.personality || '', original: role.original || '', age: role.age || '', birthday: role.birthday || '', zodiac: role.zodiac || '', height: role.height || '', metDate: role.metDate || '', englishName: role.englishName || '' } };
     const hasChat = !!chatForStory(story);
     const allowed = [];
     if (room.kind === 'role') { Object.keys(ROLE_PROPS).forEach(prop => allowed.push('role.' + role.id + '.' + prop)); }
@@ -417,7 +429,8 @@
       room.kind === 'role' ? '这个房间不能改故事或记忆；用户要改故事请让他回工坊首页进入对应的故事房间。' : '角色卡改动影响所有使用它的故事，除非用户明确要求，尽量少改姓名和原设定。',
       '允许修改的字段（field 必须逐字使用这些完整字段名）：',
       ...allowed.map(f => '- ' + f),
-      '字段含义：role.name=名字；role.identity=身份与关系；role.personality=性格与说话方式；role.original=原设定；role.age=年龄；role.englishName=英文名；story.title=故事标题；story.world=世界设定/玩法/背景；story.minChars/maxChars=每段建议字数（100~3000）；memory.about=关于你；memory.current=当前状态；memory.past=过去背景；memory.summary=前情摘要；chat.aiSetting=聊天补充设定（只写口吻、长度、称呼、节奏、是否问句；不写动作、神态或场景描写）。',
+      '字段含义：role.name=名字；role.identity=身份与关系；role.personality=性格与说话方式；role.original=原设定；role.age=年龄；role.birthday=生日（如 10.12）；role.zodiac=星座；role.height=身高（如 183 cm）；role.metDate=相识日（YYYY-MM-DD）；role.englishName=英文名；story.title=故事标题；story.world=世界设定/玩法/背景；story.minChars/maxChars=每段建议字数（100~3000）；memory.about=关于你；memory.current=当前状态；memory.past=过去背景；memory.summary=前情摘要；chat.aiSetting=聊天补充设定（只写口吻、长度、称呼、节奏、是否问句；不写动作、神态或场景描写）。',
+      '角色的年龄、生日、星座、身高、英文名、相识日都有独立字段：资料里写到了就必须填到对应的 role.* 字段，不要只写进 identity 或 original。相识日必须写成 YYYY-MM-DD；不知道年份就留空，不要拿生日代替。用户说基本信息没填时，检查并补到正确字段。',
       '当前资料（必须以此为准）：', JSON.stringify(context),
       contextTime(),
     ].join('\n');
@@ -462,8 +475,8 @@
       '如果用户想要用已有角色，把那些角色的 id 放进 existingRoleIds，不要为同一个人重复新建角色。用户在对话里说用哪个已有角色时，从下方的已有角色表里找 id。',
       '如果信息不够，可以只返回一句简短的问题，不要输出 create。不要一口气问很多问题。能合理补全的细节可以补，但不要把用户没说过的重要事实当成真的。',
       '只输出一个合法 JSON 对象，不要 Markdown 代码块，不要解释：',
-      '{"reply":"给用户看的中文说明，1~3句","create":{"title":"故事标题","world":"世界和玩法背景","existingRoleIds":[],"roles":[{"name":"角色名","identity":"身份和与用户的关系","personality":"性格和说话方式","original":"角色原设定","age":"","englishName":""}],"memory":{"about":"关于你：用户是谁、喜好、称呼","current":"现在有效的状态和关系阶段","past":"过去背景，不代表现在","summary":"前情摘要"},"memories":[{"category":"relation|event|promise|foreshadow|other","text":"要固定的初始记忆","pinned":true}],"chat":"dm|group|none","aiSetting":"聊天补充设定：只写口吻、长度、称呼、节奏、是否提问；不写动作/神态/场景描写","minChars":500,"maxChars":1200}}',
-      '规则：roles 至少有一个角色，除非 existingRoleIds 已经有角色。用已有角色填 existingRoleIds；新建角色才写在 roles。单角色用 dm，多角色通常用 group，用户只想要故事不要聊天才用 none。memory.about/current/past 要分清关于用户、现在、过去。不要把过去背景当成现在。一个角色也可以创建，不要为了凑人数多加角色。输出必须完整而精简：整份 JSON 控制在约 4500 个汉字以内；reply 不超过 100 字；每个角色 identity 不超过 100 字、personality 不超过 400 字、original 不超过 1500 字；world 不超过 900 字；memory 的 about/current/past/summary 各不超过 300 字；memories 最多 5 条、每条不超过 40 字；aiSetting 不超过 400 字。不要照抄文档全文，要提炼要点；宁可少写细节，也不要让 JSON 被截断。导入文档里若有很多内容，只保留最关键的人物、关系和世界规则，其余在创建后继续补。',
+      '{"reply":"给用户看的中文说明，1~3句","create":{"title":"故事标题","world":"世界和玩法背景","existingRoleIds":[],"roles":[{"name":"角色名","identity":"身份和与用户的关系","personality":"性格和说话方式","original":"角色原设定","age":"","birthday":"","zodiac":"","height":"","metDate":"","englishName":""}],"memory":{"about":"关于你：用户是谁、喜好、称呼","current":"现在有效的状态和关系阶段","past":"过去背景，不代表现在","summary":"前情摘要"},"memories":[{"category":"relation|event|promise|foreshadow|other","text":"要固定的初始记忆","pinned":true}],"chat":"dm|group|none","aiSetting":"聊天补充设定：只写口吻、长度、称呼、节奏、是否提问；不写动作/神态/场景描写","minChars":500,"maxChars":1200}}',
+      '规则：roles 至少有一个角色，除非 existingRoleIds 已经有角色。用已有角色填 existingRoleIds；新建角色才写在 roles。单角色用 dm，多角色通常用 group，用户只想要故事不要聊天才用 none。memory.about/current/past 要分清关于用户、现在、过去。不要把过去背景当成现在。一个角色也可以创建，不要为了凑人数多加角色。从资料里识别到的年龄、生日、星座、身高、英文名、相识日必须分别写进对应字段（生日如 10.12，身高如 183 cm，相识日如 2024-03-12），不要只塞进 identity、personality 或 original；资料没写就留空，不要编造。相识日只有明确写了年月日才填，不知道年份就留空，不要拿生日代替相识日。输出必须完整而精简：整份 JSON 控制在约 4500 个汉字以内；reply 不超过 100 字；每个角色 identity 不超过 100 字、personality 不超过 400 字、original 不超过 1500 字；world 不超过 900 字；memory 的 about/current/past/summary 各不超过 300 字；memories 最多 5 条、每条不超过 40 字；aiSetting 不超过 400 字。不要照抄文档全文，要提炼要点；宁可少写细节，也不要让 JSON 被截断。导入文档里若有很多内容，只保留最关键的人物、关系和世界规则，其余在创建后继续补。',
       '线上聊天固定是纯微信文字消息，不能出现动作、神态、表情、心理、环境、场景描写，不能有括号、星号动作或旁白。create.aiSetting 只写口吻、长度、称呼、节奏、是否提问；默认写成自然简短的微信文字聊天，不能要求任何描写或旁白。用户若明确想在聊天里看到描写，不要写进 aiSetting，在 reply 里说明那属于线下剧情。',
       '已有角色（如需沿用，把 id 填进 existingRoleIds）：' + JSON.stringify(existing),
     ];
@@ -479,7 +492,7 @@
   }
   function blankRoleFromPlan(r) {
     const name = trim(r && r.name, 30); if (!name) return null;
-    const role = { id: newId('char'), name, avatar: '', createdAt: Date.now(), identity: trim(r.identity, 400), personality: trim(r.personality, 2000), age: trim(r.age, 40), original: trim(r.original, 6000), ifLines: [], stories: [] };
+    const role = { id: newId('char'), name, avatar: '', createdAt: Date.now(), identity: trim(r.identity, 400), personality: trim(r.personality, 2000), age: trim(r.age, 40), birthday: trim(r.birthday, 30), zodiac: trim(r.zodiac, 20), height: trim(r.height, 20), metDate: normalizeStudioMetDate(r.metDate), original: trim(r.original, 6000), ifLines: [], stories: [] };
     const en = trim(r.englishName, 60); if (en) role.englishName = en; return role;
   }
   function parseNewPlan(raw, room) {
