@@ -1,19 +1,32 @@
-/* AIME · 彩蛋：冬日初雪（真实头像框 / 聊天雪云气泡 / 07 镜面碎钻飘雪） */
+/* AIME · 装饰：冬日初雪（头像框 / 聊天气泡 / 飘雪） */
 (() => {
   'use strict';
 
   const KEY = 'aime.eggs.winter.v1';
-  const DEFAULTS = { snow: false, frame: false, bubble: false };
   const root = document.documentElement;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const FRAME_SLOTS = [
+    { key: 'homeCenter', label: '主界面 · 中间球', selector: '#homeCenterBall' },
+    { key: 'homeAround', label: '主界面 · 周围球', selector: '#homeStage .small-node > .ball' },
+    { key: 'spaceCenter', label: '我的空间 · 中间球', selector: '#spaceCenterBall' },
+    { key: 'spaceAround', label: '我的空间 · 周围球', selector: '#spaceStage .orbit-node > .ball' },
+    { key: 'planet', label: '小星球 · 球', selector: '#uvBalls .uv-ball' },
+    { key: 'togetherMe', label: '同频 · 我的球', selector: '#uvMeAvatar' },
+    { key: 'togetherBuddy', label: '同频 · 同伴的球', selector: '#uvBuddyAvatar' },
+    { key: 'chatMe', label: '聊天 · 我的头像', selector: '#view-chat .chat-msg.me .chat-msg-avatar, #chatMeAvatar' },
+    { key: 'chatOther', label: '聊天 · 对方头像', selector: '#view-chat .chat-msg.char .chat-msg-avatar, #chatRoomAvatar' },
+    { key: 'moments', label: '朋友圈 · 我的头像', selector: '#momentsAvatar' }
+  ];
+  const FRAME_SLOT_KEYS = FRAME_SLOTS.map(s => s.key);
 
   function readState() {
     try {
       const raw = JSON.parse(localStorage.getItem(KEY) || 'null') || {};
-      return { snow: raw.snow === true, frame: raw.frame === true, bubble: raw.bubble === true };
-    } catch (_) { return { ...DEFAULTS }; }
+      const slots = Array.isArray(raw.frameSlots) ? FRAME_SLOT_KEYS.filter(k => raw.frameSlots.includes(k)) : FRAME_SLOT_KEYS.slice();
+      return { snow: raw.snow === true, frame: raw.frame === true, bubble: raw.bubble === true, frameSlots: slots };
+    } catch (_) { return { snow: false, frame: false, bubble: false, frameSlots: FRAME_SLOT_KEYS.slice() }; }
   }
   let state = readState();
   function saveState() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (_) {} }
@@ -108,14 +121,26 @@
 
   /* ───────────────────────── More switch (design studio | eggs) ───────────────────────── */
   const MORE_ART = { studio: './assets/more-studio.svg', eggs: './assets/more-eggs.webp' };
+  const MORE_LABELS = { studio: '设计工坊', eggs: '装饰' };
+  const ICON_KEY = 'aime.more.icons.v1';
+  function readMoreIcons() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(ICON_KEY) || 'null') || {};
+      const ok = v => typeof v === 'string' && v.startsWith('data:image/') ? v : '';
+      return { studio: ok(raw.studio), eggs: ok(raw.eggs) };
+    } catch (_) { return { studio: '', eggs: '' }; }
+  }
+  let moreIcons = readMoreIcons();
+  function saveMoreIcons() { try { localStorage.setItem(ICON_KEY, JSON.stringify(moreIcons)); } catch (_) {} }
+  const moreIconSrc = key => moreIcons[key] || MORE_ART[key];
   function moreSwitchMarkup() {
     return `<button class="more-tile" type="button" data-more-link="studio" aria-label="设计工坊">
-      <span class="more-tile-cover"><img src="${MORE_ART.studio}" alt="" aria-hidden="true"></span>
-      <span class="more-tile-copy"><strong>设计工坊</strong><span>改设定 · 改世界与记忆</span></span>
+      <span class="more-tile-cover"><img src="${moreIconSrc('studio')}" alt="" aria-hidden="true"></span>
+      <span class="more-tile-copy"><strong>${MORE_LABELS.studio}</strong></span>
     </button>
-    <button class="more-tile" type="button" data-more-link="eggs" aria-label="彩蛋">
-      <span class="more-tile-cover"><img src="${MORE_ART.eggs}" alt="" aria-hidden="true"></span>
-      <span class="more-tile-copy"><strong>彩蛋</strong><span>收一点冬天</span></span>
+    <button class="more-tile" type="button" data-more-link="eggs" aria-label="装饰">
+      <span class="more-tile-cover"><img src="${moreIconSrc('eggs')}" alt="" aria-hidden="true"></span>
+      <span class="more-tile-copy"><strong>${MORE_LABELS.eggs}</strong></span>
     </button>`;
   }
   $$('.more-switch').forEach(el => {
@@ -129,31 +154,108 @@
   function syncMoreTiles() {
     $$('.more-tile').forEach(b => b.removeAttribute('aria-current'));
   }
+  function applyMoreIcons() {
+    $$('.more-tile').forEach(btn => {
+      const img = btn.querySelector('.more-tile-cover img');
+      if (img) img.src = moreIconSrc(btn.dataset.moreLink);
+    });
+    const mask = $('#moreIconsMask');
+    if (!mask) return;
+    ['studio', 'eggs'].forEach(key => {
+      const pv = mask.querySelector(`[data-icon-preview="${key}"]`); if (pv) pv.src = moreIconSrc(key);
+      const reset = mask.querySelector(`[data-icon-reset="${key}"]`); if (reset) reset.disabled = !moreIcons[key];
+    });
+  }
+  function compressMoreIcon(file) {
+    return new Promise((resolve, reject) => {
+      if (!file || !file.type || !file.type.startsWith('image/')) { reject(new Error('not-image')); return; }
+      if (file.size > 25 * 1024 * 1024) { reject(new Error('too-big')); return; }
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('read'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('decode'));
+        img.onload = () => {
+          try {
+            const side = Math.min(img.naturalWidth, img.naturalHeight);
+            if (!side) { reject(new Error('empty')); return; }
+            const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 512;
+            const ctx = canvas.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 512, 512);
+            ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, 512, 512);
+            resolve(canvas.toDataURL('image/jpeg', .88));
+          } catch (e) { reject(e); }
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+  function initMoreIconsUI() {
+    if ($('#moreIconsMask')) return;
+    const cards = ['studio', 'eggs'].map(key => `<div class="more-icon-card">
+      <span class="more-icon-preview"><img data-icon-preview="${key}" alt=""></span>
+      <strong>${MORE_LABELS[key]}</strong>
+      <div class="more-icon-actions">
+        <label class="game-btn-ghost more-icon-upload">换图标<input type="file" accept="image/*" data-icon-file="${key}" hidden></label>
+        <button class="game-btn-ghost" type="button" data-icon-reset="${key}">默认</button>
+      </div>
+    </div>`).join('');
+    const mask = document.createElement('section');
+    mask.className = 'game-sheet-mask more-icons-mask'; mask.id = 'moreIconsMask'; mask.setAttribute('aria-hidden', 'true');
+    mask.innerHTML = `<section class="game-sheet more-icons-sheet" role="dialog" aria-modal="true" aria-labelledby="moreIconsTitle">
+      <div class="game-sheet-head"><h2 id="moreIconsTitle">换图标</h2><button class="game-sheet-close" id="moreIconsClose" type="button" aria-label="收起换图标">×</button></div>
+      <div class="more-icons-grid">${cards}</div>
+      <div class="game-form-actions"><span class="game-form-spacer"></span><button class="game-btn-primary" id="moreIconsDone" type="button">完成</button></div>
+    </section>`;
+    document.body.appendChild(mask);
+    const open = $('#moreIconsOpen'), close = () => { mask.classList.remove('show'); mask.setAttribute('aria-hidden', 'true'); };
+    if (open) open.addEventListener('click', () => { applyMoreIcons(); mask.classList.add('show'); mask.setAttribute('aria-hidden', 'false'); });
+    mask.querySelector('#moreIconsClose').addEventListener('click', close);
+    mask.querySelector('#moreIconsDone').addEventListener('click', close);
+    mask.addEventListener('click', e => { if (e.target === mask) close(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && mask.classList.contains('show')) close(); });
+    mask.addEventListener('click', e => {
+      const b = e.target.closest('[data-icon-reset]'); if (!b) return;
+      moreIcons[b.dataset.iconReset] = ''; saveMoreIcons(); applyMoreIcons();
+    });
+    mask.addEventListener('change', async e => {
+      const inp = e.target.closest('[data-icon-file]'); if (!inp) return;
+      const file = inp.files && inp.files[0]; inp.value = '';
+      if (!file) return;
+      try { moreIcons[inp.dataset.iconFile] = await compressMoreIcon(file); saveMoreIcons(); applyMoreIcons(); }
+      catch (_) { window.alert('这张图片读不出来，换一张试试'); }
+    });
+    applyMoreIcons();
+  }
 
   /* ───────────────────────── Eggs page UI ───────────────────────── */
   const EGG_OPTIONS = [
-    { key: 'snow', title: '飘雪', subtitle: '07 镜面碎钻', desc: '只在首页和我的空间飘，叠在你自己的背景上，不替换背景。', icon: 'egg-icon-snow' },
-    { key: 'frame', title: '头像框', subtitle: '雪云垂珠', desc: '戴在“我的空间 / 朋友圈”里你的头像上。', icon: 'egg-icon-frame' },
-    { key: 'bubble', title: '聊天气泡', subtitle: '雪云气泡', desc: '你和角色在聊天里都用同一款；剧情正文不使用。', icon: 'egg-icon-bubble' }
+    { key: 'snow', title: '飘雪', icon: 'egg-icon-snow' },
+    { key: 'frame', title: '头像框', icon: 'egg-icon-frame' },
+    { key: 'bubble', title: '聊天气泡', icon: 'egg-icon-bubble' }
   ];
   function renderEggUI() {
     const box = $('#eggWinterOptions');
     if (box) box.innerHTML = EGG_OPTIONS.map(o => `<div class="egg-option" data-egg-option="${o.key}">
       <span class="egg-option-icon ${o.icon}" aria-hidden="true"></span>
-      <span class="egg-option-copy"><strong>${o.title}<em>${o.subtitle}</em></strong><span>${o.desc}</span></span>
+      <span class="egg-option-copy"><strong>${o.title}</strong></span>
+      ${o.key === 'frame' ? '<button class="egg-slot-open" id="eggSlotOpen" type="button">位置</button>' : ''}
       <button class="egg-switch" type="button" role="switch" aria-checked="false" aria-label="${o.title}"><span></span></button>
     </div>`).join('');
     if (box) box.addEventListener('click', e => {
       const btn = e.target.closest('.egg-switch'); if (!btn) return;
       const row = btn.closest('[data-egg-option]'); if (!row) return;
-      state[row.dataset.eggOption] = !state[row.dataset.eggOption]; saveState(); applyState();
+      state[row.dataset.eggOption] = !state[row.dataset.eggOption];
+      if (row.dataset.eggOption === 'frame' && state.frame && !state.frameSlots.length) state.frameSlots = FRAME_SLOT_KEYS.slice();
+      saveState(); applyState();
     });
+    const slotOpen = $('#eggSlotOpen');
+    if (slotOpen) slotOpen.addEventListener('click', openSlots);
     const preview = $('#eggsPreview');
     if (preview) {
       preview.innerHTML = `<div class="eggs-preview-glow" aria-hidden="true"></div>
         <div class="eggs-preview-avatar egg-frame-host" id="eggPreviewAvatar"><span>你</span>${frameOverlay('preview')}</div>
-        <div class="eggs-preview-bubble"><span>今天也下雪了。</span></div>
-        <span class="eggs-preview-note">雪云垂珠 · 雪云气泡 · 07 镜面碎钻</span>`;
+        <div class="eggs-preview-bubble"><span>今天也下雪了。</span></div>`;
     }
   }
   function syncEggUI() {
@@ -167,8 +269,19 @@
     const allOn = $('#eggWinterAll'), allOff = $('#eggWinterClear');
     if (allOn) allOn.disabled = count === 3; if (allOff) allOff.disabled = count === 0;
   }
-  function allOn() { state = { snow: true, frame: true, bubble: true }; saveState(); applyState(); }
-  function allOff() { state = { snow: false, frame: false, bubble: false }; saveState(); applyState(); }
+  function allOn() {
+    state.snow = true; state.frame = true; state.bubble = true;
+    if (!state.frameSlots.length) state.frameSlots = FRAME_SLOT_KEYS.slice();
+    saveState(); applyState();
+  }
+  function allOff() { state.snow = false; state.frame = false; state.bubble = false; saveState(); applyState(); }
+  function syncEggView() {
+    const detail = (document.body.dataset.route || '') === 'eggs/winter';
+    const cabinet = $('#eggsCabinet'), panel = $('#eggWinterDetail'), back = $('#eggsBack');
+    if (cabinet) cabinet.hidden = detail;
+    if (panel) panel.hidden = !detail;
+    if (back) { back.href = detail ? '#/eggs' : '#/more'; back.textContent = detail ? '← 装饰' : '← 更多'; }
+  }
 
   /* ───────────────────────── real snow overlay (home + my space) ───────────────────────── */
   const snowCanvas = document.createElement('canvas');
@@ -199,16 +312,14 @@
   function drawFlake(p) {
     sctx.save(); sctx.globalAlpha = p.alpha * (.76 + .2 * Math.sin(p.phase * 1.35));
     if (p.kind === 'star') {
-      sctx.fillStyle = '#dff3ff'; sctx.shadowColor = 'rgba(66,119,157,.88)'; sctx.shadowBlur = 5;
+      sctx.fillStyle = '#ffffff'; sctx.shadowColor = 'rgba(80,76,70,.48)'; sctx.shadowBlur = 5;
       const R = p.r * 1.9, r = p.r * .36;
       sctx.beginPath();
       for (let i = 0; i < 8; i++) { const a = p.rot + i * Math.PI / 4, rad = i % 2 ? r : R; const x = p.x + Math.sin(a) * rad, y = p.y - Math.cos(a) * rad; if (i) sctx.lineTo(x, y); else sctx.moveTo(x, y); }
       sctx.closePath(); sctx.fill();
     } else {
-      // 亮白雪芯 + 冰蓝边缘：在 AIME 白底上清晰可见，又不像泡泡。
-      const g = sctx.createRadialGradient(p.x - p.r * .32, p.y - p.r * .32, p.r * .08, p.x, p.y, p.r);
-      g.addColorStop(0, '#ffffff'); g.addColorStop(.58, '#eefaff'); g.addColorStop(1, '#afd6ef');
-      sctx.fillStyle = g; sctx.shadowColor = 'rgba(74,124,160,.62)'; sctx.shadowBlur = 3;
+      // 纯白雪，不再有蓝色；只用很淡的中性灰影托一下白底。
+      sctx.fillStyle = '#ffffff'; sctx.shadowColor = 'rgba(80,76,70,.45)'; sctx.shadowBlur = p.r > 3.8 ? 7 : 4;
       sctx.beginPath(); sctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); sctx.fill();
     }
     sctx.restore();
@@ -235,20 +346,22 @@
   window.addEventListener('resize', () => { if (snowAllowed()) { resizeSnow(); seedSnow(true); } });
 
   /* ───────────────────────── avatar frame + bubble decor ───────────────────────── */
-  const FRAME_TARGETS = '#momentsAvatar, #uvMeAvatar';
   let frameSuffixCounter = 0;
   function ensureFrames() {
-    const targets = $$(FRAME_TARGETS);
-    if (!state.frame) {
-      targets.forEach(el => { el.classList.remove('egg-frame-host'); $$(':scope > .egg-frame-svg', el).forEach(s => s.remove()); });
-      return;
-    }
-    targets.forEach(el => {
-      el.classList.add('egg-frame-host');
-      if (!$(':scope > .egg-frame-svg', el)) {
-        const svg = toElement(frameOverlay('t' + (++frameSuffixCounter)));
-        if (svg) el.appendChild(svg);
-      }
+    FRAME_SLOTS.forEach(slot => {
+      const on = state.frame && state.frameSlots.includes(slot.key);
+      $$(slot.selector).forEach(el => {
+        if (!on) {
+          el.classList.remove('egg-frame-host');
+          $$(':scope > .egg-frame-svg', el).forEach(svg => svg.remove());
+          return;
+        }
+        el.classList.add('egg-frame-host');
+        if (!$(':scope > .egg-frame-svg', el)) {
+          const svg = toElement(frameOverlay('t' + (++frameSuffixCounter)));
+          if (svg) el.appendChild(svg);
+        }
+      });
     });
   }
   let frameQueued = false;
@@ -256,6 +369,47 @@
     if (!state.frame || frameQueued) return;
     frameQueued = true; requestAnimationFrame(() => { frameQueued = false; ensureFrames(); });
   }).observe(document.body, { childList: true, subtree: true });
+
+  function initEggSlotsUI() {
+    if ($('#eggSlotsMask')) return;
+    const rows = FRAME_SLOTS.map(slot => `<label class="egg-slot-row"><input type="checkbox" data-egg-slot="${slot.key}"><span>${slot.label}</span></label>`).join('');
+    const mask = document.createElement('section');
+    mask.className = 'game-sheet-mask egg-slots-mask'; mask.id = 'eggSlotsMask'; mask.setAttribute('aria-hidden', 'true');
+    mask.innerHTML = `<section class="game-sheet egg-slots-sheet" role="dialog" aria-modal="true" aria-labelledby="eggSlotsTitle">
+      <div class="game-sheet-head"><h2 id="eggSlotsTitle">头像框位置</h2><button class="game-sheet-close" id="eggSlotsClose" type="button" aria-label="收起位置">×</button></div>
+      <div class="egg-slots-list">${rows}</div>
+      <div class="egg-slots-actions">
+        <button class="game-btn-ghost" id="eggSlotsAll" type="button">全选</button>
+        <button class="game-btn-ghost" id="eggSlotsNone" type="button">清空</button>
+        <span class="game-form-spacer"></span>
+        <button class="game-btn-primary" id="eggSlotsDone" type="button">完成</button>
+      </div>
+    </section>`;
+    document.body.appendChild(mask);
+    const close = () => { mask.classList.remove('show'); mask.setAttribute('aria-hidden', 'true'); };
+    const applySlots = () => {
+      const chosen = $$('[data-egg-slot]', mask).filter(cb => cb.checked).map(cb => cb.dataset.eggSlot);
+      state.frameSlots = FRAME_SLOT_KEYS.filter(k => chosen.includes(k));
+      if (!state.frameSlots.length) state.frame = false;
+      saveState(); applyState();
+    };
+    mask.addEventListener('change', e => { if (e.target.matches('[data-egg-slot]')) applySlots(); });
+    mask.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.id === 'eggSlotsAll' || b.id === 'eggSlotsNone') {
+        $$('[data-egg-slot]', mask).forEach(cb => { cb.checked = b.id === 'eggSlotsAll'; });
+        applySlots();
+      } else if (b.id === 'eggSlotsClose' || b.id === 'eggSlotsDone') close();
+    });
+    mask.addEventListener('click', e => { if (e.target === mask) close(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && mask.classList.contains('show')) close(); });
+  }
+  function openSlots() {
+    initEggSlotsUI();
+    const mask = $('#eggSlotsMask'); if (!mask) return;
+    $$('[data-egg-slot]', mask).forEach(cb => { cb.checked = state.frameSlots.includes(cb.dataset.eggSlot); });
+    mask.classList.add('show'); mask.setAttribute('aria-hidden', 'false');
+  }
 
   const charmSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="56" height="72" viewBox="0 0 56 72"><g fill="#fff"><circle cx="28" cy="4" r="2.6"/><circle cx="28" cy="11" r="2.2"/><circle cx="28" cy="18" r="2"/><circle cx="28" cy="25" r="1.9"/><path d="M28 37 C25 31 15 32 15 41 C15 47 22 52 28 58 C34 52 41 47 41 41 C41 32 31 31 28 37 Z"/></g></svg>`;
   root.style.setProperty('--egg-charm-image', `url("data:image/svg+xml,${encodeURIComponent(charmSvg)}")`);
@@ -266,7 +420,7 @@
     root.dataset.eggBubble = state.bubble ? 'on' : 'off';
     ensureFrames(); syncEggUI(); syncMoreTiles(); syncSnow();
   }
-  function syncRoute() { syncMoreTiles(); syncSnow(); }
+  function syncRoute() { syncMoreTiles(); syncEggView(); syncSnow(); }
   new MutationObserver(syncRoute).observe(document.body, { attributes: true, attributeFilter: ['data-route'] });
 
   const allOnBtn = $('#eggWinterAll'), allOffBtn = $('#eggWinterClear');
@@ -279,6 +433,11 @@
     getState() { return { ...state }; }
   };
 
+  const winterCard = $('#eggWinterCard');
+  if (winterCard) winterCard.addEventListener('click', () => { location.hash = '#/eggs/winter'; });
+
+  initMoreIconsUI();
   renderEggUI();
   applyState();
+  syncEggView();
 })();

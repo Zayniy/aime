@@ -40,7 +40,7 @@
     more: { title: '更多', parent: 'home', parentLabel: '主界面' },
   };
 
-  const SIMPLE_ROUTES = new Set(['home', 'space', 'settings', 'letter', 'mood', 'moments', 'chat', 'story', 'universe', 'role', 'zayniy', 'zayniy/settings', 'game', 'eggs', 'studio']);
+  const SIMPLE_ROUTES = new Set(['home', 'space', 'settings', 'letter', 'mood', 'moments', 'chat', 'story', 'universe', 'role', 'zayniy', 'zayniy/settings', 'game', 'eggs', 'eggs/winter', 'studio']);
   const GAME_ROUTE_RE = /^game\/(?:pinch|merge)$/;
   const DETAIL_RE = /^zayniy\/settings\/([a-z]+)$/;
   const CHAT_ROOM_RE = /^chat\/[A-Za-z0-9_-]+$/;
@@ -94,6 +94,7 @@
     if (route === 'more') return 'view-more';
     if (route === 'studio') return 'view-studio';
     if (route === 'eggs') return 'view-eggs';
+    if (route === 'eggs/winter') return 'view-eggs';
     if (SKELETON[route]) return 'view-skeleton';
     return null;
   }
@@ -279,10 +280,10 @@
       if (!studioAPI) studioAPI = window.AIMEStudio.create({ navigate, showToast, goBack });
       studioAPI.enter();
       document.title = 'AIME · 设定工坊';
-    } else if (route === 'eggs') {
+    } else if (route === 'eggs' || route === 'eggs/winter') {
       $('#view-eggs').classList.add('is-active');
       if (window.AIMEEggs) window.AIMEEggs.enter();
-      document.title = 'AIME · 彩蛋';
+      document.title = route === 'eggs/winter' ? 'AIME · 冬日初雪' : 'AIME · 装饰';
     } else if (DETAIL_RE.test(route)) {
       const key = route.match(DETAIL_RE)[1];
       detailRole = ROLE_DATA.find(role => role.key === key);

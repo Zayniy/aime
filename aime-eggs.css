@@ -1,6 +1,6 @@
-/* AIME · 彩蛋：冬日初雪 */
+/* AIME · 装饰：冬日初雪 */
 
-/* ── 更多：只有两张入口卡的独立入口页（设计工坊 | 彩蛋） ── */
+/* ── 更多：只有两张入口卡的独立入口页（设计工坊 | 装饰） ── */
 .more-view { isolation: isolate; overflow: hidden; background: var(--bg); }
 .more-view::before {
   content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
@@ -11,6 +11,10 @@
 }
 .more-page { width: min(1000px, 100%); height: 100dvh; box-sizing: border-box; margin: 0 auto; padding: 22px clamp(14px, 3.1vw, 38px) 28px; overflow-y: auto; scrollbar-width: thin; }
 .more-wrap { padding: 0 2px; }
+.more-topline { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 25px; }
+.more-topline .studio-back { margin: 0; }
+.more-icon-open { min-height: 34px; padding: 0 15px; border: 1px solid rgba(255,255,255,.88); border-radius: 999px; background: rgba(255,255,255,.48); color: var(--ink-soft); font: inherit; font-size: 12.5px; letter-spacing: .07em; cursor: pointer; backdrop-filter: blur(22px) saturate(125%); -webkit-backdrop-filter: blur(22px) saturate(125%); box-shadow: 0 6px 16px rgba(124,110,103,.06), inset 0 1px 0 rgba(255,255,255,.8); }
+.more-icon-open:active { transform: scale(.95); }
 .more-kicker { margin-bottom: 8px; color: var(--accent-deep); font-size: 10px; letter-spacing: .24em; }
 .more-title { margin: 0 0 7px; color: var(--ink); font-family: var(--font-serif); font-size: clamp(38px, 5vw, 52px); font-weight: 500; letter-spacing: .06em; line-height: 1.25; }
 .more-lead { margin: 0; color: var(--ink-soft); font-size: 13px; line-height: 1.75; }
@@ -34,8 +38,18 @@
 .more-tile-copy strong { font-family: var(--font-serif); font-size: clamp(22px, 2.4vw, 28px); font-weight: 500; letter-spacing: .1em; line-height: 1.25; }
 .more-tile-copy span { color: var(--ink-soft); font-size: 11.5px; letter-spacing: .04em; }
 
+/* 更多图标选择 */
+.more-icons-sheet { width: min(100%, 520px); }
+.more-icons-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 15px 0 4px; overflow-y: auto; }
+.more-icon-card { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 14px 12px 12px; border: 1px solid rgba(255,255,255,.86); border-radius: 20px; background: rgba(255,255,255,.4); }
+.more-icon-preview { display: block; width: 104px; height: 104px; overflow: hidden; border-radius: 23px; background: #f1ede6; box-shadow: 0 8px 18px rgba(133,114,111,.1), inset 0 0 0 1px rgba(255,255,255,.45); }
+.more-icon-preview img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.more-icon-card strong { color: var(--ink); font-size: 15px; font-weight: 500; letter-spacing: .04em; }
+.more-icon-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+
 /* ── Eggs page ── */
 .eggs-view { isolation: isolate; overflow: hidden; background: var(--bg); }
+.eggs-view [hidden] { display: none !important; }
 .eggs-view::before {
   content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background:
@@ -50,6 +64,23 @@
 .eggs-hero h1 { margin: 0 0 7px; color: var(--ink); font-family: var(--font-serif); font-size: clamp(34px, 4.4vw, 46px); font-weight: 500; letter-spacing: .06em; line-height: 1.25; }
 .eggs-hero p { margin: 0; color: var(--ink-soft); font-size: 13px; line-height: 1.75; }
 
+.eggs-cabinet { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; align-items: start; }
+.eggs-card {
+  display: flex; align-items: center; gap: 15px; width: 100%; padding: 12px;
+  border: 1px solid rgba(255,255,255,.88); border-radius: 26px; background: rgba(255,255,255,.42);
+  color: var(--ink); font: inherit; text-align: left; cursor: pointer;
+  backdrop-filter: blur(22px) saturate(125%); -webkit-backdrop-filter: blur(22px) saturate(125%);
+  box-shadow: 0 18px 40px rgba(120,108,100,.11), inset 0 1px 0 rgba(255,255,255,.8);
+  transition: transform .16s ease, background .18s ease, box-shadow .18s ease;
+}
+.eggs-card:hover { transform: translateY(-2px); background: rgba(255,255,255,.62); box-shadow: 0 23px 44px rgba(120,108,100,.14), inset 0 1px 0 #fff; }
+.eggs-card:active { transform: scale(.985); }
+.eggs-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.eggs-card-art { display: block; flex: none; width: 86px; height: 86px; overflow: hidden; border-radius: 19px; background: #eae7e0; }
+.eggs-card-art img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.eggs-card-name { flex: 1; min-width: 0; font-family: var(--font-serif); font-size: 25px; font-weight: 500; letter-spacing: .06em; line-height: 1.3; }
+.eggs-card::after { content: "›"; flex: none; margin-right: 5px; color: var(--ink-soft); font-family: var(--font-serif); font-size: 27px; line-height: 1; }
+
 .eggs-set {
   position: relative; overflow: hidden; border: 1px solid rgba(255,255,255,.82); border-radius: 30px;
   background: rgba(255,255,255,.34);
@@ -57,7 +88,7 @@
   backdrop-filter: blur(18px) saturate(120%); -webkit-backdrop-filter: blur(18px) saturate(120%);
 }
 .eggs-set-head { padding: 22px 26px 16px; }
-.eggs-set-meta { display: flex; justify-content: space-between; gap: 12px; align-items: center; color: var(--accent-deep); font-size: 10px; letter-spacing: .14em; }
+.eggs-set-meta { display: flex; justify-content: flex-end; gap: 12px; align-items: center; color: var(--accent-deep); font-size: 10px; letter-spacing: .14em; }
 .eggs-set-meta span:last-child { color: var(--ink-soft); letter-spacing: .06em; }
 .eggs-set-head h2 { margin: 8px 0 6px; color: var(--ink); font-family: var(--font-serif); font-size: clamp(29px, 3.3vw, 38px); font-weight: 500; letter-spacing: .06em; line-height: 1.2; }
 .eggs-set-head p { margin: 0; max-width: 710px; color: var(--ink-soft); font-size: 12.5px; line-height: 1.75; }
@@ -65,7 +96,7 @@
 
 .eggs-preview {
   position: relative; display: flex; align-items: center; justify-content: center; gap: 30px;
-  min-height: 302px; padding: 22px 10px 38px; box-sizing: border-box; overflow: hidden; border-radius: 24px;
+  min-height: 302px; padding: 22px 10px; box-sizing: border-box; overflow: hidden; border-radius: 24px;
   background: radial-gradient(96% 86% at 30% 12%, #cad0d2 0%, #a8b1b5 50%, #88959b 100%);
   box-shadow: inset 0 0 0 1px rgba(255,255,255,.18), 0 19px 38px -30px rgba(41,53,62,.6);
 }
@@ -109,6 +140,18 @@
 .egg-switch[aria-checked="true"] { border-color: var(--accent); background: var(--accent); }
 .egg-switch[aria-checked="true"] span { transform: translateX(18px); }
 .egg-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.egg-slot-open { flex: none; min-height: 30px; padding: 0 13px; border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--glass-base) 42%, transparent); color: var(--ink-soft); font: inherit; font-size: 11px; letter-spacing: .06em; cursor: pointer; }
+.egg-slot-open:active { transform: scale(.96); }
+
+/* 头像框位置面板 */
+.egg-slots-sheet { width: min(100%, 560px); }
+.egg-slots-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 15px 0 4px; overflow-y: auto; overscroll-behavior: contain; }
+.egg-slot-row { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 11px 12px; border: 1px solid rgba(255,255,255,.86); border-radius: 15px; background: rgba(255,255,255,.4); color: var(--ink); font-size: 12.5px; line-height: 1.45; cursor: pointer; }
+.egg-slot-row input { flex: none; width: 17px; height: 17px; margin: 0; accent-color: var(--accent); }
+.egg-slot-row span { min-width: 0; }
+.egg-slots-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.egg-slots-actions .game-btn-ghost, .egg-slots-actions .game-btn-primary, .more-icon-actions .game-btn-ghost { min-height: 34px; padding: 0 13px; font-size: 12px; }
+.egg-slots-actions .game-btn-primary { min-width: 64px; }
 .eggs-set-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; padding: 0 26px 20px; }
 .eggs-action-primary, .eggs-action-ghost { min-height: 38px; padding: 0 19px; border-radius: 999px; font: inherit; font-size: 12.5px; letter-spacing: .04em; cursor: pointer; transition: transform .16s ease, opacity .16s ease; }
 .eggs-action-primary { border: 0; background: var(--accent); color: var(--accent-ink); box-shadow: 0 9px 18px -10px color-mix(in srgb, var(--accent) 80%, transparent); }
@@ -124,6 +167,9 @@
 .egg-frame-svg text { user-select: none; }
 .egg-frame-svg { filter: drop-shadow(0 2px 5px rgba(63,62,60,.26)); }
 .eggs-preview-avatar .egg-frame-svg { z-index: 3; }
+#homeStage .small-node:has(> .ball.egg-frame-host) .note,
+#spaceStage .orbit-node:has(> .ball.egg-frame-host) .note { top: calc(100% + 27px); }
+.uv-person-avatar.egg-frame-host + .uv-person-name { margin-top: 48px; }
 
 /* snow-cloud motion, same as the approved sample */
 .sc-cloud { transform-box: fill-box; transform-origin: 50% 58%; animation: sc-cloud var(--cd, 5.8s) ease-in-out var(--cdelay, 0s) infinite; filter: drop-shadow(0 0 3.5px rgba(255,255,255,.86)) drop-shadow(0 0 14px rgba(205,235,255,.52)); }
@@ -200,7 +246,7 @@ html[data-egg-bubble="on"] .chat-messages .chat-msg-bubble-row:has(> .chat-bubbl
   .more-tile-copy span { font-size: 9.5px; line-height: 1.5; }
   .eggs-set-head { padding: 19px 17px 14px; }
   .eggs-set-body { padding: 0 17px 16px; gap: 14px; }
-  .eggs-preview { min-height: 226px; gap: 12px; padding: 18px 8px 34px; }
+  .eggs-preview { min-height: 226px; gap: 12px; padding: 18px 8px; }
   .eggs-preview-avatar { width: 88px; height: 88px; margin-left: 12px; font-size: 25px; }
   .eggs-preview-bubble { flex-basis: 154px; padding: 10px 12px 11px; font-size: 11.5px; }
   .eggs-option { gap: 10px; padding: 10px 11px; }

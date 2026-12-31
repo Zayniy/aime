@@ -6,13 +6,13 @@
 <meta name="theme-color" content="#FDFBF8">
 <meta name="robots" content="noindex, nofollow">
 <title>AIME</title>
-<link rel="stylesheet" href="./aime.css?v=20270101b">
-<link rel="stylesheet" href="./aime-story.css?v=20270101b">
-<link rel="stylesheet" href="./aime-mood.css?v=20270101b">
-  <link rel="stylesheet" href="./aime-games.css?v=20270101b">
-<link rel="stylesheet" href="./aime-universe.css?v=20270101b">
-<link rel="stylesheet" href="./aime-studio.css?v=20270101b">
-<link rel="stylesheet" href="./aime-eggs.css?v=20270101b">
+<link rel="stylesheet" href="./aime.css?v=20270101c">
+<link rel="stylesheet" href="./aime-story.css?v=20270101c">
+<link rel="stylesheet" href="./aime-mood.css?v=20270101c">
+  <link rel="stylesheet" href="./aime-games.css?v=20270101c">
+<link rel="stylesheet" href="./aime-universe.css?v=20270101c">
+<link rel="stylesheet" href="./aime-studio.css?v=20270101c">
+<link rel="stylesheet" href="./aime-eggs.css?v=20270101c">
 </head>
 <body data-route="splash">
 <div id="app">
@@ -2291,10 +2291,11 @@
 <section class="aime-view more-view" id="view-more" data-view="more" aria-label="更多">
 <div class="more-page">
 <div class="more-wrap">
+<div class="more-topline">
 <a class="corner-back studio-back" href="#/home">← 主界面</a>
-<div class="more-kicker">AIME · MORE</div>
+<button class="more-icon-open" id="moreIconsOpen" type="button">换图标</button>
+</div>
 <h1 class="more-title">更多</h1>
-<p class="more-lead">去设计工坊，或者去彩蛋里收一点冬天。</p>
 <div class="more-switch" id="moreSwitchHub" aria-label="更多入口"></div>
 </div>
 </div>
@@ -2351,20 +2352,23 @@
 <input type="file" id="studioFileInput" accept=".txt,.md,.markdown,.json,.docx,text/plain,application/json,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
 </section>
 
-<!-- ───────────── 彩蛋 ───────────── -->
-<section class="aime-view eggs-view" id="view-eggs" data-view="eggs" aria-label="AIME 彩蛋">
+<!-- ───────────── 装饰 ───────────── -->
+<section class="aime-view eggs-view" id="view-eggs" data-view="eggs" aria-label="AIME 装饰">
 <div class="eggs-page">
 <header class="eggs-hero">
-<a class="corner-back studio-back" href="#/more">← 更多</a>
-<div class="eggs-kicker">AIME · EASTER EGGS</div>
-<h1>彩蛋</h1>
-<p>收下一点冬天。想戴就换上，想摘下就收好。</p>
+<a class="corner-back studio-back" id="eggsBack" href="#/more">← 更多</a>
+<h1>装饰</h1>
 </header>
-<section class="eggs-set" aria-labelledby="eggWinterTitle">
+<div class="eggs-cabinet" id="eggsCabinet">
+<button class="eggs-card" id="eggWinterCard" type="button">
+<span class="eggs-card-art" aria-hidden="true"><img src="./assets/more-eggs.webp" alt=""></span>
+<span class="eggs-card-name">冬日初雪</span>
+</button>
+</div>
+<section class="eggs-set" id="eggWinterDetail" aria-labelledby="eggWinterTitle" hidden>
 <div class="eggs-set-head">
-<div class="eggs-set-meta"><span>NO. 01 · 已收集</span><span id="eggWinterState">还没换上</span></div>
+<div class="eggs-set-meta"><span id="eggWinterState">还没换上</span></div>
 <h2 id="eggWinterTitle">冬日初雪</h2>
-<p>07 镜面碎钻的雪。雪云垂珠的头像框。还有一串会在聊天里晃的小珠链。</p>
 </div>
 <div class="eggs-set-body">
 <div class="eggs-preview" id="eggsPreview" aria-hidden="true"></div>
@@ -2373,10 +2377,8 @@
 <div class="eggs-set-actions">
 <button class="eggs-action-primary" id="eggWinterAll" type="button">整套换上</button>
 <button class="eggs-action-ghost" id="eggWinterClear" type="button">全部摘掉</button>
-<span class="eggs-save-note">换好会自动保存</span>
 </div>
 </section>
-<p class="eggs-footnote">飘雪只出现在首页和我的空间，不替换你的背景；聊天里你和角色都用同一款雪云气泡；剧情正文不使用气泡。</p>
 </div>
 </section>
 
@@ -2459,21 +2461,21 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <noscript><p class="noscript">这个页面需要启用 JavaScript 才能显示。</p></noscript>
-<script src="./aime-chat.js?v=20270101b" defer></script>
-<script src="./aime-mood.js?v=20270101b" defer></script>
-  <script src="./aime-games.js?v=20270101b" defer></script>
-<script src="./aime-universe.js?v=20270101b" defer></script>
-<script src="./aime-role.js?v=20270101b" defer></script>
-<script src="./aime-crop.js?v=20270101b" defer></script>
-<script src="./aime-appearance.js?v=20270101b" defer></script>
-  <script src="./aime-ai.js?v=20270101b" defer></script>
-  <script src="./aime-inbox.js?v=20270101b" defer></script>
-<script src="./aime-story.js?v=20270101b" defer></script>
-<script src="./aime-studio.js?v=20270101b" defer></script>
-<script src="./aime-invite.js?v=20270101b" defer></script>
-<script src="./aime-settings.js?v=20270101b" defer></script>
-<script src="./aime-page-bg.js?v=20270101b" defer></script>
-<script src="./aime-eggs.js?v=20270101b" defer></script>
-<script src="./aime.js?v=20270101b" defer></script>
+<script src="./aime-chat.js?v=20270101c" defer></script>
+<script src="./aime-mood.js?v=20270101c" defer></script>
+  <script src="./aime-games.js?v=20270101c" defer></script>
+<script src="./aime-universe.js?v=20270101c" defer></script>
+<script src="./aime-role.js?v=20270101c" defer></script>
+<script src="./aime-crop.js?v=20270101c" defer></script>
+<script src="./aime-appearance.js?v=20270101c" defer></script>
+  <script src="./aime-ai.js?v=20270101c" defer></script>
+  <script src="./aime-inbox.js?v=20270101c" defer></script>
+<script src="./aime-story.js?v=20270101c" defer></script>
+<script src="./aime-studio.js?v=20270101c" defer></script>
+<script src="./aime-invite.js?v=20270101c" defer></script>
+<script src="./aime-settings.js?v=20270101c" defer></script>
+<script src="./aime-page-bg.js?v=20270101c" defer></script>
+<script src="./aime-eggs.js?v=20270101c" defer></script>
+<script src="./aime.js?v=20270101c" defer></script>
 </body>
 </html>
