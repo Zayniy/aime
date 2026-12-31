@@ -105,11 +105,11 @@
   </g></g>`;
   function word() { return `<g class="sc-word" transform="rotate(-5 205 430)"><text x="158" y="437" font-size="32">AIME</text></g>`; }
 
-  function frameOverlay(suffix) {
-    return `<svg class="egg-frame-svg" viewBox="0 0 480 480" aria-hidden="true" focusable="false">
-      <defs><filter id="eggAura${suffix}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="14"/></filter></defs>
-      <ellipse class="sc-cloud-aura" cx="321" cy="112" rx="88" ry="56" fill="#fff" filter="url(#eggAura${suffix})"/>
-      ${snowField()}
+  function frameOverlay(suffix, light = false) {
+    return `<svg class="egg-frame-svg${light ? ' egg-frame-svg--light' : ''}" viewBox="0 0 480 480" aria-hidden="true" focusable="false">
+      ${light ? '' : `<defs><filter id="eggAura${suffix}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="14"/></filter></defs>
+      <ellipse class="sc-cloud-aura" cx="321" cy="112" rx="88" ry="56" fill="#fff" filter="url(#eggAura${suffix})"/>`}
+      ${light ? '' : snowField()}
       ${chain({ x: 281, y: 140, count: 4, gap: 7.4, dur: 4.2, delay: -.5, sway: 5.8, hdelay: -.8, scale: .9 })}
       ${chain({ x: 324, y: 148, count: 3, gap: 6.3, start: 8, kind: 'star', scale: .82, dur: 3.6, delay: -.1, sway: 6.2 })}
       ${chain({ x: 368, y: 143, count: 7, gap: 7.1, start: 8, dur: 4.6, delay: -1.3, sway: 5.4, hdelay: -1.6, scale: 1.03 })}
@@ -350,6 +350,7 @@
   function ensureFrames() {
     FRAME_SLOTS.forEach(slot => {
       const on = state.frame && state.frameSlots.includes(slot.key);
+      const light = slot.key === 'chatMe' || slot.key === 'chatOther';
       $$(slot.selector).forEach(el => {
         if (!on) {
           el.classList.remove('egg-frame-host');
@@ -357,8 +358,11 @@
           return;
         }
         el.classList.add('egg-frame-host');
-        if (!$(':scope > .egg-frame-svg', el)) {
-          const svg = toElement(frameOverlay('t' + (++frameSuffixCounter)));
+        let svg = $(':scope > .egg-frame-svg', el);
+        if (svg && ((svg.dataset.frameLight === '1') !== light)) { svg.remove(); svg = null; }
+        if (!svg) {
+          svg = toElement(frameOverlay('t' + (++frameSuffixCounter), light));
+          if (light && svg) svg.dataset.frameLight = '1';
           if (svg) el.appendChild(svg);
         }
       });

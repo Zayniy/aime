@@ -170,6 +170,9 @@
 .egg-frame-svg text { user-select: none; }
 .egg-frame-svg { filter: drop-shadow(0 2px 5px rgba(63,62,60,.26)); }
 .eggs-preview-avatar .egg-frame-svg { z-index: 3; }
+/* 聊天里每条消息都有小头像：用同款静态轮廓，去掉重复的雪粒动画与滤镜，避免长聊天变卡。 */
+.egg-frame-svg--light { filter: none !important; }
+.egg-frame-svg--light * { animation: none !important; filter: none !important; }
 #homeStage .small-node:has(> .ball.egg-frame-host) .note,
 #spaceStage .orbit-node:has(> .ball.egg-frame-host) .note { top: calc(100% + 27px); }
 .uv-person-avatar.egg-frame-host + .uv-person-name { margin-top: 48px; }
