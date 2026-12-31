@@ -765,7 +765,7 @@
   }
   function initDom() {
     el = {
-      view: $('#view-more'), home: $('#studioHome'), roomView: $('#studioRoomView'), draftsSection: $('#studioDraftsSection'), draftList: $('#studioDraftList'),
+    view: $('#view-studio'), home: $('#studioHome'), roomView: $('#studioRoomView'), draftsSection: $('#studioDraftsSection'), draftList: $('#studioDraftList'),
       roleList: $('#studioRoleList'), storyList: $('#studioStoryList'), newBtn: $('#studioNewBtn'), importBtn: $('#studioImportBtn'),
       roomBack: $('#studioRoomBack'), roomTitle: $('#studioRoomTitle'), roomMeta: $('#studioRoomMeta'), roleNewStoryBtn: $('#studioRoleNewStoryBtn'), storyMemoryBtn: $('#studioStoryMemoryBtn'),
       thread: $('#studioMessages'), form: $('#studioForm'), input: $('#studioInput'), send: $('#studioSendBtn'), pickFile: $('#studioPickFile'),

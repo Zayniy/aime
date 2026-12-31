@@ -40,7 +40,7 @@
     more: { title: '更多', parent: 'home', parentLabel: '主界面' },
   };
 
-  const SIMPLE_ROUTES = new Set(['home', 'space', 'settings', 'letter', 'mood', 'moments', 'chat', 'story', 'universe', 'role', 'zayniy', 'zayniy/settings', 'game']);
+  const SIMPLE_ROUTES = new Set(['home', 'space', 'settings', 'letter', 'mood', 'moments', 'chat', 'story', 'universe', 'role', 'zayniy', 'zayniy/settings', 'game', 'eggs', 'studio']);
   const GAME_ROUTE_RE = /^game\/(?:pinch|merge)$/;
   const DETAIL_RE = /^zayniy\/settings\/([a-z]+)$/;
   const CHAT_ROOM_RE = /^chat\/[A-Za-z0-9_-]+$/;
@@ -92,6 +92,8 @@
     if (route === 'zayniy/settings') return 'view-zayniy-settings';
     if (DETAIL_RE.test(route)) return 'view-zayniy-detail';
     if (route === 'more') return 'view-more';
+    if (route === 'studio') return 'view-studio';
+    if (route === 'eggs') return 'view-eggs';
     if (SKELETON[route]) return 'view-skeleton';
     return null;
   }
@@ -270,9 +272,17 @@
       document.title = 'AIME · 设定';
     } else if (route === 'more') {
       $('#view-more').classList.add('is-active');
+      if (window.AIMEEggs) window.AIMEEggs.enter();
+      document.title = 'AIME · 更多';
+    } else if (route === 'studio') {
+      $('#view-studio').classList.add('is-active');
       if (!studioAPI) studioAPI = window.AIMEStudio.create({ navigate, showToast, goBack });
       studioAPI.enter();
       document.title = 'AIME · 设定工坊';
+    } else if (route === 'eggs') {
+      $('#view-eggs').classList.add('is-active');
+      if (window.AIMEEggs) window.AIMEEggs.enter();
+      document.title = 'AIME · 彩蛋';
     } else if (DETAIL_RE.test(route)) {
       const key = route.match(DETAIL_RE)[1];
       detailRole = ROLE_DATA.find(role => role.key === key);
