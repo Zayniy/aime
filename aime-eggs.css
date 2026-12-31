@@ -45,7 +45,8 @@
 .more-icon-preview { display: block; width: 104px; height: 104px; overflow: hidden; border-radius: 23px; background: #f1ede6; box-shadow: 0 8px 18px rgba(133,114,111,.1), inset 0 0 0 1px rgba(255,255,255,.45); }
 .more-icon-preview img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .more-icon-card strong { color: var(--ink); font-size: 15px; font-weight: 500; letter-spacing: .04em; }
-.more-icon-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.more-icon-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 104px; max-width: 100%; margin: 0 auto; }
+.more-icon-actions .game-btn-ghost { display: inline-flex; align-items: center; justify-content: center; width: 100%; min-width: 0; padding: 0 4px; font-size: 11.5px; line-height: 1; text-align: center; }
 
 /* ── Eggs page ── */
 .eggs-view { isolation: isolate; overflow: hidden; background: var(--bg); }
@@ -64,7 +65,8 @@
 .eggs-hero h1 { margin: 0 0 7px; color: var(--ink); font-family: var(--font-serif); font-size: clamp(34px, 4.4vw, 46px); font-weight: 500; letter-spacing: .06em; line-height: 1.25; }
 .eggs-hero p { margin: 0; color: var(--ink-soft); font-size: 13px; line-height: 1.75; }
 
-.eggs-cabinet { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; align-items: start; }
+.eggs-cabinet { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 16px; }
+.eggs-cabinet .eggs-card { flex: 0 1 360px; width: auto; max-width: 100%; }
 .eggs-card {
   display: flex; align-items: center; gap: 15px; width: 100%; padding: 12px;
   border: 1px solid rgba(255,255,255,.88); border-radius: 26px; background: rgba(255,255,255,.42);
@@ -150,7 +152,8 @@
 .egg-slot-row input { flex: none; width: 17px; height: 17px; margin: 0; accent-color: var(--accent); }
 .egg-slot-row span { min-width: 0; }
 .egg-slots-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
-.egg-slots-actions .game-btn-ghost, .egg-slots-actions .game-btn-primary, .more-icon-actions .game-btn-ghost { min-height: 34px; padding: 0 13px; font-size: 12px; }
+.egg-slots-actions .game-btn-ghost, .egg-slots-actions .game-btn-primary, .more-icon-actions .game-btn-ghost { display: inline-flex; align-items: center; justify-content: center; min-height: 34px; line-height: 1; text-align: center; }
+.egg-slots-actions .game-btn-ghost, .egg-slots-actions .game-btn-primary { padding: 0 13px; font-size: 12px; }
 .egg-slots-actions .game-btn-primary { min-width: 64px; }
 .eggs-set-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; padding: 0 26px 20px; }
 .eggs-action-primary, .eggs-action-ghost { min-height: 38px; padding: 0 19px; border-radius: 999px; font: inherit; font-size: 12.5px; letter-spacing: .04em; cursor: pointer; transition: transform .16s ease, opacity .16s ease; }
