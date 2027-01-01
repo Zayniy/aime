@@ -6,6 +6,11 @@
 (() => {
   'use strict';
 
+  // iOS Safari 仍可能用手势缩放页面；禁用页面 pinch，输入框字号保持原样。
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach(type => {
+    document.addEventListener(type, e => e.preventDefault(), { passive: false });
+  });
+
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
   const clamp = (v, min, max) => Math.max(min, Math.min(max, v));

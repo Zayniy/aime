@@ -4126,15 +4126,5 @@ html.invite-locked #app { display: none !important; }
 .chat-role-cover-preview.has-image::before { content: none; }
 .chat-role-cover-tools { display: flex; flex-wrap: wrap; gap: 7px; }
 
-/* 手机/iOS 聚焦输入框时，字号小于 16px 会被 Safari 自动放大整页。
-   这里只把聊天输入相关控件提到 16px，避免“一点输入框界面就变大”。 */
-@media (max-width: 900px), (pointer: coarse) {
-  #chatInput,
-  .chat-composer.code-mode #chatInput,
-  #chatSenderSelect { font-size: 16px; touch-action: manipulation; }
-}
-@supports (-webkit-touch-callout: none) {
-  #chatInput,
-  .chat-composer.code-mode #chatInput,
-  #chatSenderSelect { font-size: 16px; touch-action: manipulation; }
-}
+/* 全站防手机缩放：不改任何输入框字号/尺寸。页面缩放由 viewport 锁定。 */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: manipulation; }

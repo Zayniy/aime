@@ -131,7 +131,6 @@
 .egg-option.is-on { border-color: color-mix(in srgb, var(--accent) 30%, transparent); background: color-mix(in srgb, var(--accent) 8%, var(--glass-base)); }
 .egg-option-icon { display: block; flex: none; width: 44px; height: 44px; border-radius: 14px; background-color: #edf2f3; background-size: cover; background-position: center; box-shadow: inset 0 0 0 1px rgba(255,255,255,.4); }
 .egg-icon-snow { background-image: radial-gradient(circle at 24% 35%, #fff 0 4px, transparent 5px), radial-gradient(circle at 68% 25%, #fff 0 6px, transparent 7px), radial-gradient(circle at 70% 68%, #fff 0 2.4px, transparent 3.4px), linear-gradient(145deg,#aebbc1,#71848d); }
-.egg-icon-scene { background-image: url("./assets/winter-egg-cover.webp"); background-size: 100% auto; background-position: center 38%; }
 .egg-icon-frame { background-image: url("./assets/more-eggs.webp"); }
 .egg-icon-bubble { background-image: url("./assets/winter-egg-cover.webp"); background-size: 210% auto; background-position: right 39%; }
 .egg-option-copy { display: flex; flex: 1; flex-direction: column; gap: 3px; min-width: 0; }
@@ -265,58 +264,55 @@ html[data-egg-bubble="on"] .chat-messages .chat-msg-bubble-row:has(> .chat-bubbl
   .egg-frame-svg *, .eggs-preview-bubble::after, .egg-switch span { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
 }
 
-/* ── 冬景：小星球 / 痛板 / 手账 —— 只叠在背景层，不替换玩家背景、不挡内容 ── */
+/* ── 小星球专用「雪林」前景：云贴在最上沿，树铺在最底部；只由布置里的前景开关控制 ── */
 .season-layer { position: absolute; inset: 0; z-index: 0; display: none; overflow: hidden; pointer-events: none; }
-html[data-egg-scene="on"] .season-layer { display: block; }
-.season-cloud, .season-tree { position: absolute; z-index: 2; }
+#view-universe[data-foreground="snowforest"] .season-layer-space { display: block; }
+.season-cloud-group, .season-tree { position: absolute; z-index: 2; }
 .season-cloud-svg, .season-tree-svg { display: block; width: 100%; height: auto; overflow: visible; }
 .season-layer .sc-cloud {
   filter: drop-shadow(0 5px 10px rgba(98,91,83,.16)) drop-shadow(0 0 18px rgba(255,255,255,.9));
   animation: season-cloud-float var(--season-dur, 8s) ease-in-out var(--season-delay, 0s) infinite;
+  transform-origin: 50% 58%;
 }
-.season-layer .sc-tree { filter: drop-shadow(0 4px 9px rgba(98,91,83,.16)) drop-shadow(0 0 13px rgba(255,255,255,.82)); }
-.season-layer .season-tree-b .sc-tree { animation-delay: -2.4s; animation-duration: 7.2s; }
+.season-layer .sc-tree { filter: drop-shadow(0 4px 9px rgba(98,91,83,.16)) drop-shadow(0 0 13px rgba(255,255,255,.82)); transform-origin: 50% 92%; }
 @keyframes season-cloud-float {
-  0%, 100% { transform: translate3d(0, 0, 0) rotate(-.5deg) scale(1); }
-  50% { transform: translate3d(3px, -8px, 0) rotate(.5deg) scale(1.035); }
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(-.6deg) scale(1); }
+  50% { transform: translate3d(4px, -7px, 0) rotate(.5deg) scale(1.035); }
 }
-.season-mist { position: absolute; inset: 0; background: radial-gradient(70% 50% at 50% 0%, rgba(255,255,255,.42), transparent 65%); }
-.season-bank { position: absolute; z-index: 1; left: -12%; right: -12%; bottom: -36px; height: 185px; pointer-events: none; filter: blur(7px); background: radial-gradient(ellipse at 50% 66%, rgba(255,255,255,.82) 0, rgba(255,255,255,.45) 34%, transparent 72%); }
-.season-layer::after {
-  content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none; opacity: .7;
-  animation: season-glints 5.6s ease-in-out infinite alternate;
-  background:
-    radial-gradient(circle at 11% 22%, rgba(255,255,255,.95) 0 2.2px, transparent 3px),
-    radial-gradient(circle at 86% 31%, rgba(255,255,255,.92) 0 1.6px, transparent 2.5px),
-    radial-gradient(circle at 72% 12%, rgba(255,255,255,.9) 0 2px, transparent 3px),
-    radial-gradient(circle at 19% 61%, rgba(255,255,255,.86) 0 1.5px, transparent 2.3px),
-    radial-gradient(circle at 93% 68%, rgba(255,255,255,.92) 0 2px, transparent 2.9px),
-    radial-gradient(circle at 49% 8%, rgba(255,255,255,.8) 0 1.6px, transparent 2.4px);
+.season-mist { position: absolute; inset: 0; background: radial-gradient(72% 45% at 50% 0%, rgba(255,255,255,.42), transparent 68%); }
+.season-bank { position: absolute; z-index: 1; left: -12%; right: -12%; bottom: -32px; height: 175px; pointer-events: none; filter: blur(7px); background: radial-gradient(ellipse at 50% 65%, rgba(255,255,255,.92) 0, rgba(255,255,255,.55) 40%, transparent 74%); }
+
+/* 云在最顶，贴着顶边；大云下面挂长链，小云挂短链 */
+.season-cloud-a { left: 2.5%; top: -24px; width: clamp(175px, 19vw, 270px); }
+.season-cloud-b { left: 21%; top: 0; width: clamp(92px, 9vw, 130px); transform: scaleX(-1); }
+.season-cloud-c { right: 2.5%; top: -20px; width: clamp(162px, 17vw, 240px); }
+.season-cloud-d { right: 21%; top: 6px; width: clamp(84px, 8vw, 116px); transform: scaleX(-1); }
+
+/* 树在最底，大小错落、同款造型，底部连成雪林 */
+.season-tree { left: var(--x); bottom: -2px; width: var(--w); opacity: var(--op, 1); z-index: 2; }
+
+/* 比原来更大的雪：18 粒大小不一的纯白雪，带一点柔光，慢慢往下飘 */
+.season-snow { position: absolute; inset: 0; z-index: 3; overflow: hidden; pointer-events: none; }
+.season-snow i {
+  position: absolute; top: -36px; left: var(--x); width: var(--s); height: var(--s); border-radius: 50%;
+  background: radial-gradient(circle at 36% 32%, #fff 0 38%, rgba(255,255,255,.86) 64%, rgba(255,255,255,.55) 100%);
+  box-shadow: 0 0 10px rgba(255,255,255,.96), 0 0 3px rgba(106,100,94,.18);
+  opacity: .9; will-change: transform;
+  animation: season-snowfall var(--d) linear var(--delay) infinite;
 }
-@keyframes season-glints { 0% { opacity: .36; } 100% { opacity: .9; } }
-
-/* 小星球：上云下树，给球群让出中间 */
-.season-layer-space .season-cloud-a { left: 4%; top: 15%; width: clamp(150px, 18vw, 255px); }
-.season-layer-space .season-cloud-b { right: 4%; top: 10%; width: clamp(96px, 11vw, 160px); transform: scaleX(-1); }
-.season-layer-space .season-tree-a { left: 3%; bottom: 72px; width: clamp(110px, 13vw, 190px); }
-.season-layer-space .season-tree-b { right: 3%; bottom: 78px; width: clamp(96px, 11vw, 165px); }
-
-/* 痛板 / 手账：纸页外的背景景，纸页仍在最上面 */
-.season-layer-boards .season-cloud-a, .season-layer-journal .season-cloud-a { left: 4%; top: 13%; width: clamp(130px, 15vw, 220px); }
-.season-layer-boards .season-cloud-b, .season-layer-journal .season-cloud-b { right: 3%; top: 17%; width: clamp(92px, 10vw, 150px); transform: scaleX(-1); }
-.season-layer-boards .season-tree-a, .season-layer-journal .season-tree-a { left: 2%; bottom: 74px; width: clamp(108px, 12vw, 176px); }
-.season-layer-boards .season-tree-b, .season-layer-journal .season-tree-b { right: 3%; bottom: 78px; width: clamp(92px, 10vw, 148px); }
-
+@keyframes season-snowfall {
+  0% { transform: translate3d(0, -36px, 0) scale(.72); opacity: 0; }
+  10% { opacity: .95; }
+  100% { transform: translate3d(var(--drift), calc(100vh + 72px), 0) scale(1.08); opacity: 0; }
+}
 @media (max-width: 600px) {
-  .season-layer-space .season-cloud-a { top: 16%; width: 150px; }
-  .season-layer-space .season-cloud-b { top: 12%; width: 100px; }
-  .season-layer-space .season-tree-a { bottom: 74px; width: 110px; }
-  .season-layer-space .season-tree-b { bottom: 78px; width: 92px; }
-  .season-layer-boards .season-cloud-a, .season-layer-journal .season-cloud-a { top: 11%; width: 112px; }
-  .season-layer-boards .season-cloud-b, .season-layer-journal .season-cloud-b { top: 16%; width: 82px; }
-  .season-layer-boards .season-tree-a, .season-layer-journal .season-tree-a { bottom: 76px; width: 92px; }
-  .season-layer-boards .season-tree-b, .season-layer-journal .season-tree-b { bottom: 80px; width: 82px; }
+  .season-cloud-a { left: 1%; top: -18px; width: 175px; }
+  .season-cloud-b { left: 17%; top: 4px; width: 92px; }
+  .season-cloud-c { right: 1%; top: -15px; width: 162px; }
+  .season-cloud-d { right: 17%; top: 8px; width: 84px; }
+  .season-snow i:nth-child(n+15) { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .season-layer *, .season-layer::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; }
+  .season-layer * { animation-duration: .001ms !important; animation-iteration-count: 1 !important; }
+  .season-snow { display: none; }
 }

@@ -2,17 +2,17 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#FDFBF8">
 <meta name="robots" content="noindex, nofollow">
 <title>AIME</title>
-<link rel="stylesheet" href="./aime.css?v=20270101g">
-<link rel="stylesheet" href="./aime-story.css?v=20270101g">
-<link rel="stylesheet" href="./aime-mood.css?v=20270101g">
-  <link rel="stylesheet" href="./aime-games.css?v=20270101g">
-<link rel="stylesheet" href="./aime-universe.css?v=20270101g">
-<link rel="stylesheet" href="./aime-studio.css?v=20270101g">
-<link rel="stylesheet" href="./aime-eggs.css?v=20270101g">
+<link rel="stylesheet" href="./aime.css?v=20270101h">
+<link rel="stylesheet" href="./aime-story.css?v=20270101h">
+<link rel="stylesheet" href="./aime-mood.css?v=20270101h">
+  <link rel="stylesheet" href="./aime-games.css?v=20270101h">
+<link rel="stylesheet" href="./aime-universe.css?v=20270101h">
+<link rel="stylesheet" href="./aime-studio.css?v=20270101h">
+<link rel="stylesheet" href="./aime-eggs.css?v=20270101h">
 </head>
 <body data-route="splash">
 <div id="app">
@@ -1592,11 +1592,19 @@
           <div class="uv-block-head"><span>背景</span><button type="button" class="uv-link-btn" id="uvBgDefault">恢复默认</button></div>
           <div class="uv-bg-preview" id="uvBgPreview" aria-hidden="true"></div>
           <div class="uv-bg-presets" id="uvBgPresets" role="group" aria-label="背景色"></div>
-          <label class="uv-pill-btn uv-bg-upload">换背景图<input id="uvBgInput" type="file" accept="image/*" hidden></label>
-        </div>
+<label class="uv-pill-btn uv-bg-upload">换背景图<input id="uvBgInput" type="file" accept="image/*" hidden></label>
+</div>
 
-        <div class="uv-block">
-          <div class="uv-block-head"><span>角色球</span><span class="uv-count" id="uvMemberCount"></span></div>
+<div class="uv-block">
+<div class="uv-block-head"><span>前景</span></div>
+<div class="uv-fg-options" id="uvForegroundOptions" role="group" aria-label="小星球前景">
+<button type="button" class="uv-fg-option" data-foreground="none"><i class="uv-fg-chip uv-fg-chip-none" aria-hidden="true"></i><span>无</span></button>
+<button type="button" class="uv-fg-option" data-foreground="snowforest"><i class="uv-fg-chip uv-fg-chip-snow" aria-hidden="true"></i><span>雪林</span></button>
+</div>
+</div>
+
+<div class="uv-block">
+<div class="uv-block-head"><span>角色球</span><span class="uv-count" id="uvMemberCount"></span></div>
           <div class="uv-member-list" id="uvMemberList"></div>
           <button class="uv-link-btn" id="uvGoRoles" type="button">管理我的角色 →</button>
         </div>
@@ -2461,21 +2469,21 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <noscript><p class="noscript">这个页面需要启用 JavaScript 才能显示。</p></noscript>
-<script src="./aime-chat.js?v=20270101g" defer></script>
-<script src="./aime-mood.js?v=20270101g" defer></script>
-  <script src="./aime-games.js?v=20270101g" defer></script>
-<script src="./aime-universe.js?v=20270101g" defer></script>
-<script src="./aime-role.js?v=20270101g" defer></script>
-<script src="./aime-crop.js?v=20270101g" defer></script>
-<script src="./aime-appearance.js?v=20270101g" defer></script>
-  <script src="./aime-ai.js?v=20270101g" defer></script>
-  <script src="./aime-inbox.js?v=20270101g" defer></script>
-<script src="./aime-story.js?v=20270101g" defer></script>
-<script src="./aime-studio.js?v=20270101g" defer></script>
-<script src="./aime-invite.js?v=20270101g" defer></script>
-<script src="./aime-settings.js?v=20270101g" defer></script>
-<script src="./aime-page-bg.js?v=20270101g" defer></script>
-<script src="./aime-eggs.js?v=20270101g" defer></script>
-<script src="./aime.js?v=20270101g" defer></script>
+<script src="./aime-chat.js?v=20270101h" defer></script>
+<script src="./aime-mood.js?v=20270101h" defer></script>
+  <script src="./aime-games.js?v=20270101h" defer></script>
+<script src="./aime-universe.js?v=20270101h" defer></script>
+<script src="./aime-role.js?v=20270101h" defer></script>
+<script src="./aime-crop.js?v=20270101h" defer></script>
+<script src="./aime-appearance.js?v=20270101h" defer></script>
+  <script src="./aime-ai.js?v=20270101h" defer></script>
+  <script src="./aime-inbox.js?v=20270101h" defer></script>
+<script src="./aime-story.js?v=20270101h" defer></script>
+<script src="./aime-studio.js?v=20270101h" defer></script>
+<script src="./aime-invite.js?v=20270101h" defer></script>
+<script src="./aime-settings.js?v=20270101h" defer></script>
+<script src="./aime-page-bg.js?v=20270101h" defer></script>
+<script src="./aime-eggs.js?v=20270101h" defer></script>
+<script src="./aime.js?v=20270101h" defer></script>
 </body>
 </html>

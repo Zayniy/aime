@@ -372,6 +372,16 @@
 .uv-bg-swatch { width: 100%; max-width: 46px; aspect-ratio: 1; justify-self: center; padding: 0; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .82); box-shadow: 0 0 0 1px rgba(105, 87, 70, .09), 0 3px 9px rgba(95, 72, 54, .09); cursor: pointer; position: relative; }
 .uv-bg-swatch.is-active::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 1.5px solid var(--accent); }
 .uv-bg-upload { margin-left: 0; }
+
+/* 小星球前景 */
+.uv-fg-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.uv-fg-option { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 7px 10px 7px 7px; border: 1px solid rgba(123,106,91,.1); border-radius: 16px; background: rgba(255,255,255,.46); color: #62574d; font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; }
+.uv-fg-option.is-active { border-color: var(--accent-line); background: #fffdf9; box-shadow: 0 3px 10px rgba(91,72,57,.06); color: #443d36; }
+.uv-fg-chip { position: relative; flex: none; display: block; width: 60px; height: 46px; overflow: hidden; border: 1px solid rgba(120,103,86,.1); border-radius: 11px; background: #f8f4eb; box-shadow: 0 2px 6px rgba(93,73,54,.08); }
+.uv-fg-chip-none { background: repeating-linear-gradient(135deg, rgba(164,150,134,.08) 0 5px, transparent 5px 10px), #fbf8f2; }
+.uv-fg-chip-snow { background: linear-gradient(180deg, #dceaf2 0%, #edf1f1 60%, #fbfbf8 100%); }
+.uv-fg-chip-snow::before { content: ""; position: absolute; left: 8px; top: 8px; width: 26px; height: 11px; border-radius: 999px; background: #fff; box-shadow: 12px -4px 0 -2px #fff, 5px -6px 0 -2px #fff; }
+.uv-fg-chip-snow::after { content: ""; position: absolute; left: 12px; bottom: -1px; width: 19px; height: 26px; background: #fff; clip-path: polygon(50% 0, 65% 34%, 57% 34%, 75% 62%, 64% 62%, 86% 100%, 14% 100%, 36% 62%, 25% 62%, 43% 34%, 35% 34%); }
 .uv-member-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .uv-member { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 7px 10px; border-radius: 16px; border: 1px solid rgba(123, 106, 91, .12); background: rgba(255, 255, 255, .52); color: #5a5047; font-size: 12.5px; text-align: left; cursor: pointer; }
 .uv-member[aria-pressed="true"] { border-color: var(--accent-line); background: #fffdf9; box-shadow: 0 3px 10px rgba(91, 72, 57, .06); }
