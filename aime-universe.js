@@ -27,6 +27,7 @@
   };
   const BG_ORDER = ['mist', 'peach', 'sky', 'lilac', 'rose', 'sand'];
   const PAGE_DEFAULT_BG = { space: 'mist', together: 'lilac', boards: 'peach', journal: 'sand' };
+  const FOREGROUNDS = { none: '无', snowforest: '雪林' };
 
   const BOARD_TEMPLATES = {
     ribbon: {
@@ -86,8 +87,14 @@
         { x: 53.5, y: 66.7, w: 43.5, h: 24.3 },
       ],
     },
+    snow: {
+      name: '初雪双照', shape: 'rect', slots: [
+        { x: 16, y: 34, w: 31, h: 31 },
+        { x: 53, y: 34, w: 31, h: 31 },
+      ],
+    },
   };
-  const BOARD_ORDER = ['kraft', 'polaroid', 'check', 'art', 'seasalt'];
+  const BOARD_ORDER = ['kraft', 'polaroid', 'check', 'art', 'seasalt', 'snow'];
   const PAGE_TITLES = { space: '小星球', together: '同频', boards: '痛板墙', journal: '手账本' };
   const AVATAR_BG = ['#D4E5E0', '#EDDCD0', '#DCDCF0', '#F2E3BC', '#E1E8D0', '#F0D8E0', '#D5E2EF', '#E7D7E7'];
   const JOURNAL_INKS = { ink: '#4b4138', brown: '#6d5042', rose: '#a36773', green: '#48685c', blue: '#4e6681' };
@@ -196,7 +203,7 @@
 
   function defaultState() {
     return {
-      id: 'main', version: 2, initialized: false, memberIds: [], background: '', bgPreset: 'mist',
+      id: 'main', version: 2, initialized: false, memberIds: [], background: '', bgPreset: 'mist', foreground: 'none',
       pageBackgrounds: {
         together: { background: '', bgPreset: 'lilac' }, boards: { background: '', bgPreset: 'peach' }, journal: { background: '', bgPreset: 'sand' },
       },
@@ -242,7 +249,7 @@
     }).filter(Boolean) : [];
     const journalPages = Array.isArray(raw.journalPages) ? raw.journalPages.slice(0, MAX_JOURNAL_PAGES).map((p) => {
       if (!p || typeof p !== 'object') return null;
-      const requestedPaper = ['lined', 'grid', 'plain', 'kraft', 'dot', 'custom'].includes(p.paper) ? p.paper : 'lined';
+      const requestedPaper = ['lined', 'grid', 'plain', 'kraft', 'dot', 'snow', 'custom'].includes(p.paper) ? p.paper : 'lined';
       const paperImage = typeof p.paperImage === 'string' && p.paperImage.startsWith('data:image/') ? p.paperImage : '';
       const paper = requestedPaper === 'custom' && !paperImage ? 'plain' : requestedPaper;
       const photos = Array.isArray(p.photos) ? p.photos.filter(x => typeof x === 'string' && x.startsWith('data:image/')).slice(0, MAX_JOURNAL_PHOTOS) : [];
@@ -298,6 +305,7 @@
       memberIds: Array.isArray(raw.memberIds) ? raw.memberIds.filter(x => typeof x === 'string').slice(0, MAX_CHARS) : [],
       background: typeof raw.background === 'string' && raw.background.startsWith('data:image/') ? raw.background : '',
       bgPreset: Object.prototype.hasOwnProperty.call(BG_PRESETS, raw.bgPreset) ? raw.bgPreset : base.bgPreset,
+      foreground: Object.prototype.hasOwnProperty.call(FOREGROUNDS, raw.foreground) ? raw.foreground : 'none',
       pageBackgrounds, customStickers,
       ballImages, quotes, track,
       companionId: typeof raw.companionId === 'string' ? raw.companionId : '',
@@ -338,6 +346,7 @@
       const uvInkOptions = $('#uvInkOptions'), uvFontOptions = $('#uvFontOptions'), uvPhotoLayouts = $('#uvPhotoLayouts'), uvStickerPalette = $('#uvStickerPalette'), uvStickerCurrent = $('#uvStickerCurrent'), uvJournalStickerCount = $('#uvJournalStickerCount'), uvStickerFile = $('#uvStickerFile'), journalContentBtn = $('#uvJournalContentBtn'), journalPaperFile = $('#uvJournalPaperFile'), paperCustomChip = $('#uvPaperCustomChip');
       const allMasks = $$('.uv-mask', view);
       const bgInput = $('#uvBgInput'), bgPreview = $('#uvBgPreview'), bgPresets = $('#uvBgPresets'), memberList = $('#uvMemberList'), memberCount = $('#uvMemberCount'), skinList = $('#uvSkinList'), quoteTabs = $('#uvQuoteTabs'), quoteRows = $('#uvQuoteRows'), quoteAdd = $('#uvQuoteAdd'), skinFile = $('#uvSkinFile');
+      const foregroundOptions = $('#uvForegroundOptions');
       const bgBtn = $('#uvBgBtn'), bgMask = $('#uvBgMask'), bgGlobalPreview = $('#uvBgGlobalPreview'), bgGlobalPresets = $('#uvBgGlobalPresets'), bgGlobalInput = $('#uvBgGlobalInput');
       const api = { active: false, enter() {}, leave() {} };
 
@@ -453,6 +462,7 @@
           if (el && bg) paintPageBg(el, bg.bgPreset, bg.background);
         });
       }
+      function applyForeground() { view.dataset.foreground = FOREGROUNDS[state.foreground] ? state.foreground : 'none'; }
       function openBgSheet() {
         bgEditingPage = page; renderBgSheet(); openMask(bgMask);
       }
@@ -849,7 +859,7 @@
       /* ── decorate sheet ─────────────────────────────── */
       function ensureQuote(draft, id) { if (!Array.isArray(draft.quotes[id])) draft.quotes[id] = []; return draft.quotes[id]; }
       function openDecorate() {
-        decoratedDraft = { memberIds: [...state.memberIds], background: state.background, bgPreset: state.bgPreset, ballImages: { ...state.ballImages }, quotes: cloneQuotes(state.quotes) };
+        decoratedDraft = { memberIds: [...state.memberIds], background: state.background, bgPreset: state.bgPreset, foreground: state.foreground, ballImages: { ...state.ballImages }, quotes: cloneQuotes(state.quotes) };
         ensureQuote(decoratedDraft, 'me'); decoratedDraft.memberIds.forEach(id => ensureQuote(decoratedDraft, id));
         quoteEditingId = decoratedDraft.memberIds.includes(quoteEditingId) || quoteEditingId === 'me' ? quoteEditingId : 'me';
         renderDecorator();
@@ -858,8 +868,15 @@
       function closeDecorate() { decoratedDraft = null; closeMask(decorateMask); }
       function renderDecorator() {
         if (!decoratedDraft) return;
-        renderBgChoices(); renderMemberList(); renderSkinList(); renderQuoteTabs(); renderQuoteRows();
+        renderBgChoices(); renderForegroundChoices(); renderMemberList(); renderSkinList(); renderQuoteTabs(); renderQuoteRows();
         memberCount.textContent = decoratedDraft.memberIds.length + ' / ' + MAX_CHARS;
+      }
+      function renderForegroundChoices() {
+        if (!decoratedDraft || !foregroundOptions) return;
+        $$('.uv-fg-option', foregroundOptions).forEach(b => {
+          const on = b.dataset.foreground === (decoratedDraft.foreground || 'none');
+          b.classList.toggle('is-active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
       }
       function paintBgPreview() { if (!decoratedDraft) return; paintBg(bgPreview, decoratedDraft.bgPreset, decoratedDraft.background); bgPreview.classList.toggle('has-photo', !!decoratedDraft.background); }
       function renderBgChoices() {
@@ -966,6 +983,10 @@
         list.push(''); renderQuoteRows(); const inputs = $$('input[data-qindex]', quoteRows); if (inputs.length) inputs[inputs.length - 1].focus();
       });
       decorateBtn.addEventListener('click', openDecorate);
+      if (foregroundOptions) foregroundOptions.addEventListener('click', (e) => {
+        const b = e.target.closest('.uv-fg-option'); if (!b || !decoratedDraft) return;
+        decoratedDraft.foreground = b.dataset.foreground || 'none'; renderForegroundChoices();
+      });
       $('#uvDecorateClose').addEventListener('click', closeDecorate);
       $('#uvDecorateCancel').addEventListener('click', closeDecorate);
       $('#uvGoRoles').addEventListener('click', () => { closeDecorate(); navigate('role'); });
@@ -973,12 +994,13 @@
         e.preventDefault(); if (!decoratedDraft) return;
         state.memberIds = decoratedDraft.memberIds.filter(id => charById(id)).slice(0, MAX_CHARS);
         state.background = decoratedDraft.background; state.bgPreset = decoratedDraft.bgPreset;
+        state.foreground = FOREGROUNDS[decoratedDraft.foreground] ? decoratedDraft.foreground : 'none';
         state.ballImages = {}; activeIds().forEach(id => { if (decoratedDraft.ballImages[id]) state.ballImages[id] = decoratedDraft.ballImages[id]; });
         const cleanQuotes = {};
         Object.entries(decoratedDraft.quotes || {}).forEach(([id, arr]) => { cleanQuotes[id] = quoteList(arr); });
         state.quotes = cleanQuotes;
         if (!state.memberIds.includes(state.companionId)) state.companionId = state.memberIds[0] || '';
-        await persist(); applyBackground(); syncBodies(false); updateTogether(); decoratedDraft = null; closeMask(decorateMask);
+        await persist(); applyBackground(); applyForeground(); syncBodies(false); updateTogether(); decoratedDraft = null; closeMask(decorateMask);
       });
 
       /* ── pain board wall ───────────────────────────── */
@@ -1173,6 +1195,12 @@
           const fontName = p.font === 'serif' ? '--font-serif' : (p.font === 'kai' ? '--font-kai' : '--font-system');
           article.style.setProperty('--uv-journal-font', 'var(' + fontName + ')');
           const inner = document.createElement('div'); inner.className = 'uv-journal-inner';
+          if (p.paper === 'snow') {
+            const art = document.createElement('div'); art.className = 'snow-paper-art'; art.setAttribute('aria-hidden', 'true');
+            const flakeData = [[8, 12, 7, 11, -2], [26, 7, 3, 17, -8], [43, 19, 10, 13, 3], [66, 10, 4, 19, -5], [84, 24, 2, 10, 5], [16, 35, 3, 14, -7], [76, 40, 5, 16, 2], [34, 48, 1.6, 12, -4], [55, 55, 4, 18, 6], [8, 68, 9, 15, -3], [90, 66, 2.5, 13, -6], [28, 77, 5, 18, 4], [67, 81, 1.8, 11, -5], [48, 91, 6, 14, 5], [81, 93, 3.2, 17, -4]];
+            art.innerHTML = flakeData.map(([x, y, s, d, drift]) => `<i style="--x:${x}%;--y:${y}%;--s:${s}px;--d:${d}s;--drift:${drift}px"></i>`).join('');
+            article.append(art);
+          }
           (p.texts || []).forEach((t, i) => {
             const tb = document.createElement('div'); tb.className = 'uv-journal-textblock kind-' + t.kind; tb.dataset.textI = i;
             tb.style.left = t.x + '%'; tb.style.top = t.y + '%'; tb.textContent = t.text; inner.append(tb);
@@ -1491,7 +1519,7 @@
           await persist();
         } catch (err) { console.error(err); showToast('爱宇宙没打开，再试一次'); }
         if (!active) return;
-        applyBackground(); updateTogether(); loadAudioTrack(); renderBoardDeck(); renderJournalDeck();
+        applyBackground(); applyForeground(); updateTogether(); loadAudioTrack(); renderBoardDeck(); renderJournalDeck();
         setTogetherMode('listen'); renderStudyUI();
         page = 'space'; setPage('space', true);
         syncBodies(true);

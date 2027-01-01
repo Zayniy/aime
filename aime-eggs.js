@@ -118,6 +118,132 @@
     </svg>`;
   }
   function toElement(html) { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; }
+
+  /* ───────────────────────── 小星球 · 冬林前景（按参考图） ───────────────────────── */
+  function winterTopMarkup() {
+    const chains = [
+      chain({ x: 84, y: 78, count: 32, gap: 6.1, start: 8, kind: 'heart', scale: .95, dur: 5.0, delay: -.4, sway: 4.2, hdelay: -.8 }),
+      chain({ x: 238, y: 82, count: 8, gap: 6.0, start: 8, kind: 'star', scale: .8, dur: 4.2, delay: -1.1, sway: 5.2 }),
+      chain({ x: 386, y: 84, count: 19, gap: 6.1, start: 8, kind: 'heart', scale: .95, dur: 4.8, delay: -1.5, sway: 4.4, hdelay: -1.1 }),
+      chain({ x: 574, y: 84, count: 25, gap: 6.1, start: 8, kind: 'heart', scale: .95, dur: 4.6, delay: -.4, sway: 3.8, hdelay: -.8 }),
+      chain({ x: 766, y: 80, count: 6, gap: 6.0, start: 8, kind: 'star', scale: .8, dur: 3.8, delay: -.3, sway: 5.5 }),
+      chain({ x: 940, y: 82, count: 15, gap: 6.0, start: 8, kind: 'heart', scale: .92, dur: 4.4, delay: -.8, sway: 4.3, hdelay: -.4 }),
+      chain({ x: 1090, y: 84, count: 11, gap: 6.0, start: 8, kind: 'star', scale: .82, dur: 4.0, delay: -1.2, sway: 5.1 })
+    ].join('');
+    return `<svg class="winter-top winter-top-desktop" viewBox="0 0 1200 360" aria-hidden="true" focusable="false">
+      <defs><filter id="winterTopSoft" x="-15%" y="-30%" width="130%" height="180%"><feDropShadow dx="0" dy="5" stdDeviation="7" flood-color="#59656a" flood-opacity=".16"/></filter></defs>
+      <g class="winter-top-scene" filter="url(#winterTopSoft)" fill="#fff">
+        <g class="winter-canopy">
+          <rect x="-80" y="-110" width="1360" height="165"/>
+          <ellipse cx="64" cy="48" rx="132" ry="76"/><ellipse cx="218" cy="31" rx="114" ry="72"/>
+          <ellipse cx="379" cy="47" rx="111" ry="66"/><ellipse cx="533" cy="31" rx="120" ry="74"/>
+          <ellipse cx="692" cy="49" rx="125" ry="70"/><ellipse cx="860" cy="29" rx="123" ry="75"/>
+          <ellipse cx="1019" cy="48" rx="120" ry="68"/><ellipse cx="1167" cy="31" rx="105" ry="70"/>
+        </g>
+        <g class="winter-chains">${chains}</g>
+      </g>
+    </svg>`;
+  }
+  function winterTopMobileMarkup() {
+    const chains = [
+      chain({ x: 52, y: 74, count: 40, gap: 6.1, start: 8, kind: 'heart', scale: .95, dur: 5.2, delay: -.4, sway: 4.2, hdelay: -.8 }),
+      chain({ x: 126, y: 80, count: 10, gap: 6.0, start: 8, kind: 'star', scale: .8, dur: 4.0, delay: -1.1, sway: 5.2 }),
+      chain({ x: 205, y: 82, count: 28, gap: 6.0, start: 8, kind: 'heart', scale: .95, dur: 4.7, delay: -1.5, sway: 4.4, hdelay: -1.1 }),
+      chain({ x: 282, y: 80, count: 16, gap: 6.0, start: 8, kind: 'heart', scale: .9, dur: 4.4, delay: -.6, sway: 4.0, hdelay: -.8 }),
+      chain({ x: 355, y: 78, count: 7, gap: 6.0, start: 8, kind: 'star', scale: .8, dur: 3.8, delay: -.3, sway: 5.5 }),
+      chain({ x: 432, y: 80, count: 34, gap: 6.1, start: 8, kind: 'heart', scale: .95, dur: 4.9, delay: -1.2, sway: 4.2, hdelay: -.7 }),
+      chain({ x: 505, y: 82, count: 13, gap: 6.0, start: 8, kind: 'star', scale: .82, dur: 4.2, delay: -.9, sway: 5.1 }),
+      chain({ x: 565, y: 78, count: 22, gap: 6.0, start: 8, kind: 'heart', scale: .92, dur: 4.6, delay: -1.3, sway: 4.3, hdelay: -.4 })
+    ].join('');
+    return `<svg class="winter-top winter-top-mobile" viewBox="0 0 600 360" aria-hidden="true" focusable="false">
+      <defs><filter id="winterTopSoftM" x="-15%" y="-30%" width="130%" height="180%"><feDropShadow dx="0" dy="5" stdDeviation="7" flood-color="#59656a" flood-opacity=".16"/></filter></defs>
+      <g class="winter-top-scene" filter="url(#winterTopSoftM)" fill="#fff">
+        <g class="winter-canopy">
+          <g transform="scale(.5 1)">
+            <rect x="-80" y="-110" width="1360" height="165"/>
+            <ellipse cx="64" cy="48" rx="132" ry="76"/><ellipse cx="218" cy="31" rx="114" ry="72"/>
+            <ellipse cx="379" cy="47" rx="111" ry="66"/><ellipse cx="533" cy="31" rx="120" ry="74"/>
+            <ellipse cx="692" cy="49" rx="125" ry="70"/><ellipse cx="860" cy="29" rx="123" ry="75"/>
+            <ellipse cx="1019" cy="48" rx="120" ry="68"/><ellipse cx="1167" cy="31" rx="105" ry="70"/>
+          </g>
+        </g>
+        <g class="winter-chains">${chains}</g>
+      </g>
+    </svg>`;
+  }
+  function winterBottomMarkup() {
+    return `<svg class="winter-bottom winter-bottom-desktop" viewBox="0 0 1200 310" aria-hidden="true" focusable="false">
+      <defs>
+        <filter id="winterBottomSoft" x="-15%" y="-40%" width="130%" height="190%"><feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#56676c" flood-opacity=".17"/><feDropShadow dx="0" dy="0" stdDeviation="7" flood-color="#fff" flood-opacity=".86"/></filter>
+        <symbol id="winterFir" viewBox="0 0 200 260"><g fill="#fff"><rect x="90" y="205" width="20" height="55" rx="7"/><path d="M100 2 L150 82 L124 82 L181 162 L145 162 L200 260 L0 260 L55 162 L19 162 L76 82 L50 82 Z"/></g></symbol>
+      </defs>
+      <g class="winter-bottom-scene" filter="url(#winterBottomSoft)" fill="#fff">
+        <path d="M-80 310 L-80 274 C 30 249 150 267 260 282 C 380 296 470 270 570 268 C 670 266 720 286 810 282 C 900 278 990 250 1090 262 C 1170 270 1230 267 1280 258 L1280 310Z"/>
+        <use href="#winterFir" x="-110" y="24" width="220" height="286"/>
+        <use href="#winterFir" x="255" y="187" width="92" height="120"/>
+        <use href="#winterFir" x="395" y="115" width="148" height="192"/>
+        <use href="#winterFir" x="655" y="198" width="84" height="109"/>
+        <use href="#winterFir" x="1100" y="45" width="200" height="260"/>
+      </g>
+      <g class="winter-tree-sparkles">
+        ${star(301, 178, 7, 'sc-star sc-star-shape', '--sd:2.8s;--sdelay:-.5s;--lo:.36', 1)}
+        ${star(469, 104, 8, 'sc-star sc-star-shape', '--sd:3.3s;--sdelay:-1.1s;--lo:.4', 1)}
+        ${star(697, 188, 6, 'sc-star sc-star-shape', '--sd:2.6s;--sdelay:-.8s;--lo:.38', 1)}
+        ${star(178, 287, 5.2, 'sc-star sc-star-shape', '--sd:3.0s;--sdelay:-1.4s;--lo:.36', 1)}
+        ${star(342, 289, 4.2, 'sc-star sc-star-shape', '--sd:2.4s;--sdelay:-.2s;--lo:.32', 1)}
+        ${star(574, 291, 5.6, 'sc-star sc-star-shape', '--sd:3.1s;--sdelay:-1.7s;--lo:.38', 1)}
+        ${star(786, 287, 4.6, 'sc-star sc-star-shape', '--sd:2.7s;--sdelay:-.9s;--lo:.35', 1)}
+        ${star(999, 282, 5.5, 'sc-star sc-star-shape', '--sd:3.4s;--sdelay:-2.1s;--lo:.38', 1)}
+      </g>
+    </svg>`;
+  }
+  function winterBottomMobileMarkup() {
+    return `<svg class="winter-bottom winter-bottom-mobile" viewBox="0 0 600 310" aria-hidden="true" focusable="false">
+      <defs>
+        <filter id="winterBottomSoftM" x="-15%" y="-40%" width="130%" height="190%"><feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#56676c" flood-opacity=".17"/><feDropShadow dx="0" dy="0" stdDeviation="7" flood-color="#fff" flood-opacity=".86"/></filter>
+        <symbol id="winterFirM" viewBox="0 0 200 260"><g fill="#fff"><rect x="90" y="205" width="20" height="55" rx="7"/><path d="M100 2 L150 82 L124 82 L181 162 L145 162 L200 260 L0 260 L55 162 L19 162 L76 82 L50 82 Z"/></g></symbol>
+      </defs>
+      <g class="winter-bottom-scene" filter="url(#winterBottomSoftM)" fill="#fff">
+        <path d="M-50 310 L-50 274 C 20 249 90 267 135 282 C 190 296 235 270 285 268 C 335 266 360 286 405 282 C 450 278 495 250 545 262 C 585 270 615 267 640 258 L640 310Z"/>
+        <use href="#winterFirM" x="-108" y="24" width="220" height="286"/>
+        <use href="#winterFirM" x="120" y="200" width="84" height="109"/>
+        <use href="#winterFirM" x="205" y="138" width="132" height="172"/>
+        <use href="#winterFirM" x="326" y="201" width="84" height="109"/>
+        <use href="#winterFirM" x="500" y="50" width="200" height="260"/>
+      </g>
+      <g class="winter-tree-sparkles">
+        ${star(162, 192, 7, 'sc-star sc-star-shape', '--sd:2.8s;--sdelay:-.5s;--lo:.36', 1)}
+        ${star(271, 128, 8, 'sc-star sc-star-shape', '--sd:3.3s;--sdelay:-1.1s;--lo:.4', 1)}
+        ${star(368, 193, 6, 'sc-star sc-star-shape', '--sd:2.6s;--sdelay:-.8s;--lo:.38', 1)}
+        ${star(90, 287, 5.2, 'sc-star sc-star-shape', '--sd:3.0s;--sdelay:-1.4s;--lo:.36', 1)}
+        ${star(180, 294, 4.2, 'sc-star sc-star-shape', '--sd:2.4s;--sdelay:-.2s;--lo:.32', 1)}
+        ${star(330, 293, 5.6, 'sc-star sc-star-shape', '--sd:3.1s;--sdelay:-1.7s;--lo:.38', 1)}
+        ${star(440, 290, 4.6, 'sc-star sc-star-shape', '--sd:2.7s;--sdelay:-.9s;--lo:.35', 1)}
+        ${star(530, 286, 5.5, 'sc-star sc-star-shape', '--sd:3.4s;--sdelay:-2.1s;--lo:.38', 1)}
+      </g>
+    </svg>`;
+  }
+  function seasonLayerMarkup() {
+    const snow = [
+      [3, 11, 16, -2, -14], [10, 6, 22, -9, 6], [17, 15, 18, -6, 11], [24, 8, 25, -17, -8],
+      [32, 5, 19, -3, 9], [40, 16, 21, -12, -10], [49, 9, 17, -8, 15], [57, 12, 24, -19, -6],
+      [64, 6, 20, -4, 8], [72, 14, 18, -14, -12], [80, 7, 22, -10, 7], [86, 10, 16, -5, 13],
+      [93, 5, 23, -16, -6], [7, 4, 18, -13, 10], [33, 3, 22, -21, -9], [60, 4, 20, -7, 12],
+      [79, 4, 19, -18, -7], [96, 7, 21, -11, 4]
+    ];
+    return `<div class="winter-foreground" aria-hidden="true">
+      ${winterTopMarkup()}
+      ${winterTopMobileMarkup()}
+      <div class="winter-snow">${snow.map(([x, size, dur, delay, drift]) => `<i style="--x:${x}%;--s:${size}px;--d:${dur}s;--delay:${delay}s;--drift:${drift}px"></i>`).join('')}</div>
+      ${winterBottomMarkup()}
+      ${winterBottomMobileMarkup()}
+    </div>`;
+  }
+  function initSeasonScenes() {
+    const space = $('#view-universe .uv-page-space'), bg = $('#uvSpaceBg');
+    if (space && bg && !space.querySelector(':scope > .winter-foreground')) bg.insertAdjacentElement('afterend', toElement(seasonLayerMarkup()));
+  }
+
   /* ───────────────────────── More switch (design studio | eggs) ───────────────────────── */
   const MORE_ART = { studio: './assets/more-studio.svg', eggs: './assets/more-eggs.webp' };
   const MORE_LABELS = { studio: '设计工坊', eggs: '装饰' };
@@ -440,6 +566,7 @@
   if (winterCard) winterCard.addEventListener('click', () => { location.hash = '#/eggs/winter'; });
 
   initMoreIconsUI();
+  initSeasonScenes();
   renderEggUI();
   applyState();
   syncEggView();
