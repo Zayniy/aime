@@ -27,7 +27,6 @@
   };
   const BG_ORDER = ['mist', 'peach', 'sky', 'lilac', 'rose', 'sand'];
   const PAGE_DEFAULT_BG = { space: 'mist', together: 'lilac', boards: 'peach', journal: 'sand' };
-  const FOREGROUNDS = { none: '无', snowforest: '雪林' };
 
   const BOARD_TEMPLATES = {
     ribbon: {
@@ -197,7 +196,7 @@
 
   function defaultState() {
     return {
-      id: 'main', version: 2, initialized: false, memberIds: [], background: '', bgPreset: 'mist', foreground: 'none',
+      id: 'main', version: 2, initialized: false, memberIds: [], background: '', bgPreset: 'mist',
       pageBackgrounds: {
         together: { background: '', bgPreset: 'lilac' }, boards: { background: '', bgPreset: 'peach' }, journal: { background: '', bgPreset: 'sand' },
       },
@@ -299,7 +298,6 @@
       memberIds: Array.isArray(raw.memberIds) ? raw.memberIds.filter(x => typeof x === 'string').slice(0, MAX_CHARS) : [],
       background: typeof raw.background === 'string' && raw.background.startsWith('data:image/') ? raw.background : '',
       bgPreset: Object.prototype.hasOwnProperty.call(BG_PRESETS, raw.bgPreset) ? raw.bgPreset : base.bgPreset,
-      foreground: Object.prototype.hasOwnProperty.call(FOREGROUNDS, raw.foreground) ? raw.foreground : 'none',
       pageBackgrounds, customStickers,
       ballImages, quotes, track,
       companionId: typeof raw.companionId === 'string' ? raw.companionId : '',
@@ -340,7 +338,6 @@
       const uvInkOptions = $('#uvInkOptions'), uvFontOptions = $('#uvFontOptions'), uvPhotoLayouts = $('#uvPhotoLayouts'), uvStickerPalette = $('#uvStickerPalette'), uvStickerCurrent = $('#uvStickerCurrent'), uvJournalStickerCount = $('#uvJournalStickerCount'), uvStickerFile = $('#uvStickerFile'), journalContentBtn = $('#uvJournalContentBtn'), journalPaperFile = $('#uvJournalPaperFile'), paperCustomChip = $('#uvPaperCustomChip');
       const allMasks = $$('.uv-mask', view);
       const bgInput = $('#uvBgInput'), bgPreview = $('#uvBgPreview'), bgPresets = $('#uvBgPresets'), memberList = $('#uvMemberList'), memberCount = $('#uvMemberCount'), skinList = $('#uvSkinList'), quoteTabs = $('#uvQuoteTabs'), quoteRows = $('#uvQuoteRows'), quoteAdd = $('#uvQuoteAdd'), skinFile = $('#uvSkinFile');
-      const foregroundOptions = $('#uvForegroundOptions');
       const bgBtn = $('#uvBgBtn'), bgMask = $('#uvBgMask'), bgGlobalPreview = $('#uvBgGlobalPreview'), bgGlobalPresets = $('#uvBgGlobalPresets'), bgGlobalInput = $('#uvBgGlobalInput');
       const api = { active: false, enter() {}, leave() {} };
 
@@ -455,9 +452,6 @@
           const el = $('.uv-page[data-uv-page="' + key + '"]', view); const bg = pageBgRef(key);
           if (el && bg) paintPageBg(el, bg.bgPreset, bg.background);
         });
-      }
-      function applyForeground() {
-        view.dataset.foreground = FOREGROUNDS[state.foreground] ? state.foreground : 'none';
       }
       function openBgSheet() {
         bgEditingPage = page; renderBgSheet(); openMask(bgMask);
@@ -855,7 +849,7 @@
       /* ── decorate sheet ─────────────────────────────── */
       function ensureQuote(draft, id) { if (!Array.isArray(draft.quotes[id])) draft.quotes[id] = []; return draft.quotes[id]; }
       function openDecorate() {
-        decoratedDraft = { memberIds: [...state.memberIds], background: state.background, bgPreset: state.bgPreset, foreground: state.foreground, ballImages: { ...state.ballImages }, quotes: cloneQuotes(state.quotes) };
+        decoratedDraft = { memberIds: [...state.memberIds], background: state.background, bgPreset: state.bgPreset, ballImages: { ...state.ballImages }, quotes: cloneQuotes(state.quotes) };
         ensureQuote(decoratedDraft, 'me'); decoratedDraft.memberIds.forEach(id => ensureQuote(decoratedDraft, id));
         quoteEditingId = decoratedDraft.memberIds.includes(quoteEditingId) || quoteEditingId === 'me' ? quoteEditingId : 'me';
         renderDecorator();
@@ -864,15 +858,8 @@
       function closeDecorate() { decoratedDraft = null; closeMask(decorateMask); }
       function renderDecorator() {
         if (!decoratedDraft) return;
-        renderBgChoices(); renderForegroundChoices(); renderMemberList(); renderSkinList(); renderQuoteTabs(); renderQuoteRows();
+        renderBgChoices(); renderMemberList(); renderSkinList(); renderQuoteTabs(); renderQuoteRows();
         memberCount.textContent = decoratedDraft.memberIds.length + ' / ' + MAX_CHARS;
-      }
-      function renderForegroundChoices() {
-        if (!decoratedDraft || !foregroundOptions) return;
-        $$('.uv-fg-option', foregroundOptions).forEach(b => {
-          const on = b.dataset.foreground === (decoratedDraft.foreground || 'none');
-          b.classList.toggle('is-active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
-        });
       }
       function paintBgPreview() { if (!decoratedDraft) return; paintBg(bgPreview, decoratedDraft.bgPreset, decoratedDraft.background); bgPreview.classList.toggle('has-photo', !!decoratedDraft.background); }
       function renderBgChoices() {
@@ -979,10 +966,6 @@
         list.push(''); renderQuoteRows(); const inputs = $$('input[data-qindex]', quoteRows); if (inputs.length) inputs[inputs.length - 1].focus();
       });
       decorateBtn.addEventListener('click', openDecorate);
-      if (foregroundOptions) foregroundOptions.addEventListener('click', (e) => {
-        const b = e.target.closest('.uv-fg-option'); if (!b || !decoratedDraft) return;
-        decoratedDraft.foreground = b.dataset.foreground || 'none'; renderForegroundChoices();
-      });
       $('#uvDecorateClose').addEventListener('click', closeDecorate);
       $('#uvDecorateCancel').addEventListener('click', closeDecorate);
       $('#uvGoRoles').addEventListener('click', () => { closeDecorate(); navigate('role'); });
@@ -990,13 +973,12 @@
         e.preventDefault(); if (!decoratedDraft) return;
         state.memberIds = decoratedDraft.memberIds.filter(id => charById(id)).slice(0, MAX_CHARS);
         state.background = decoratedDraft.background; state.bgPreset = decoratedDraft.bgPreset;
-        state.foreground = FOREGROUNDS[decoratedDraft.foreground] ? decoratedDraft.foreground : 'none';
         state.ballImages = {}; activeIds().forEach(id => { if (decoratedDraft.ballImages[id]) state.ballImages[id] = decoratedDraft.ballImages[id]; });
         const cleanQuotes = {};
         Object.entries(decoratedDraft.quotes || {}).forEach(([id, arr]) => { cleanQuotes[id] = quoteList(arr); });
         state.quotes = cleanQuotes;
         if (!state.memberIds.includes(state.companionId)) state.companionId = state.memberIds[0] || '';
-        await persist(); applyBackground(); applyForeground(); syncBodies(false); updateTogether(); decoratedDraft = null; closeMask(decorateMask);
+        await persist(); applyBackground(); syncBodies(false); updateTogether(); decoratedDraft = null; closeMask(decorateMask);
       });
 
       /* ── pain board wall ───────────────────────────── */
@@ -1509,7 +1491,7 @@
           await persist();
         } catch (err) { console.error(err); showToast('爱宇宙没打开，再试一次'); }
         if (!active) return;
-        applyBackground(); applyForeground(); updateTogether(); loadAudioTrack(); renderBoardDeck(); renderJournalDeck();
+        applyBackground(); updateTogether(); loadAudioTrack(); renderBoardDeck(); renderJournalDeck();
         setTogetherMode('listen'); renderStudyUI();
         page = 'space'; setPage('space', true);
         syncBodies(true);

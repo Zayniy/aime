@@ -118,50 +118,6 @@
     </svg>`;
   }
   function toElement(html) { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; }
-
-  /* ───────────────────────── 小星球 · 雪林前景 ───────────────────────── */
-  function seasonCloudMarkup(dur, delay, decorations = '') {
-    return `<svg class="season-cloud-svg" viewBox="-82 -72 174 128" aria-hidden="true" focusable="false"><g class="sc-cloud" style="--season-dur:${dur}s;--season-delay:${delay}s">${cloudShapes()}</g>${decorations}</svg>`;
-  }
-  function seasonTreeMarkup(delay = '-.7s') {
-    const tree = TREE.replace('style="--td:6.4s;--tdelay:-.7s"', `style="--td:6.4s;--tdelay:${delay}s"`);
-    return `<svg class="season-tree-svg" viewBox="82 270 112 166" aria-hidden="true" focusable="false">${tree}</svg>`;
-  }
-  function seasonLayerMarkup() {
-    const clouds = [
-      ['a', 8.4, -.5, `${chain({ x: -27, y: 28, count: 13, gap: 5.8, start: 8, kind: 'heart', scale: .9, dur: 5.2, delay: -.4, sway: 4.2, hdelay: -.8 })}${chain({ x: 46, y: 26, count: 3, gap: 6.1, start: 8, kind: 'star', scale: .8, dur: 3.8, delay: -1.1, sway: 5.2 })}`],
-      ['b', 10.2, -2.4, chain({ x: 3, y: 22, count: 4, gap: 6.0, start: 8, kind: 'heart', scale: .8, dur: 4.4, delay: -.7, sway: 5.5 })],
-      ['c', 9.4, -1.5, `${chain({ x: 6, y: 26, count: 9, gap: 6.0, start: 8, kind: 'heart', scale: .9, dur: 4.7, delay: -1.0, sway: 4.0, hdelay: -1.3 })}${chain({ x: 54, y: 26, count: 2, gap: 6.2, start: 8, kind: 'star', scale: .75, dur: 3.8, delay: -1.4, sway: 5.3 })}`],
-      ['d', 7.8, -3.1, chain({ x: 0, y: 25, count: 5, gap: 5.7, start: 8, kind: 'heart', scale: .8, dur: 4.3, delay: -.5, sway: 6.0 })]
-    ];
-    const trees = [
-      [-1, 'clamp(150px,18vw,235px)', -.7, 1], [8, 'clamp(108px,12vw,160px)', -2, .96],
-      [19, 'clamp(70px,7.2vw,98px)', -1.2, .9], [26, 'clamp(86px,9vw,122px)', -3, .96],
-      [35, 'clamp(54px,5.4vw,74px)', -1.8, .86], [45.5, 'clamp(62px,6.4vw,92px)', -2.6, .88],
-      [54.5, 'clamp(62px,6.6vw,96px)', -1.4, .9], [64, 'clamp(74px,8vw,110px)', -3.4, .94],
-      [72, 'clamp(56px,5.8vw,82px)', -.9, .88], [80, 'clamp(92px,10.4vw,140px)', -2.7, .95],
-      [89, 'clamp(74px,8vw,106px)', -1.5, .9], [95, 'clamp(130px,15vw,205px)', -.4, 1]
-    ];
-    const snow = [
-      [3, 17, 16, -2, -14], [10, 8, 22, -9, 6], [17, 22, 18, -6, 11], [24, 12, 25, -17, -8],
-      [32, 8, 19, -3, 9], [40, 26, 21, -12, -10], [49, 14, 17, -8, 15], [57, 18, 24, -19, -6],
-      [64, 9, 20, -4, 8], [72, 23, 18, -14, -12], [80, 11, 22, -10, 7], [86, 15, 16, -5, 13],
-      [93, 8, 23, -16, -6], [7, 6, 18, -13, 10], [33, 5, 22, -21, -9], [60, 6, 20, -7, 12],
-      [79, 6, 19, -18, -7], [96, 12, 21, -11, 4]
-    ];
-    return `<div class="season-layer season-layer-space" aria-hidden="true">
-      <div class="season-mist"></div>
-      <div class="season-snow">${snow.map(([x, size, dur, delay, drift]) => `<i style="--x:${x}%;--s:${size}px;--d:${dur}s;--delay:${delay}s;--drift:${drift}px"></i>`).join('')}</div>
-      ${clouds.map(([c, dur, delay, decorations]) => `<div class="season-cloud-group season-cloud-${c}">${seasonCloudMarkup(dur, delay, decorations)}</div>`).join('')}
-      <div class="season-bank"></div>
-      ${trees.map(([x, width, delay, op]) => `<div class="season-tree" style="--x:${x}%;--w:${width};--op:${op}">${seasonTreeMarkup(delay)}</div>`).join('')}
-    </div>`;
-  }
-  function initSeasonScenes() {
-    const space = $('#view-universe .uv-page-space'), bg = $('#uvSpaceBg');
-    if (space && bg && !space.querySelector(':scope > .season-layer-space')) bg.insertAdjacentElement('afterend', toElement(seasonLayerMarkup()));
-  }
-
   /* ───────────────────────── More switch (design studio | eggs) ───────────────────────── */
   const MORE_ART = { studio: './assets/more-studio.svg', eggs: './assets/more-eggs.webp' };
   const MORE_LABELS = { studio: '设计工坊', eggs: '装饰' };
@@ -484,7 +440,6 @@
   if (winterCard) winterCard.addEventListener('click', () => { location.hash = '#/eggs/winter'; });
 
   initMoreIconsUI();
-  initSeasonScenes();
   renderEggUI();
   applyState();
   syncEggView();
