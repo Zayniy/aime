@@ -25,8 +25,8 @@
     try {
       const raw = JSON.parse(localStorage.getItem(KEY) || 'null') || {};
       const slots = Array.isArray(raw.frameSlots) ? FRAME_SLOT_KEYS.filter(k => raw.frameSlots.includes(k)) : FRAME_SLOT_KEYS.slice();
-      return { snow: raw.snow === true, frame: raw.frame === true, bubble: raw.bubble === true, frameSlots: slots };
-    } catch (_) { return { snow: false, frame: false, bubble: false, frameSlots: FRAME_SLOT_KEYS.slice() }; }
+      return { snow: raw.snow === true, scene: raw.scene === true, frame: raw.frame === true, bubble: raw.bubble === true, frameSlots: slots };
+    } catch (_) { return { snow: false, scene: false, frame: false, bubble: false, frameSlots: FRAME_SLOT_KEYS.slice() }; }
   }
   let state = readState();
   function saveState() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (_) {} }
@@ -118,6 +118,32 @@
     </svg>`;
   }
   function toElement(html) { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; }
+
+  /* ───────────────────────── winter scenes: small planet / boards / journal ───────────────────────── */
+  function seasonCloudMarkup(dur, delay) {
+    return `<svg class="season-cloud-svg" viewBox="-82 -72 174 128" aria-hidden="true" focusable="false"><g class="sc-cloud" style="--season-dur:${dur}s;--season-delay:${delay}s">${cloudShapes()}</g></svg>`;
+  }
+  function seasonTreeMarkup() {
+    return `<svg class="season-tree-svg" viewBox="82 270 112 166" aria-hidden="true" focusable="false">${TREE}</svg>`;
+  }
+  function seasonLayerMarkup(kind) {
+    return `<div class="season-layer season-layer-${kind}" aria-hidden="true">
+      <div class="season-mist"></div>
+      <div class="season-cloud season-cloud-a">${seasonCloudMarkup(8.4, -.5)}</div>
+      <div class="season-cloud season-cloud-b">${seasonCloudMarkup(10.2, -2.8)}</div>
+      <div class="season-tree season-tree-a">${seasonTreeMarkup()}</div>
+      <div class="season-tree season-tree-b">${seasonTreeMarkup()}</div>
+      <div class="season-bank"></div>
+    </div>`;
+  }
+  function initSeasonScenes() {
+    const space = $('#view-universe .uv-page-space'), boards = $('#view-universe .uv-page-boards'), journal = $('#view-universe .uv-page-journal');
+    const bg = $('#uvSpaceBg');
+    if (space && bg && !space.querySelector(':scope > .season-layer-space')) bg.insertAdjacentElement('afterend', toElement(seasonLayerMarkup('space')));
+    [[boards, 'boards'], [journal, 'journal']].forEach(([page, kind]) => {
+      if (page && !page.querySelector(':scope > .season-layer-' + kind)) page.insertAdjacentElement('afterbegin', toElement(seasonLayerMarkup(kind)));
+    });
+  }
 
   /* ───────────────────────── More switch (design studio | eggs) ───────────────────────── */
   const MORE_ART = { studio: './assets/more-studio.svg', eggs: './assets/more-eggs.webp' };
@@ -231,6 +257,7 @@
   /* ───────────────────────── Eggs page UI ───────────────────────── */
   const EGG_OPTIONS = [
     { key: 'snow', title: '飘雪', icon: 'egg-icon-snow' },
+    { key: 'scene', title: '冬景', icon: 'egg-icon-scene' },
     { key: 'frame', title: '头像框', icon: 'egg-icon-frame' },
     { key: 'bubble', title: '聊天气泡', icon: 'egg-icon-bubble' }
   ];
@@ -264,17 +291,17 @@
       row.classList.toggle('is-on', on);
       const sw = row.querySelector('.egg-switch'); if (sw) sw.setAttribute('aria-checked', String(on));
     });
-    const count = ['snow', 'frame', 'bubble'].filter(k => state[k]).length;
-    const label = $('#eggWinterState'); if (label) label.textContent = count ? `${count} / 3 已换上` : '还没换上';
+    const count = ['snow', 'scene', 'frame', 'bubble'].filter(k => state[k]).length;
+    const label = $('#eggWinterState'); if (label) label.textContent = count ? `${count} / 4 已换上` : '还没换上';
     const allOn = $('#eggWinterAll'), allOff = $('#eggWinterClear');
-    if (allOn) allOn.disabled = count === 3; if (allOff) allOff.disabled = count === 0;
+    if (allOn) allOn.disabled = count === 4; if (allOff) allOff.disabled = count === 0;
   }
   function allOn() {
-    state.snow = true; state.frame = true; state.bubble = true;
+    state.snow = true; state.scene = true; state.frame = true; state.bubble = true;
     if (!state.frameSlots.length) state.frameSlots = FRAME_SLOT_KEYS.slice();
     saveState(); applyState();
   }
-  function allOff() { state.snow = false; state.frame = false; state.bubble = false; saveState(); applyState(); }
+  function allOff() { state.snow = false; state.scene = false; state.frame = false; state.bubble = false; saveState(); applyState(); }
   function syncEggView() {
     const detail = (document.body.dataset.route || '') === 'eggs/winter';
     const cabinet = $('#eggsCabinet'), panel = $('#eggWinterDetail'), back = $('#eggsBack');
@@ -420,6 +447,7 @@
 
   function applyState() {
     root.dataset.eggSnow = state.snow ? 'on' : 'off';
+    root.dataset.eggScene = state.scene ? 'on' : 'off';
     root.dataset.eggFrame = state.frame ? 'on' : 'off';
     root.dataset.eggBubble = state.bubble ? 'on' : 'off';
     ensureFrames(); syncEggUI(); syncMoreTiles(); syncSnow();
@@ -441,6 +469,7 @@
   if (winterCard) winterCard.addEventListener('click', () => { location.hash = '#/eggs/winter'; });
 
   initMoreIconsUI();
+  initSeasonScenes();
   renderEggUI();
   applyState();
   syncEggView();
